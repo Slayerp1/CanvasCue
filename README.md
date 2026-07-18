@@ -1,0 +1,35 @@
+# CanvasCue
+
+CanvasCue is a self-hosted visual website feedback and approval platform inspired by the workflow of Pastel. Teams can create review canvases from website URLs, collect contextual comments, collaborate with guests, track feedback through statuses, and approve review rounds.
+
+## Project status
+
+CanvasCue is in Phase 0: foundation and repository setup. The Laravel/React application scaffold exists, but product-domain features are not implemented yet.
+
+## Documentation
+
+- [AI agent guide](AGENTS.md)
+- [Complete product and development plan](docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md)
+
+## Application stack
+
+- Laravel 12 and PHP 8.2+
+- React 19, TypeScript, Inertia, Vite, and Tailwind CSS 4
+- MySQL 8 and Redis 7
+- Laravel Reverb and Echo
+- Node.js, TypeScript, and Playwright for rendering
+- Pest, Vitest, and Playwright Test
+
+## Local scaffold
+
+```bash
+cd platform
+composer install
+npm install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+composer run dev
+```
+
+See the development plan before implementing features. The plan contains the phase order, security requirements, acceptance criteria, and definition of done.
