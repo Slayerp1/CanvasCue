@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:12 Asia/Kolkata
+**Last updated:** 2026-07-18 19:22 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -13,6 +13,8 @@ This file is the durable continuation point for any AI agent or developer. Updat
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
 Phase 1 has started with the backend workspace tenancy foundation.
+
+The dashboard now shows CanvasCue branding and receives compact current workspace data from shared Inertia props.
 
 The app runs locally from:
 
@@ -94,6 +96,12 @@ Open the Laravel URL, not the Vite URL.
   - added `CreatePersonalWorkspace` domain action
   - registration now creates a personal owner workspace
   - registration test now verifies owner workspace and membership creation
+- Added Phase 1 branding/current workspace slice:
+  - shared Inertia `currentWorkspace` prop
+  - CanvasCue app name fallback
+  - CanvasCue sidebar branding
+  - dashboard cards for current workspace, projects, and canvases
+  - dashboard feature test for current workspace prop
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -115,7 +123,7 @@ npm run build
 Result:
 
 - Pint passed
-- 27 PHP tests passed, 64 assertions
+- 28 PHP tests passed, 82 assertions
 - Prettier check passed
 - TypeScript check passed
 - Vite production build passed
@@ -137,17 +145,16 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add CanvasCue branding to the starter shell.
-2. Add dashboard props showing the current workspace.
-3. Add workspace policy and membership helper methods.
-4. Add tenant-isolation tests around workspace access.
-5. Add project model/migration after workspace ownership is stable.
-6. Add project creation flow and dashboard shell.
+1. Add workspace policy and membership helper methods.
+2. Add tenant-isolation tests around workspace access.
+3. Add project model/migration after workspace ownership is stable.
+4. Add project creation flow and dashboard shell.
+5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
-- Current UI is still the default Laravel starter UI.
-- No CanvasCue domain features are implemented yet.
+- Some starter auth/settings UI remains.
+- Workspace tenancy foundation is implemented.
 - Existing login/register/dashboard are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - No projects/canvases/comments exist yet.
