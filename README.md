@@ -11,6 +11,7 @@ CanvasCue is in Phase 0: foundation and repository setup. The Laravel/React appl
 - [AI agent guide](AGENTS.md)
 - [Complete product and development plan](docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md)
 - [Phase-wise execution plan](docs/PHASE_WISE_DEVELOPMENT_PLAN.md)
+- [Local development guide](docs/LOCAL_DEVELOPMENT.md)
 - [Open questions](docs/OPEN_QUESTIONS.md)
 - [Third-party software manifest](docs/THIRD_PARTY_SOFTWARE.md)
 - [Platform setup](platform/README.md)
@@ -26,6 +27,8 @@ CanvasCue is in Phase 0: foundation and repository setup. The Laravel/React appl
 
 ## Local scaffold
 
+Use XAMPP for MySQL only. Keep project files in this GitHub checkout.
+
 ```bash
 cd platform
 composer install
@@ -35,5 +38,7 @@ php artisan key:generate
 php artisan migrate
 composer run dev
 ```
+
+Open `http://127.0.0.1:8000`. Do not browse `http://localhost:5173` directly; that is only the Vite asset server.
 
 See the development plan before implementing features. The plan contains the phase order, security requirements, acceptance criteria, and definition of done.

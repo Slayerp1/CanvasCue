@@ -20,7 +20,7 @@ Use this file to track product, legal, hosting, and operational decisions that a
 
 | ID | Question | Current assumption | Needed before |
 |---|---|---|---|
-| OQ-101 | Will the early demo run on GoDaddy shared hosting or a VPS? | GoDaddy may host a limited demo; full MVP needs VPS/cloud. | Phase 0 exit |
+| OQ-101 | Will the early demo run on GoDaddy shared hosting or a VPS? | Local development uses the Desktop GitHub checkout plus XAMPP MySQL. GoDaddy may host a limited demo; full MVP needs VPS/cloud. | Phase 0 exit |
 | OQ-102 | Is Redis available in the selected production environment? | Required for full realtime, queues, cache, and rate limits. | Phase 5 |
 | OQ-103 | Where will object storage live? | Local filesystem for development; S3-compatible storage for production. | Phase 4 attachments |
 | OQ-104 | Which mail provider will send invitations and notifications? | Mailpit locally; provider TBD for production. | Phase 6 |

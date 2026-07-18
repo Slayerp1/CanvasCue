@@ -14,7 +14,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-For quick Laravel scaffold testing, SQLite can be used. For real CanvasCue development, use MySQL 8.
+For quick Laravel scaffold testing, SQLite can be used. For real CanvasCue development, use MySQL 8. On the current machine, MySQL is provided by XAMPP and project files remain outside XAMPP.
 
 ## MySQL Setup
 
@@ -42,6 +42,8 @@ composer run dev
 ```
 
 This runs Laravel, the queue listener, logs, and Vite together. Reverb, Redis-backed queues, and the renderer worker will be wired in later Phase 0/Phase 5 work.
+
+Open `http://127.0.0.1:8000`. `http://localhost:5173` is Vite only and should not be used as the application URL.
 
 ## Checks
 

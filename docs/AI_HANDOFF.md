@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 18:58 Asia/Kolkata
+**Last updated:** 2026-07-18 19:05 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -72,6 +72,7 @@ Open the Laravel URL, not the Vite URL.
 - Added phase-wise development plan with diagrams.
 - Added `AGENTS.md`.
 - Added Phase 0 docs:
+  - `docs/LOCAL_DEVELOPMENT.md`
   - `docs/OPEN_QUESTIONS.md`
   - `docs/THIRD_PARTY_SOFTWARE.md`
   - `docs/openapi.yaml`
@@ -81,6 +82,8 @@ Open the Laravel URL, not the Vite URL.
   - `services/README.md`
   - `.github/workflows/ci.yml`
 - Updated `.env.example` for CanvasCue/MySQL/Mailpit defaults.
+- Documented chosen local setup: Desktop GitHub checkout plus XAMPP MySQL.
+- Added renderer service contract in `services/renderer/README.md`.
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -113,7 +116,7 @@ Note: `npm ci` reported starter dependency audit issues: 20 vulnerabilities. Do 
 
 Phase 0 is still in progress.
 
-Do not mark Phase 0 complete yet because local service setup is not fully committed:
+Do not mark Phase 0 complete yet because supporting services are not fully installed/enabled:
 
 - MySQL is configured through XAMPP.
 - Redis is not configured/running for CanvasCue yet.
@@ -123,16 +126,14 @@ Do not mark Phase 0 complete yet because local service setup is not fully commit
 
 ## Next Recommended Task
 
-Add Phase 0 local service setup documentation and config:
+Next recommended task:
 
-1. Decide whether to use Docker Compose later or XAMPP MySQL plus separate local Redis/Mailpit now.
-2. Add `docs/LOCAL_DEVELOPMENT.md`.
-3. Document XAMPP MySQL setup.
-4. Document app startup and correct URLs.
-5. Add renderer service contract in `services/renderer/README.md`.
-6. Add Reverb/Redis/Mailpit notes without enabling incomplete realtime behavior.
-7. Re-run the full quality gate.
-8. Commit and push.
+1. Start Phase 1 identity/tenancy implementation.
+2. Add CanvasCue branding to the starter shell.
+3. Add workspace and workspace membership models/migrations.
+4. Automatically create a personal workspace after registration.
+5. Add baseline workspace policy and tenant-isolation tests.
+6. Add project model/migration after workspace ownership is stable.
 
 After that, begin Phase 1:
 
