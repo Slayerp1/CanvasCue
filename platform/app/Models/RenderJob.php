@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\RenderJobFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -88,5 +89,13 @@ class RenderJob extends Model
             self::STATUS_FAILED,
             self::STATUS_CANCELLED,
         ], true);
+    }
+
+    /** @param  Builder<RenderJob>  $query */
+    public function scopeReadyToRun(Builder $query): Builder
+    {
+        return $query
+            ->where('status', self::STATUS_QUEUED)
+            ->where('available_at', '<=', now());
     }
 }
