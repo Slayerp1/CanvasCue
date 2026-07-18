@@ -68,6 +68,12 @@ class User extends Authenticatable
         return $this->hasMany(Project::class, 'created_by_user_id');
     }
 
+    /** @return HasMany<Canvas, User> */
+    public function createdCanvases(): HasMany
+    {
+        return $this->hasMany(Canvas::class, 'created_by_user_id');
+    }
+
     public function belongsToWorkspace(Workspace $workspace): bool
     {
         return $this->workspaceMemberships()

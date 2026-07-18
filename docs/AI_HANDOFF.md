@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:26 Asia/Kolkata
+**Last updated:** 2026-07-18 19:31 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,9 +12,9 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 1 has started with backend workspace tenancy, explicit workspace authorization policy, project backend foundation, dashboard project creation, and project edit/archive/restore lifecycle controls.
+Phase 2 has started with the first canvas model, migration, factory, relationships, and authorization policy foundation.
 
-The dashboard now shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, and can edit/archive/restore projects according to policy.
+The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, and can edit/archive/restore projects according to policy. Canvas creation UI is not exposed yet.
 
 The app runs locally from:
 
@@ -134,6 +134,14 @@ Open the Laravel URL, not the Vite URL.
   - dashboard edit/archive/restore controls with server-provided permission flags
   - policy blocks updating/archiving already archived projects and allows restore only when archived
   - feature tests for update, archive, restore, member restrictions, reviewer/outsider denial, and archived update denial
+- Added Phase 2 canvas backend foundation:
+  - `Canvas` model with ULID public identifier, workspace/project ownership, website type, URL fields, lifecycle status, guest access fields, deadline/review/archive timestamps, settings, and soft deletes
+  - `canvases` migration applied locally
+  - `CanvasFactory`
+  - `CanvasPolicy` for list/view/create/update/archive/restore decisions
+  - relationships: `Workspace::canvases()`, `Project::canvases()`, and `User::createdCanvases()`
+  - explicit policy registration in `AppServiceProvider`
+  - policy tests for owner, member-owned project behavior, reviewer read-only behavior, outsider denial, archived canvas restore behavior, and archived project restrictions
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -156,17 +164,17 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 50 PHP tests passed, 193 assertions
+- 56 PHP tests passed, 221 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
-- Local MySQL migrations for `workspaces`, `workspace_members`, and `projects` completed
+- Local MySQL migrations for `workspaces`, `workspace_members`, `projects`, and `canvases` completed
 
 Note: `npm ci` reported starter dependency audit issues: 20 vulnerabilities. Do not run `npm audit fix` casually; handle dependency hardening as a separate task.
 
 ## Active Phase
 
-Phase 1 is in progress, but Phase 0 supporting-service work is not fully complete.
+Phase 2 has started, but Phase 0 supporting-service work is not fully complete and Phase 1 restricted project membership is still deferred.
 
 Do not mark Phase 0 complete yet because supporting services are not fully installed/enabled:
 
@@ -178,19 +186,21 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add restricted project membership table and tests before exposing restricted project visibility.
-2. Add canvas model/migration after project lifecycle is stable.
-3. Add canvas creation planning slice: URL fields, status enum, policy, and dashboard placement.
-4. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
+1. Add SSRF-safe URL normalization/validation service and tests before any user-submitted URL creates rendering work.
+2. Add canvas creation form request/action/controller after URL validation exists.
+3. Add dashboard canvas placement/counts after canvas creation is safe.
+4. Add restricted project membership table and tests before exposing restricted project visibility.
+5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, and project edit/archive/restore controls are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, and canvas backend foundation are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - Project table/model/policy and creation/edit/archive/restore UI exist.
-- No canvases/comments exist yet.
+- Canvas table/model/policy exist, but no canvas creation UI or URL validation service exists yet.
+- No comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule

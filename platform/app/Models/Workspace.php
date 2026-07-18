@@ -61,6 +61,12 @@ class Workspace extends Model
         return $this->hasMany(Project::class);
     }
 
+    /** @return HasMany<Canvas, Workspace> */
+    public function canvases(): HasMany
+    {
+        return $this->hasMany(Canvas::class);
+    }
+
     public function hasMember(User $user): bool
     {
         return $this->members()
