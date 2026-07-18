@@ -15,9 +15,57 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CanvasController extends Controller
 {
+    public function show(Request $request, Canvas $canvas): Response
+    {
+        Gate::forUser($request->user())->authorize('view', $canvas);
+
+        $canvas->load([
+            'project:id,public_id,name',
+            'workspace:id,public_id,name',
+            'renderJobs' => fn ($query) => $query
+                ->latest()
+                ->limit(10)
+                ->select(['id', 'public_id', 'canvas_id', 'type', 'status', 'target_url', 'error_code', 'safe_message', 'created_at', 'started_at', 'finished_at']),
+        ]);
+
+        return Inertia::render('canvases/show', [
+            'canvas' => [
+                'id' => $canvas->public_id,
+                'title' => $canvas->title,
+                'type' => $canvas->type,
+                'status' => $canvas->status,
+                'sourceUrl' => $canvas->source_url,
+                'normalizedUrl' => $canvas->normalized_url,
+                'archivedAt' => $canvas->archived_at?->toISOString(),
+                'createdAt' => $canvas->created_at?->toISOString(),
+                'project' => [
+                    'id' => $canvas->project->public_id,
+                    'name' => $canvas->project->name,
+                ],
+                'workspace' => [
+                    'id' => $canvas->workspace->public_id,
+                    'name' => $canvas->workspace->name,
+                ],
+                'renderJobs' => $canvas->renderJobs->map(fn ($renderJob): array => [
+                    'id' => $renderJob->public_id,
+                    'type' => $renderJob->type,
+                    'status' => $renderJob->status,
+                    'targetUrl' => $renderJob->target_url,
+                    'errorCode' => $renderJob->error_code,
+                    'safeMessage' => $renderJob->safe_message,
+                    'createdAt' => $renderJob->created_at?->toISOString(),
+                    'startedAt' => $renderJob->started_at?->toISOString(),
+                    'finishedAt' => $renderJob->finished_at?->toISOString(),
+                ])->all(),
+            ],
+        ]);
+    }
+
     public function store(
         StoreCanvasRequest $request,
         Project $project,

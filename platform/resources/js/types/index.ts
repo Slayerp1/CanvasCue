@@ -78,3 +78,35 @@ export interface Canvas {
     canArchive: boolean;
     canRestore: boolean;
 }
+
+export interface CanvasDetail {
+    id: string;
+    title: string;
+    type: string;
+    status: string;
+    sourceUrl: string;
+    normalizedUrl: string;
+    archivedAt: string | null;
+    createdAt: string | null;
+    project: {
+        id: string;
+        name: string;
+    };
+    workspace: {
+        id: string;
+        name: string;
+    };
+    renderJobs: RenderJob[];
+}
+
+export interface RenderJob {
+    id: string;
+    type: string;
+    status: string;
+    targetUrl: string;
+    errorCode: string | null;
+    safeMessage: string | null;
+    createdAt: string | null;
+    startedAt: string | null;
+    finishedAt: string | null;
+}

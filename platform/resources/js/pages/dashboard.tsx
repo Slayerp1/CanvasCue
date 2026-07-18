@@ -326,7 +326,9 @@ function CanvasRow({ canvas }: { canvas: Canvas }) {
         <div className="bg-muted/40 rounded-md p-3 text-sm">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <div className="font-medium">{canvas.title}</div>
+                    <Link href={route('canvases.show', canvas.id)} className="font-medium underline-offset-4 hover:underline">
+                        {canvas.title}
+                    </Link>
                     <div className="text-muted-foreground mt-1 truncate">{canvas.normalizedUrl}</div>
                     <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
                         {canvas.status}
