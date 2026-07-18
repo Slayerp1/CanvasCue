@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Canvas;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
@@ -64,5 +65,38 @@ test('dashboard receives current workspace projects', function () {
             ->where('projectCount', 1)
             ->where('canCreateProjects', true)
             ->where('projects.0.name', 'Marketing Site')
+        );
+});
+
+test('dashboard receives current workspace canvas counts and project canvases', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_user_id' => $user->id]);
+    $workspace->members()->create([
+        'user_id' => $user->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $user->id,
+        'name' => 'Marketing Site',
+    ]);
+    Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'created_by_user_id' => $user->id,
+        'title' => 'Homepage Review',
+        'normalized_url' => 'https://example.com/',
+    ]);
+
+    $this
+        ->actingAs($user)
+        ->get('/dashboard')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvasCount', 1)
+            ->where('projects.0.canvasCount', 1)
+            ->where('projects.0.canCreateCanvas', true)
+            ->where('projects.0.canvases.0.title', 'Homepage Review')
+            ->where('projects.0.canvases.0.normalizedUrl', 'https://example.com/')
         );
 });

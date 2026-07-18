@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Projects\ProjectController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,7 @@ Route::get('/', function () {
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
+    Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
     Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
     Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
     Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');

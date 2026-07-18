@@ -28,6 +28,7 @@ export interface SharedData {
     currentWorkspace: Workspace | null;
     projects?: Project[];
     projectCount?: number;
+    canvasCount?: number;
     canCreateProjects?: boolean;
     [key: string]: unknown;
 }
@@ -58,7 +59,18 @@ export interface Project {
     visibility: string;
     archivedAt: string | null;
     createdAt: string | null;
+    canvasCount: number;
+    canvases: Canvas[];
     canUpdate: boolean;
     canArchive: boolean;
     canRestore: boolean;
+    canCreateCanvas: boolean;
+}
+
+export interface Canvas {
+    id: string;
+    title: string;
+    normalizedUrl: string;
+    status: string;
+    createdAt: string | null;
 }

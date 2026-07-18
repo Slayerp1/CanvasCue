@@ -22,8 +22,14 @@ interface ProjectForm {
     color: string;
 }
 
+interface CanvasForm {
+    [key: string]: string;
+    title: string;
+    source_url: string;
+}
+
 export default function Dashboard() {
-    const { currentWorkspace, projects = [], projectCount = 0, canCreateProjects = false } = usePage<SharedData>().props;
+    const { currentWorkspace, projects = [], projectCount = 0, canvasCount = 0, canCreateProjects = false } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors, reset } = useForm<ProjectForm>({
         name: '',
         description: '',
@@ -72,8 +78,10 @@ export default function Dashboard() {
                     </div>
                     <div className="border-sidebar-border/70 dark:border-sidebar-border rounded-lg border p-4">
                         <div className="text-muted-foreground text-sm font-medium">Canvases</div>
-                        <div className="mt-2 text-lg font-semibold">Coming in Phase 2</div>
-                        <div className="text-muted-foreground mt-1 text-sm">Website review canvases start after projects are in place.</div>
+                        <div className="mt-2 text-lg font-semibold">{canvasCount === 0 ? 'Not created yet' : canvasCount}</div>
+                        <div className="text-muted-foreground mt-1 text-sm">
+                            {canvasCount === 1 ? '1 website canvas in this workspace.' : `${canvasCount} website canvases in this workspace.`}
+                        </div>
                     </div>
                 </div>
 
@@ -200,6 +208,7 @@ function ProjectCard({ project }: { project: Project }) {
                         <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
                             {project.visibility}
                             {isArchived ? ' · archived' : ''}
+                            {` · ${project.canvasCount} ${project.canvasCount === 1 ? 'canvas' : 'canvases'}`}
                         </div>
                     </div>
                 </div>
@@ -262,6 +271,79 @@ function ProjectCard({ project }: { project: Project }) {
                     </Button>
                 </div>
             </form>
+
+            <div className="border-sidebar-border/70 mt-5 border-t pt-5">
+                <h3 className="text-sm font-medium">Website canvases</h3>
+                {project.canvases.length === 0 ? (
+                    <p className="text-muted-foreground mt-2 text-sm">No canvases in this project yet.</p>
+                ) : (
+                    <div className="mt-3 grid gap-2">
+                        {project.canvases.map((canvas) => (
+                            <div key={canvas.id} className="bg-muted/40 rounded-md p-3 text-sm">
+                                <div className="font-medium">{canvas.title}</div>
+                                <div className="text-muted-foreground mt-1 truncate">{canvas.normalizedUrl}</div>
+                                <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">{canvas.status}</div>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                <CanvasFormCard project={project} isArchived={isArchived} />
+            </div>
         </div>
+    );
+}
+
+function CanvasFormCard({ project, isArchived }: { project: Project; isArchived: boolean }) {
+    const { data, setData, post, processing, errors, reset } = useForm<CanvasForm>({
+        title: '',
+        source_url: '',
+    });
+
+    const createCanvas: FormEventHandler = (event) => {
+        event.preventDefault();
+
+        post(route('projects.canvases.store', project.id), {
+            preserveScroll: true,
+            onSuccess: () => reset('title', 'source_url'),
+        });
+    };
+
+    const disabled = processing || !project.canCreateCanvas || isArchived;
+
+    return (
+        <form className="mt-4 grid gap-3" onSubmit={createCanvas}>
+            <div className="grid gap-2">
+                <Label htmlFor={`canvas-${project.id}-source-url`}>Website URL</Label>
+                <Input
+                    id={`canvas-${project.id}-source-url`}
+                    value={data.source_url}
+                    onChange={(event) => setData('source_url', event.target.value)}
+                    disabled={disabled}
+                    required
+                    placeholder="https://example.com"
+                />
+                <InputError message={errors.source_url} />
+            </div>
+
+            <div className="grid gap-2">
+                <Label htmlFor={`canvas-${project.id}-title`}>Canvas title</Label>
+                <Input
+                    id={`canvas-${project.id}-title`}
+                    value={data.title}
+                    onChange={(event) => setData('title', event.target.value)}
+                    disabled={disabled}
+                    placeholder="Optional; defaults to website host"
+                />
+                <InputError message={errors.title} />
+            </div>
+
+            {!project.canCreateCanvas && <p className="text-muted-foreground text-sm">Your current role cannot create canvases in this project.</p>}
+
+            <Button type="submit" variant="outline" disabled={disabled}>
+                {processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Create canvas
+            </Button>
+        </form>
     );
 }

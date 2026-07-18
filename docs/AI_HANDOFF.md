@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:35 Asia/Kolkata
+**Last updated:** 2026-07-18 19:44 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,9 +12,9 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 2 has started with canvas model/schema/policy foundation and a deterministic SSRF-safe website URL normalization/validation service.
+Phase 2 has started with canvas model/schema/policy foundation, deterministic SSRF-safe URL validation, and safe dashboard website-canvas creation.
 
-The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, and can edit/archive/restore projects according to policy. Canvas creation UI is not exposed yet.
+The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, and can create safe website canvases inside projects.
 
 The app runs locally from:
 
@@ -149,6 +149,16 @@ Open the Laravel URL, not the Vite URL.
   - normalization for HTTP/HTTPS URLs
   - rejection for unsupported schemes, embedded credentials, unsupported ports, unresolved hosts, direct private/reserved IP hosts, and hostnames resolving to private/reserved IP ranges
   - deterministic unit tests using an injectable resolver; tests do not require external DNS/network
+- Added Phase 2 safe canvas creation flow:
+  - `CreateWebsiteCanvas` domain action
+  - `StoreCanvasRequest` authorization/validation
+  - `CanvasController@store`
+  - `POST /projects/{project:public_id}/canvases`
+  - dashboard canvas count
+  - project-level canvas list
+  - project-level website canvas creation form
+  - safe URL validation errors are returned on `source_url`
+  - feature tests for authorized creation, title defaulting, unsafe URL rejection, reviewer denial, outsider denial, archived project denial, and dashboard canvas props
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -171,7 +181,7 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 76 PHP tests passed, 256 assertions
+- 83 PHP tests passed, 288 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -193,20 +203,21 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add canvas creation form request/action/controller using `WebsiteUrlSafety`.
-2. Add dashboard canvas placement/counts after canvas creation is safe.
-3. Add redirect revalidation and HTTP-client guard tests before renderer/proxy jobs fetch URLs.
+1. Add redirect revalidation and HTTP-client guard tests before renderer/proxy jobs fetch URLs.
+2. Add canvas archive/restore controls and dashboard filters.
+3. Add renderer job contract/model after redirect safety is in place.
 4. Add restricted project membership table and tests before exposing restricted project visibility.
 5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, and URL safety foundation are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, and safe canvas creation UI are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - Project table/model/policy and creation/edit/archive/restore UI exist.
-- Canvas table/model/policy and URL safety service exist, but no canvas creation UI exists yet.
+- Canvas table/model/policy, URL safety service, and canvas creation UI exist.
+- Renderer/proxy jobs are not implemented yet; no server-side fetching of target websites should occur until redirect revalidation and HTTP-client guard tests exist.
 - No comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
