@@ -10,6 +10,7 @@ CanvasCue is in Phase 0: foundation and repository setup. The Laravel/React appl
 
 - [AI agent guide](AGENTS.md)
 - [Complete product and development plan](docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md)
+- [Phase-wise execution plan](docs/PHASE_WISE_DEVELOPMENT_PLAN.md)
 
 ## Application stack
 
