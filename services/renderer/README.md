@@ -125,4 +125,5 @@ Failure shape:
 4. Add thumbnail capture command for fixture sites.
 5. Laravel render-job dispatch contract. Done in Laravel: `render_jobs`, `RenderJob`, `QueueThumbnailRender`.
 6. Laravel render-job lifecycle actions. Done in Laravel: queued -> running, running -> succeeded, queued/running -> failed, invalid transition guards, and sanitized result/error storage.
-7. Add retry scheduling and worker polling/API handoff behavior.
+7. Laravel safe thumbnail probe processor. Done in Laravel: queued jobs can be processed through `TargetHttpClient`, redirect revalidation is reused, and safe page metadata is stored without persisting target body content.
+8. Add retry scheduling and worker polling/API handoff behavior.
