@@ -124,4 +124,5 @@ Failure shape:
 3. Add URL safety module with tests.
 4. Add thumbnail capture command for fixture sites.
 5. Laravel render-job dispatch contract. Done in Laravel: `render_jobs`, `RenderJob`, `QueueThumbnailRender`.
-6. Add failed-job and retry behavior.
+6. Laravel render-job lifecycle actions. Done in Laravel: queued -> running, running -> succeeded, queued/running -> failed, invalid transition guards, and sanitized result/error storage.
+7. Add retry scheduling and worker polling/API handoff behavior.

@@ -80,4 +80,13 @@ class RenderJob extends Model
     {
         return $this->belongsTo(Canvas::class);
     }
+
+    public function isTerminal(): bool
+    {
+        return in_array($this->status, [
+            self::STATUS_SUCCEEDED,
+            self::STATUS_FAILED,
+            self::STATUS_CANCELLED,
+        ], true);
+    }
 }
