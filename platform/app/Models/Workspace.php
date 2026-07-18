@@ -54,4 +54,18 @@ class Workspace extends Model
     {
         return $this->hasMany(WorkspaceMember::class);
     }
+
+    public function hasMember(User $user): bool
+    {
+        return $this->members()
+            ->where('user_id', $user->id)
+            ->exists();
+    }
+
+    public function roleFor(User $user): ?string
+    {
+        return $this->members()
+            ->where('user_id', $user->id)
+            ->value('role');
+    }
 }

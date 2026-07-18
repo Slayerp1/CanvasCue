@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:22 Asia/Kolkata
+**Last updated:** 2026-07-18 19:12 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 1 has started with the backend workspace tenancy foundation.
+Phase 1 has started with the backend workspace tenancy foundation and explicit workspace authorization policy.
 
 The dashboard now shows CanvasCue branding and receives compact current workspace data from shared Inertia props.
 
@@ -102,6 +102,12 @@ Open the Laravel URL, not the Vite URL.
   - CanvasCue sidebar branding
   - dashboard cards for current workspace, projects, and canvases
   - dashboard feature test for current workspace prop
+- Added Phase 1 workspace authorization safety slice:
+  - `User` membership helper methods
+  - `Workspace` membership lookup helper methods
+  - `WorkspacePolicy` for view, update, delete, invite, and member-management decisions
+  - explicit policy registration in `AppServiceProvider`
+  - policy tests for owner, admin, member, reviewer, and outsider access
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -113,8 +119,9 @@ Open the Laravel URL, not the Vite URL.
 From `platform/`:
 
 ```bash
-./vendor/bin/pint --test
+./vendor/bin/pint
 php artisan test
+npm run format
 npm run format:check
 npx tsc --noEmit
 npm run build
@@ -122,9 +129,9 @@ npm run build
 
 Result:
 
-- Pint passed
-- 28 PHP tests passed, 82 assertions
-- Prettier check passed
+- Pint passed and formatted PHP code
+- 33 PHP tests passed, 109 assertions
+- Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
 - Local MySQL migrations for `workspaces` and `workspace_members` completed
@@ -145,16 +152,15 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add workspace policy and membership helper methods.
-2. Add tenant-isolation tests around workspace access.
-3. Add project model/migration after workspace ownership is stable.
-4. Add project creation flow and dashboard shell.
-5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
+1. Add project model, migration, factory, and policy using the workspace authorization helpers.
+2. Add tenant-isolation negative tests proving Workspace A cannot access Workspace B projects.
+3. Add project creation flow and dashboard shell.
+4. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation is implemented.
+- Workspace tenancy foundation and workspace authorization policy are implemented.
 - Existing login/register/dashboard are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - No projects/canvases/comments exist yet.

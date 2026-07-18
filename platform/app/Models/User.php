@@ -61,4 +61,26 @@ class User extends Authenticatable
     {
         return $this->hasMany(WorkspaceMember::class);
     }
+
+    public function belongsToWorkspace(Workspace $workspace): bool
+    {
+        return $this->workspaceMemberships()
+            ->where('workspace_id', $workspace->id)
+            ->exists();
+    }
+
+    public function workspaceRole(Workspace $workspace): ?string
+    {
+        return $this->workspaceMemberships()
+            ->where('workspace_id', $workspace->id)
+            ->value('role');
+    }
+
+    public function canManageWorkspace(Workspace $workspace): bool
+    {
+        return in_array($this->workspaceRole($workspace), [
+            WorkspaceMember::ROLE_OWNER,
+            WorkspaceMember::ROLE_ADMIN,
+        ], true);
+    }
 }
