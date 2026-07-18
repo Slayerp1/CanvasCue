@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:31 Asia/Kolkata
+**Last updated:** 2026-07-18 19:35 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 2 has started with the first canvas model, migration, factory, relationships, and authorization policy foundation.
+Phase 2 has started with canvas model/schema/policy foundation and a deterministic SSRF-safe website URL normalization/validation service.
 
 The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, and can edit/archive/restore projects according to policy. Canvas creation UI is not exposed yet.
 
@@ -142,6 +142,13 @@ Open the Laravel URL, not the Vite URL.
   - relationships: `Workspace::canvases()`, `Project::canvases()`, and `User::createdCanvases()`
   - explicit policy registration in `AppServiceProvider`
   - policy tests for owner, member-owned project behavior, reviewer read-only behavior, outsider denial, archived canvas restore behavior, and archived project restrictions
+- Added Phase 2 URL safety foundation:
+  - `WebsiteUrlSafety` service
+  - `SafeWebsiteUrl` value object
+  - `UnsafeWebsiteUrlException` with machine-readable reason codes
+  - normalization for HTTP/HTTPS URLs
+  - rejection for unsupported schemes, embedded credentials, unsupported ports, unresolved hosts, direct private/reserved IP hosts, and hostnames resolving to private/reserved IP ranges
+  - deterministic unit tests using an injectable resolver; tests do not require external DNS/network
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -164,7 +171,7 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 56 PHP tests passed, 221 assertions
+- 76 PHP tests passed, 256 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -186,20 +193,20 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add SSRF-safe URL normalization/validation service and tests before any user-submitted URL creates rendering work.
-2. Add canvas creation form request/action/controller after URL validation exists.
-3. Add dashboard canvas placement/counts after canvas creation is safe.
+1. Add canvas creation form request/action/controller using `WebsiteUrlSafety`.
+2. Add dashboard canvas placement/counts after canvas creation is safe.
+3. Add redirect revalidation and HTTP-client guard tests before renderer/proxy jobs fetch URLs.
 4. Add restricted project membership table and tests before exposing restricted project visibility.
 5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, and canvas backend foundation are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, and URL safety foundation are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - Project table/model/policy and creation/edit/archive/restore UI exist.
-- Canvas table/model/policy exist, but no canvas creation UI or URL validation service exists yet.
+- Canvas table/model/policy and URL safety service exist, but no canvas creation UI exists yet.
 - No comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
