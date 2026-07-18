@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\WorkspaceFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
+
+class Workspace extends Model
+{
+    /** @use HasFactory<WorkspaceFactory> */
+    use HasFactory, SoftDeletes;
+
+    protected $fillable = [
+        'public_id',
+        'owner_user_id',
+        'name',
+        'slug',
+        'default_timezone',
+        'settings',
+        'plan_code',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'settings' => 'array',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Workspace $workspace): void {
+            $workspace->public_id ??= (string) Str::ulid();
+            $workspace->slug ??= Str::slug($workspace->name);
+            $workspace->default_timezone ??= 'UTC';
+            $workspace->settings ??= [];
+            $workspace->plan_code ??= 'free';
+        });
+    }
+
+    /** @return BelongsTo<User, Workspace> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
+    /** @return HasMany<WorkspaceMember, Workspace> */
+    public function members(): HasMany
+    {
+        return $this->hasMany(WorkspaceMember::class);
+    }
+}

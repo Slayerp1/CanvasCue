@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:05 Asia/Kolkata
+**Last updated:** 2026-07-18 19:12 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -11,6 +11,8 @@ This file is the durable continuation point for any AI agent or developer. Updat
 ## Current Outcome
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
+
+Phase 1 has started with the backend workspace tenancy foundation.
 
 The app runs locally from:
 
@@ -84,6 +86,14 @@ Open the Laravel URL, not the Vite URL.
 - Updated `.env.example` for CanvasCue/MySQL/Mailpit defaults.
 - Documented chosen local setup: Desktop GitHub checkout plus XAMPP MySQL.
 - Added renderer service contract in `services/renderer/README.md`.
+- Started Phase 1 workspace tenancy:
+  - added `workspaces` migration
+  - added `workspace_members` migration
+  - added `Workspace` model
+  - added `WorkspaceMember` model
+  - added `CreatePersonalWorkspace` domain action
+  - registration now creates a personal owner workspace
+  - registration test now verifies owner workspace and membership creation
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -109,12 +119,13 @@ Result:
 - Prettier check passed
 - TypeScript check passed
 - Vite production build passed
+- Local MySQL migrations for `workspaces` and `workspace_members` completed
 
 Note: `npm ci` reported starter dependency audit issues: 20 vulnerabilities. Do not run `npm audit fix` casually; handle dependency hardening as a separate task.
 
 ## Active Phase
 
-Phase 0 is still in progress.
+Phase 1 is in progress, but Phase 0 supporting-service work is not fully complete.
 
 Do not mark Phase 0 complete yet because supporting services are not fully installed/enabled:
 
@@ -126,31 +137,20 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-Next recommended task:
-
-1. Start Phase 1 identity/tenancy implementation.
-2. Add CanvasCue branding to the starter shell.
-3. Add workspace and workspace membership models/migrations.
-4. Automatically create a personal workspace after registration.
-5. Add baseline workspace policy and tenant-isolation tests.
-6. Add project model/migration after workspace ownership is stable.
-
-After that, begin Phase 1:
-
-- CanvasCue branding
-- workspace model
-- workspace membership model
-- automatic workspace creation after registration
-- workspace switcher/dashboard shell
-- projects model and basic project creation flow
-- tenant-isolation tests
+1. Add CanvasCue branding to the starter shell.
+2. Add dashboard props showing the current workspace.
+3. Add workspace policy and membership helper methods.
+4. Add tenant-isolation tests around workspace access.
+5. Add project model/migration after workspace ownership is stable.
+6. Add project creation flow and dashboard shell.
 
 ## Known Limitations
 
 - Current UI is still the default Laravel starter UI.
 - No CanvasCue domain features are implemented yet.
 - Existing login/register/dashboard are starter-kit behavior.
-- No workspaces/projects/canvases/comments exist yet.
+- Workspace tables and automatic personal workspace creation exist.
+- No projects/canvases/comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule
