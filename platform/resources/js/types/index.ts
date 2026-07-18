@@ -26,6 +26,9 @@ export interface SharedData {
     quote: { message: string; author: string };
     auth: Auth;
     currentWorkspace: Workspace | null;
+    projects?: Project[];
+    projectCount?: number;
+    canCreateProjects?: boolean;
     [key: string]: unknown;
 }
 
@@ -45,4 +48,13 @@ export interface Workspace {
     name: string;
     slug: string;
     role: string;
+}
+
+export interface Project {
+    id: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: string;
+    createdAt: string | null;
 }

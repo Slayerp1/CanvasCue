@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -35,5 +36,33 @@ test('dashboard receives current workspace data', function () {
             ->where('currentWorkspace.name', 'Acme Reviews')
             ->where('currentWorkspace.slug', 'acme-reviews')
             ->where('currentWorkspace.role', WorkspaceMember::ROLE_OWNER)
+        );
+});
+
+test('dashboard receives current workspace projects', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create([
+        'owner_user_id' => $user->id,
+        'name' => 'Acme Reviews',
+        'slug' => 'acme-reviews',
+    ]);
+    $workspace->members()->create([
+        'user_id' => $user->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+    Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $user->id,
+        'name' => 'Marketing Site',
+    ]);
+
+    $this
+        ->actingAs($user)
+        ->get('/dashboard')
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('projectCount', 1)
+            ->where('canCreateProjects', true)
+            ->where('projects.0.name', 'Marketing Site')
         );
 });

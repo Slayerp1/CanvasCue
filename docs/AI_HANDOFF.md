@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:17 Asia/Kolkata
+**Last updated:** 2026-07-18 19:22 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,9 +12,9 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 1 has started with backend workspace tenancy, explicit workspace authorization policy, and the first project domain foundation.
+Phase 1 has started with backend workspace tenancy, explicit workspace authorization policy, project backend foundation, and the first dashboard project creation flow.
 
-The dashboard now shows CanvasCue branding and receives compact current workspace data from shared Inertia props.
+The dashboard now shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, and can create workspace-visible projects for authorized roles.
 
 The app runs locally from:
 
@@ -116,6 +116,15 @@ Open the Laravel URL, not the Vite URL.
   - project policy tests for owner, admin, member-owned project management, reviewer read-only behavior, and outsider denial
   - `Workspace::projects()` and `User::createdProjects()` relationships
   - `User::canCreateWorkspaceContent()` helper
+- Added first Phase 1 dashboard project flow:
+  - `DashboardController` now loads current workspace projects, project count, and create permission
+  - `CreateProject` domain action
+  - `StoreProjectRequest` validation and authorization
+  - `ProjectController@store`
+  - `POST /workspaces/{workspace:public_id}/projects`
+  - dashboard project creation form
+  - dashboard project list and project count
+  - feature tests for dashboard project props, owner/member project creation, reviewer denial, outsider denial, and validation
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -138,7 +147,7 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 38 PHP tests passed, 146 assertions
+- 44 PHP tests passed, 175 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -160,18 +169,18 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add project creation controller/action/form request and dashboard create-project flow.
-2. Add dashboard project list/count for the current workspace.
-3. Add restricted project membership table and tests before exposing restricted project visibility.
+1. Add project edit/archive/restore actions and dashboard controls.
+2. Add restricted project membership table and tests before exposing restricted project visibility.
+3. Add canvas model/migration after project lifecycle is stable.
 4. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, and project backend foundation are implemented.
-- Existing login/register/dashboard are starter-kit behavior.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, and first project creation UI are implemented.
+- Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
-- Project table/model/policy exist, but no project creation UI exists yet.
+- Project table/model/policy and creation UI exist, but no project edit/archive/restore UI exists yet.
 - No canvases/comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
