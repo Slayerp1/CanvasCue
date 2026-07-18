@@ -24,9 +24,11 @@ When instructions conflict, use this order:
 
 ## Workspace boundary
 
-The authorized repository is:
+The preferred local checkout for this repository is:
 
-`/Users/chetandhargalkar/Documents/CanvasCue`
+`/Users/chetandhargalkar/Desktop/github/CanvasCue`
+
+Treat the current repository root as the authorized workspace when this repo is cloned elsewhere.
 
 Do not modify the unrelated WordPress project at `/Applications/XAMPP/xamppfiles/htdocs/cyientdlm`.
 

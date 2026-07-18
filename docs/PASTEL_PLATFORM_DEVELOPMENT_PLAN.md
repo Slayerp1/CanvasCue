@@ -11,7 +11,7 @@
 **Reference product:** Pastel (`usepastel.com`)
 
 **Open-source reference:** MarkLayer (`thevrus/MarkLayer`)
-**Project workspace:** `/Users/chetandhargalkar/Documents/CanvasCue`
+**Preferred local checkout:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 
 ---
 

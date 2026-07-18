@@ -2,7 +2,7 @@
 
 **Status:** Active execution guide  
 **Last updated:** 2026-07-18  
-**Workspace:** `/Users/chetandhargalkar/Documents/CanvasCue`  
+**Preferred local checkout:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`  
 **Master specification:** `docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md`
 
 CanvasCue is a self-hosted, Pastel-style website feedback and approval platform. It lets teams create a canvas from a website URL, share it with clients or guests, browse the website, pin comments directly on the page, discuss feedback, track status, and approve review rounds.
