@@ -14,6 +14,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
     Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
+    Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
+    Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
     Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
     Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
     Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');

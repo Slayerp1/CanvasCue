@@ -29,6 +29,7 @@ export interface SharedData {
     projects?: Project[];
     projectCount?: number;
     canvasCount?: number;
+    canvasFilter?: 'active' | 'archived' | 'all';
     canCreateProjects?: boolean;
     [key: string]: unknown;
 }
@@ -72,5 +73,8 @@ export interface Canvas {
     title: string;
     normalizedUrl: string;
     status: string;
+    archivedAt: string | null;
     createdAt: string | null;
+    canArchive: boolean;
+    canRestore: boolean;
 }

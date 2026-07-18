@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:57 Asia/Kolkata
+**Last updated:** 2026-07-18 20:22 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,9 +12,9 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 2 has started with canvas model/schema/policy foundation, deterministic SSRF-safe URL validation, safe dashboard website-canvas creation, and guarded target HTTP redirect revalidation.
+Phase 2 has started with canvas model/schema/policy foundation, deterministic SSRF-safe URL validation, safe dashboard website-canvas creation, guarded target HTTP redirect revalidation, and canvas archive/restore dashboard controls.
 
-The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, and can create safe website canvases inside projects.
+The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, and can archive/restore canvases according to policy.
 
 The app runs locally from:
 
@@ -167,6 +167,15 @@ Open the Laravel URL, not the Vite URL.
   - relative, absolute, and scheme-relative redirect support
   - redirect loop cap with `too_many_redirects`
   - feature tests using `Http::fake` for safe fetch, absolute redirect, relative redirect, metadata-IP redirect blocking, hostname-to-private-IP redirect blocking, and redirect loop blocking
+- Added Phase 2 canvas lifecycle dashboard controls:
+  - `ArchiveCanvas` and `RestoreCanvas` domain actions
+  - `POST /canvases/{canvas:public_id}/archive`
+  - `POST /canvases/{canvas:public_id}/restore`
+  - archive sets `archived_at` and `status = archived`
+  - restore clears `archived_at` and sets `status = active`
+  - dashboard active/archived/all canvas filter via `canvas_filter`
+  - project canvas rows now expose per-canvas archive/restore permission flags
+  - feature tests for authorized archive/restore, reviewer/outsider denial, invalid lifecycle operations, and dashboard filtering
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -189,7 +198,7 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 89 PHP tests passed, 305 assertions
+- 93 PHP tests passed, 343 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -211,16 +220,16 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add canvas archive/restore controls and dashboard filters.
-2. Add renderer job contract/model after redirect safety is in place.
-3. Wire renderer/thumbnail jobs to use `TargetHttpClient`; do not use raw HTTP clients for target URLs.
+1. Add renderer job contract/model after redirect safety is in place.
+2. Wire renderer/thumbnail jobs to use `TargetHttpClient`; do not use raw HTTP clients for target URLs.
+3. Add canvas detail/review placeholder route before review surface implementation.
 4. Add restricted project membership table and tests before exposing restricted project visibility.
 5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, safe canvas creation UI, and guarded target redirect validation are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, safe canvas creation UI, guarded target redirect validation, and canvas archive/restore controls are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - Project table/model/policy and creation/edit/archive/restore UI exist.

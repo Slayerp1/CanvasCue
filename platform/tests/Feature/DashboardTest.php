@@ -100,3 +100,51 @@ test('dashboard receives current workspace canvas counts and project canvases', 
             ->where('projects.0.canvases.0.normalizedUrl', 'https://example.com/')
         );
 });
+
+test('dashboard filters active and archived canvases', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_user_id' => $user->id]);
+    $workspace->members()->create([
+        'user_id' => $user->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $user->id,
+    ]);
+    Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'created_by_user_id' => $user->id,
+        'title' => 'Active Canvas',
+        'status' => Canvas::STATUS_ACTIVE,
+        'archived_at' => null,
+    ]);
+    Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'created_by_user_id' => $user->id,
+        'title' => 'Archived Canvas',
+        'status' => Canvas::STATUS_ARCHIVED,
+        'archived_at' => now(),
+    ]);
+
+    $this
+        ->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvasFilter', 'active')
+            ->where('projects.0.canvases.0.title', 'Active Canvas')
+            ->missing('projects.0.canvases.1')
+        );
+
+    $this
+        ->actingAs($user)
+        ->get(route('dashboard', ['canvas_filter' => 'archived']))
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvasFilter', 'archived')
+            ->where('projects.0.canvases.0.title', 'Archived Canvas')
+            ->missing('projects.0.canvases.1')
+        );
+});

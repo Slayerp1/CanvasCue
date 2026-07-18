@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers\Canvases;
 
+use App\Domain\Canvases\Actions\ArchiveCanvas;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
+use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
+use App\Models\Canvas;
 use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 class CanvasController extends Controller
@@ -30,6 +35,24 @@ class CanvasController extends Controller
         $createWebsiteCanvas->handle($project, $request->user(), $safeUrl, $request->validated('title'));
 
         return to_route('dashboard')->with('status', 'canvas-created');
+    }
+
+    public function archive(Request $request, Canvas $canvas, ArchiveCanvas $archiveCanvas): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('archive', $canvas);
+
+        $archiveCanvas->handle($canvas);
+
+        return to_route('dashboard')->with('status', 'canvas-archived');
+    }
+
+    public function restore(Request $request, Canvas $canvas, RestoreCanvas $restoreCanvas): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('restore', $canvas);
+
+        $restoreCanvas->handle($canvas);
+
+        return to_route('dashboard')->with('status', 'canvas-restored');
     }
 
     private function messageForUnsafeUrl(string $reason): string

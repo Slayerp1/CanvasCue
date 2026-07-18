@@ -3,8 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Project, type SharedData } from '@/types';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { type BreadcrumbItem, type Canvas, type Project, type SharedData } from '@/types';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Archive, LoaderCircle, Plus, RotateCcw, Save } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
@@ -29,7 +29,14 @@ interface CanvasForm {
 }
 
 export default function Dashboard() {
-    const { currentWorkspace, projects = [], projectCount = 0, canvasCount = 0, canCreateProjects = false } = usePage<SharedData>().props;
+    const {
+        currentWorkspace,
+        projects = [],
+        projectCount = 0,
+        canvasCount = 0,
+        canvasFilter = 'active',
+        canCreateProjects = false,
+    } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors, reset } = useForm<ProjectForm>({
         name: '',
         description: '',
@@ -91,6 +98,15 @@ export default function Dashboard() {
                             <div>
                                 <h2 className="text-lg font-semibold">Projects</h2>
                                 <p className="text-muted-foreground mt-1 text-sm">Create client or internal website review areas.</p>
+                            </div>
+                            <div className="flex gap-2 text-sm">
+                                {(['active', 'archived', 'all'] as const).map((filter) => (
+                                    <Button key={filter} asChild variant={canvasFilter === filter ? 'secondary' : 'outline'} size="sm">
+                                        <Link href={route('dashboard', { canvas_filter: filter })} preserveScroll>
+                                            {filter}
+                                        </Link>
+                                    </Button>
+                                ))}
                             </div>
                         </div>
 
@@ -279,16 +295,56 @@ function ProjectCard({ project }: { project: Project }) {
                 ) : (
                     <div className="mt-3 grid gap-2">
                         {project.canvases.map((canvas) => (
-                            <div key={canvas.id} className="bg-muted/40 rounded-md p-3 text-sm">
-                                <div className="font-medium">{canvas.title}</div>
-                                <div className="text-muted-foreground mt-1 truncate">{canvas.normalizedUrl}</div>
-                                <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">{canvas.status}</div>
-                            </div>
+                            <CanvasRow key={canvas.id} canvas={canvas} />
                         ))}
                     </div>
                 )}
 
                 <CanvasFormCard project={project} isArchived={isArchived} />
+            </div>
+        </div>
+    );
+}
+
+function CanvasRow({ canvas }: { canvas: Canvas }) {
+    const { post, processing } = useForm({});
+    const isArchived = canvas.archivedAt !== null;
+
+    const archiveCanvas = () => {
+        post(route('canvases.archive', canvas.id), {
+            preserveScroll: true,
+        });
+    };
+
+    const restoreCanvas = () => {
+        post(route('canvases.restore', canvas.id), {
+            preserveScroll: true,
+        });
+    };
+
+    return (
+        <div className="bg-muted/40 rounded-md p-3 text-sm">
+            <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                    <div className="font-medium">{canvas.title}</div>
+                    <div className="text-muted-foreground mt-1 truncate">{canvas.normalizedUrl}</div>
+                    <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
+                        {canvas.status}
+                        {isArchived ? ' · archived' : ''}
+                    </div>
+                </div>
+
+                {isArchived ? (
+                    <Button type="button" variant="outline" size="sm" onClick={restoreCanvas} disabled={processing || !canvas.canRestore}>
+                        <RotateCcw className="h-4 w-4" />
+                        Restore
+                    </Button>
+                ) : (
+                    <Button type="button" variant="outline" size="sm" onClick={archiveCanvas} disabled={processing || !canvas.canArchive}>
+                        <Archive className="h-4 w-4" />
+                        Archive
+                    </Button>
+                )}
             </div>
         </div>
     );

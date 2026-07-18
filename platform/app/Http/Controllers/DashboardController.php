@@ -15,11 +15,13 @@ class DashboardController extends Controller
     public function __invoke(Request $request): Response
     {
         $workspace = $this->currentWorkspace($request);
+        $canvasFilter = $this->canvasFilter($request);
 
         return Inertia::render('dashboard', [
-            'projects' => fn () => $workspace ? $this->projects($workspace) : [],
+            'projects' => fn () => $workspace ? $this->projects($workspace, $canvasFilter) : [],
             'projectCount' => fn () => $workspace ? $workspace->projects()->count() : 0,
             'canvasCount' => fn () => $workspace ? $workspace->canvases()->count() : 0,
+            'canvasFilter' => $canvasFilter,
             'canCreateProjects' => fn () => $workspace
                 ? Gate::forUser($request->user())->allows('create', [Project::class, $workspace])
                 : false,
@@ -37,19 +39,26 @@ class DashboardController extends Controller
         return $membership?->workspace;
     }
 
+    private function canvasFilter(Request $request): string
+    {
+        $filter = $request->query('canvas_filter', 'active');
+
+        return in_array($filter, ['active', 'archived', 'all'], true) ? $filter : 'active';
+    }
+
     /**
-     * @return array<int, array{id: string, name: string, description: string|null, color: string|null, visibility: string, archivedAt: string|null, createdAt: string|null, canvasCount: int, canvases: array<int, array{id: string, title: string, normalizedUrl: string, status: string, createdAt: string|null}>, canUpdate: bool, canArchive: bool, canRestore: bool, canCreateCanvas: bool}>
+     * @return array<int, array{id: string, name: string, description: string|null, color: string|null, visibility: string, archivedAt: string|null, createdAt: string|null, canvasCount: int, canvases: array<int, array{id: string, title: string, normalizedUrl: string, status: string, archivedAt: string|null, createdAt: string|null, canArchive: bool, canRestore: bool}>, canUpdate: bool, canArchive: bool, canRestore: bool, canCreateCanvas: bool}>
      */
-    private function projects(Workspace $workspace): array
+    private function projects(Workspace $workspace, string $canvasFilter): array
     {
         $user = request()->user();
 
         return $workspace->projects()
             ->withCount('canvases')
-            ->with(['canvases' => fn ($query) => $query
+            ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
                 ->latest()
                 ->limit(5)
-                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'created_at'])])
+                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at'])])
             ->latest()
             ->limit(10)
             ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
@@ -67,7 +76,10 @@ class DashboardController extends Controller
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
                     'status' => $canvas->status,
+                    'archivedAt' => $canvas->archived_at?->toISOString(),
                     'createdAt' => $canvas->created_at?->toISOString(),
+                    'canArchive' => Gate::forUser($user)->allows('archive', $canvas),
+                    'canRestore' => Gate::forUser($user)->allows('restore', $canvas),
                 ])->all(),
                 'canUpdate' => Gate::forUser($user)->allows('update', $project),
                 'canArchive' => Gate::forUser($user)->allows('archive', $project),
@@ -75,5 +87,14 @@ class DashboardController extends Controller
                 'canCreateCanvas' => Gate::forUser($user)->allows('create', [Canvas::class, $project]),
             ])
             ->all();
+    }
+
+    private function applyCanvasFilter($query, string $canvasFilter)
+    {
+        return match ($canvasFilter) {
+            'archived' => $query->whereNotNull('archived_at'),
+            'all' => $query,
+            default => $query->whereNull('archived_at'),
+        };
     }
 }
