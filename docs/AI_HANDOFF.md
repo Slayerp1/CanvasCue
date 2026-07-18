@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 20:22 Asia/Kolkata
+**Last updated:** 2026-07-18 20:30 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 2 has started with canvas model/schema/policy foundation, deterministic SSRF-safe URL validation, safe dashboard website-canvas creation, guarded target HTTP redirect revalidation, and canvas archive/restore dashboard controls.
+Phase 2 has started with canvas model/schema/policy foundation, deterministic SSRF-safe URL validation, safe dashboard website-canvas creation, guarded target HTTP redirect revalidation, canvas archive/restore dashboard controls, and the Laravel-side renderer job contract/model.
 
 The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, and can archive/restore canvases according to policy.
 
@@ -176,6 +176,15 @@ Open the Laravel URL, not the Vite URL.
   - dashboard active/archived/all canvas filter via `canvas_filter`
   - project canvas rows now expose per-canvas archive/restore permission flags
   - feature tests for authorized archive/restore, reviewer/outsider denial, invalid lifecycle operations, and dashboard filtering
+- Added Phase 2 renderer job contract/model:
+  - `render_jobs` migration applied locally
+  - `RenderJob` model and `RenderJobFactory`
+  - `Workspace::renderJobs()` and `Canvas::renderJobs()` relationships
+  - `QueueThumbnailRender` domain action
+  - safe canvas creation now queues a `thumbnail` render job record
+  - renderer payload includes schema version, workspace ULID, canvas ULID, type, normalized URL, viewport, and timeout
+  - `services/renderer/README.md` updated with concrete Laravel table/contract details
+  - tests for thumbnail render job payload and safe canvas creation queuing
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -198,11 +207,11 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 93 PHP tests passed, 343 assertions
+- 95 PHP tests passed, 355 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
-- Local MySQL migrations for `workspaces`, `workspace_members`, `projects`, and `canvases` completed
+- Local MySQL migrations for `workspaces`, `workspace_members`, `projects`, `canvases`, and `render_jobs` completed
 
 Note: `npm ci` reported starter dependency audit issues: 20 vulnerabilities. Do not run `npm audit fix` casually; handle dependency hardening as a separate task.
 
@@ -220,21 +229,22 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add renderer job contract/model after redirect safety is in place.
-2. Wire renderer/thumbnail jobs to use `TargetHttpClient`; do not use raw HTTP clients for target URLs.
-3. Add canvas detail/review placeholder route before review surface implementation.
+1. Add canvas detail/review placeholder route before review surface implementation.
+2. Add render job lifecycle actions for running/succeeded/failed with sanitized result/error fields.
+3. Wire renderer/thumbnail jobs to use `TargetHttpClient`; do not use raw HTTP clients for target URLs.
 4. Add restricted project membership table and tests before exposing restricted project visibility.
 5. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, safe canvas creation UI, guarded target redirect validation, and canvas archive/restore controls are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, safe canvas creation UI, guarded target redirect validation, canvas archive/restore controls, and Laravel render job contract/model are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - Project table/model/policy and creation/edit/archive/restore UI exist.
 - Canvas table/model/policy, URL safety service, and canvas creation UI exist.
-- Renderer/proxy jobs are not implemented yet.
+- Renderer Playwright worker is not implemented yet.
+- `render_jobs` records are queued on safe canvas creation, but no external worker consumes them yet.
 - Any future server-side target fetch must use `TargetHttpClient` or an equivalently tested guard; do not use raw `Http::get()`/Guzzle for target URLs.
 - No comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.

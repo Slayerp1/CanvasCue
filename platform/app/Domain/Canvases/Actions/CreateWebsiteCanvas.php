@@ -9,9 +9,11 @@ use App\Models\User;
 
 class CreateWebsiteCanvas
 {
+    public function __construct(private readonly QueueThumbnailRender $queueThumbnailRender) {}
+
     public function handle(Project $project, User $creator, SafeWebsiteUrl $url, ?string $title = null): Canvas
     {
-        return Canvas::create([
+        $canvas = Canvas::create([
             'workspace_id' => $project->workspace_id,
             'project_id' => $project->id,
             'created_by_user_id' => $creator->id,
@@ -28,5 +30,9 @@ class CreateWebsiteCanvas
                 'url_port' => $url->port,
             ],
         ]);
+
+        $this->queueThumbnailRender->handle($canvas);
+
+        return $canvas;
     }
 }

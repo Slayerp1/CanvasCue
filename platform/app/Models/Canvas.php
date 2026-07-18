@@ -6,6 +6,7 @@ use Database\Factories\CanvasFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -89,5 +90,11 @@ class Canvas extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    /** @return HasMany<RenderJob, Canvas> */
+    public function renderJobs(): HasMany
+    {
+        return $this->hasMany(RenderJob::class);
     }
 }

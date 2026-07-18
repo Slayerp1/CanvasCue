@@ -1,6 +1,6 @@
 # CanvasCue Renderer Service Contract
 
-**Status:** Phase 0 contract, implementation not started
+**Status:** Phase 2 contract, Laravel job records implemented; Playwright worker not started
 **Last updated:** 2026-07-18
 
 The renderer is the isolated browser automation service for CanvasCue. It will use Node.js LTS, TypeScript, and Playwright.
@@ -37,7 +37,26 @@ Every render request must enforce:
 
 The renderer must eventually run as a separate OS user or container with restricted network egress.
 
-## Planned Job Contract
+## Laravel Render Job Contract
+
+Laravel stores render requests in `render_jobs`. The worker must not read this table directly in production unless a future ADR explicitly approves restricted database access. The table is the application-side contract and audit trail.
+
+Important columns:
+
+- `public_id`: ULID exposed as `job_id`.
+- `workspace_id`: internal workspace owner.
+- `canvas_id`: internal canvas owner.
+- `type`: currently `thumbnail`.
+- `status`: `queued`, `running`, `succeeded`, `failed`, or `cancelled`.
+- `target_url`: normalized URL that already passed CanvasCue URL safety validation.
+- `payload`: worker input shape.
+- `result`: sanitized worker result shape.
+- `error_code`: stable failure code.
+- `safe_message`: user-safe diagnostic.
+- `retryable`: whether retry is allowed.
+- `attempts`, `available_at`, `started_at`, `finished_at`.
+
+## Payload Shape
 
 Input shape:
 
@@ -56,6 +75,8 @@ Input shape:
   "timeout_ms": 30000
 }
 ```
+
+Laravel currently writes this payload from `QueueThumbnailRender`.
 
 Success shape:
 
@@ -102,5 +123,5 @@ Failure shape:
 2. Add Playwright dependency and locked package manager file.
 3. Add URL safety module with tests.
 4. Add thumbnail capture command for fixture sites.
-5. Add Laravel render-job dispatch contract.
+5. Laravel render-job dispatch contract. Done in Laravel: `render_jobs`, `RenderJob`, `QueueThumbnailRender`.
 6. Add failed-job and retry behavior.

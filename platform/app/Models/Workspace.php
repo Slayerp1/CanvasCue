@@ -67,6 +67,12 @@ class Workspace extends Model
         return $this->hasMany(Canvas::class);
     }
 
+    /** @return HasMany<RenderJob, Workspace> */
+    public function renderJobs(): HasMany
+    {
+        return $this->hasMany(RenderJob::class);
+    }
+
     public function hasMember(User $user): bool
     {
         return $this->members()
