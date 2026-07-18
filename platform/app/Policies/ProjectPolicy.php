@@ -26,17 +26,17 @@ class ProjectPolicy
 
     public function update(User $user, Project $project): bool
     {
-        return $this->canManageProject($user, $project);
+        return $project->archived_at === null && $this->canManageProject($user, $project);
     }
 
     public function archive(User $user, Project $project): bool
     {
-        return $this->canManageProject($user, $project);
+        return $project->archived_at === null && $this->canManageProject($user, $project);
     }
 
     public function restore(User $user, Project $project): bool
     {
-        return $this->canManageProject($user, $project);
+        return $project->archived_at !== null && $this->canManageProject($user, $project);
     }
 
     public function delete(User $user, Project $project): bool

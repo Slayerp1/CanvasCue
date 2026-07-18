@@ -41,7 +41,7 @@ test('workspace owner can manage projects', function () {
         ->and(Gate::forUser($owner)->allows('create', [Project::class, $workspace]))->toBeTrue()
         ->and(Gate::forUser($owner)->allows('update', $project))->toBeTrue()
         ->and(Gate::forUser($owner)->allows('archive', $project))->toBeTrue()
-        ->and(Gate::forUser($owner)->allows('restore', $project))->toBeTrue()
+        ->and(Gate::forUser($owner)->allows('restore', $project))->toBeFalse()
         ->and(Gate::forUser($owner)->allows('delete', $project))->toBeTrue();
 });
 
@@ -60,7 +60,7 @@ test('workspace admin can manage projects', function () {
         ->and(Gate::forUser($admin)->allows('create', [Project::class, $workspace]))->toBeTrue()
         ->and(Gate::forUser($admin)->allows('update', $project))->toBeTrue()
         ->and(Gate::forUser($admin)->allows('archive', $project))->toBeTrue()
-        ->and(Gate::forUser($admin)->allows('restore', $project))->toBeTrue()
+        ->and(Gate::forUser($admin)->allows('restore', $project))->toBeFalse()
         ->and(Gate::forUser($admin)->allows('delete', $project))->toBeTrue();
 });
 
@@ -83,10 +83,24 @@ test('workspace member can create and manage own projects only', function () {
         ->and(Gate::forUser($member)->allows('create', [Project::class, $workspace]))->toBeTrue()
         ->and(Gate::forUser($member)->allows('update', $ownProject))->toBeTrue()
         ->and(Gate::forUser($member)->allows('archive', $ownProject))->toBeTrue()
-        ->and(Gate::forUser($member)->allows('restore', $ownProject))->toBeTrue()
+        ->and(Gate::forUser($member)->allows('restore', $ownProject))->toBeFalse()
         ->and(Gate::forUser($member)->allows('delete', $ownProject))->toBeTrue()
         ->and(Gate::forUser($member)->allows('update', $otherProject))->toBeFalse()
         ->and(Gate::forUser($member)->allows('delete', $otherProject))->toBeFalse();
+});
+
+test('archived project can be restored but not updated or archived again', function () {
+    [$workspace, $owner] = createProjectWorkspace();
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'archived_at' => now(),
+    ]);
+
+    expect(Gate::forUser($owner)->allows('view', $project))->toBeTrue()
+        ->and(Gate::forUser($owner)->allows('update', $project))->toBeFalse()
+        ->and(Gate::forUser($owner)->allows('archive', $project))->toBeFalse()
+        ->and(Gate::forUser($owner)->allows('restore', $project))->toBeTrue();
 });
 
 test('reviewer can view workspace projects but cannot create or manage them', function () {

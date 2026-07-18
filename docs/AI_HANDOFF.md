@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:22 Asia/Kolkata
+**Last updated:** 2026-07-18 19:26 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,9 +12,9 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 1 has started with backend workspace tenancy, explicit workspace authorization policy, project backend foundation, and the first dashboard project creation flow.
+Phase 1 has started with backend workspace tenancy, explicit workspace authorization policy, project backend foundation, dashboard project creation, and project edit/archive/restore lifecycle controls.
 
-The dashboard now shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, and can create workspace-visible projects for authorized roles.
+The dashboard now shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, and can edit/archive/restore projects according to policy.
 
 The app runs locally from:
 
@@ -125,6 +125,15 @@ Open the Laravel URL, not the Vite URL.
   - dashboard project creation form
   - dashboard project list and project count
   - feature tests for dashboard project props, owner/member project creation, reviewer denial, outsider denial, and validation
+- Added Phase 1 project lifecycle controls:
+  - `UpdateProject`, `ArchiveProject`, and `RestoreProject` domain actions
+  - `UpdateProjectRequest` validation and authorization
+  - `PATCH /projects/{project:public_id}`
+  - `POST /projects/{project:public_id}/archive`
+  - `POST /projects/{project:public_id}/restore`
+  - dashboard edit/archive/restore controls with server-provided permission flags
+  - policy blocks updating/archiving already archived projects and allows restore only when archived
+  - feature tests for update, archive, restore, member restrictions, reviewer/outsider denial, and archived update denial
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -147,7 +156,7 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 44 PHP tests passed, 175 assertions
+- 50 PHP tests passed, 193 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -169,18 +178,18 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add project edit/archive/restore actions and dashboard controls.
-2. Add restricted project membership table and tests before exposing restricted project visibility.
-3. Add canvas model/migration after project lifecycle is stable.
+1. Add restricted project membership table and tests before exposing restricted project visibility.
+2. Add canvas model/migration after project lifecycle is stable.
+3. Add canvas creation planning slice: URL fields, status enum, policy, and dashboard placement.
 4. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, and first project creation UI are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, and project edit/archive/restore controls are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
-- Project table/model/policy and creation UI exist, but no project edit/archive/restore UI exists yet.
+- Project table/model/policy and creation/edit/archive/restore UI exist.
 - No canvases/comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 

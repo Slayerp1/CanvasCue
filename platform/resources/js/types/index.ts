@@ -56,5 +56,9 @@ export interface Project {
     description: string | null;
     color: string | null;
     visibility: string;
+    archivedAt: string | null;
     createdAt: string | null;
+    canUpdate: boolean;
+    canArchive: boolean;
+    canRestore: boolean;
 }

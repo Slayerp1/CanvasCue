@@ -36,21 +36,27 @@ class DashboardController extends Controller
     }
 
     /**
-     * @return array<int, array{id: string, name: string, description: string|null, color: string|null, visibility: string, createdAt: string|null}>
+     * @return array<int, array{id: string, name: string, description: string|null, color: string|null, visibility: string, archivedAt: string|null, createdAt: string|null, canUpdate: bool, canArchive: bool, canRestore: bool}>
      */
     private function projects(Workspace $workspace): array
     {
+        $user = request()->user();
+
         return $workspace->projects()
             ->latest()
             ->limit(10)
-            ->get(['public_id', 'name', 'description', 'color', 'visibility', 'created_at'])
+            ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
             ->map(fn (Project $project): array => [
                 'id' => $project->public_id,
                 'name' => $project->name,
                 'description' => $project->description,
                 'color' => $project->color,
                 'visibility' => $project->visibility,
+                'archivedAt' => $project->archived_at?->toISOString(),
                 'createdAt' => $project->created_at?->toISOString(),
+                'canUpdate' => Gate::forUser($user)->allows('update', $project),
+                'canArchive' => Gate::forUser($user)->allows('archive', $project),
+                'canRestore' => Gate::forUser($user)->allows('restore', $project),
             ])
             ->all();
     }

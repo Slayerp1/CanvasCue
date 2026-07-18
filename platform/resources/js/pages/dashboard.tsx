@@ -3,9 +3,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type SharedData } from '@/types';
+import { type BreadcrumbItem, type Project, type SharedData } from '@/types';
 import { Head, useForm, usePage } from '@inertiajs/react';
-import { LoaderCircle, Plus } from 'lucide-react';
+import { Archive, LoaderCircle, Plus, RotateCcw, Save } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -94,20 +94,7 @@ export default function Dashboard() {
                         ) : (
                             <div className="mt-6 grid gap-3">
                                 {projects.map((project) => (
-                                    <div key={project.id} className="border-sidebar-border/70 rounded-md border p-4">
-                                        <div className="flex items-center gap-3">
-                                            <span
-                                                className="h-3 w-3 rounded-full"
-                                                style={{ backgroundColor: project.color ?? '#4f46e5' }}
-                                                aria-hidden="true"
-                                            />
-                                            <div className="min-w-0">
-                                                <div className="truncate font-medium">{project.name}</div>
-                                                <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">{project.visibility}</div>
-                                            </div>
-                                        </div>
-                                        {project.description && <p className="text-muted-foreground mt-3 text-sm">{project.description}</p>}
-                                    </div>
+                                    <ProjectCard key={project.id} project={project} />
                                 ))}
                             </div>
                         )}
@@ -171,5 +158,110 @@ export default function Dashboard() {
                 </div>
             </div>
         </AppLayout>
+    );
+}
+
+function ProjectCard({ project }: { project: Project }) {
+    const { data, setData, patch, post, processing, errors } = useForm<ProjectForm>({
+        name: project.name,
+        description: project.description ?? '',
+        color: project.color ?? '#4f46e5',
+    });
+
+    const updateProject: FormEventHandler = (event) => {
+        event.preventDefault();
+
+        patch(route('projects.update', project.id), {
+            preserveScroll: true,
+        });
+    };
+
+    const archiveProject = () => {
+        post(route('projects.archive', project.id), {
+            preserveScroll: true,
+        });
+    };
+
+    const restoreProject = () => {
+        post(route('projects.restore', project.id), {
+            preserveScroll: true,
+        });
+    };
+
+    const isArchived = project.archivedAt !== null;
+
+    return (
+        <div className="border-sidebar-border/70 rounded-md border p-4">
+            <div className="mb-4 flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: project.color ?? '#4f46e5' }} aria-hidden="true" />
+                    <div className="min-w-0">
+                        <div className="truncate font-medium">{project.name}</div>
+                        <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
+                            {project.visibility}
+                            {isArchived ? ' · archived' : ''}
+                        </div>
+                    </div>
+                </div>
+
+                {isArchived ? (
+                    <Button type="button" variant="outline" size="sm" onClick={restoreProject} disabled={processing || !project.canRestore}>
+                        <RotateCcw className="h-4 w-4" />
+                        Restore
+                    </Button>
+                ) : (
+                    <Button type="button" variant="outline" size="sm" onClick={archiveProject} disabled={processing || !project.canArchive}>
+                        <Archive className="h-4 w-4" />
+                        Archive
+                    </Button>
+                )}
+            </div>
+
+            <form className="grid gap-3" onSubmit={updateProject}>
+                <div className="grid gap-2">
+                    <Label htmlFor={`project-${project.id}-name`}>Name</Label>
+                    <Input
+                        id={`project-${project.id}-name`}
+                        value={data.name}
+                        onChange={(event) => setData('name', event.target.value)}
+                        disabled={processing || !project.canUpdate || isArchived}
+                        required
+                    />
+                    <InputError message={errors.name} />
+                </div>
+
+                <div className="grid gap-2">
+                    <Label htmlFor={`project-${project.id}-description`}>Description</Label>
+                    <Input
+                        id={`project-${project.id}-description`}
+                        value={data.description}
+                        onChange={(event) => setData('description', event.target.value)}
+                        disabled={processing || !project.canUpdate || isArchived}
+                        placeholder="Optional context"
+                    />
+                    <InputError message={errors.description} />
+                </div>
+
+                <div className="flex items-end justify-between gap-3">
+                    <div className="grid gap-2">
+                        <Label htmlFor={`project-${project.id}-color`}>Color</Label>
+                        <Input
+                            id={`project-${project.id}-color`}
+                            type="color"
+                            value={data.color}
+                            onChange={(event) => setData('color', event.target.value)}
+                            disabled={processing || !project.canUpdate || isArchived}
+                            className="h-10 w-20 p-1"
+                        />
+                        <InputError message={errors.color} />
+                    </div>
+
+                    <Button type="submit" variant="secondary" disabled={processing || !project.canUpdate || isArchived}>
+                        {processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                        Save
+                    </Button>
+                </div>
+            </form>
+        </div>
     );
 }
