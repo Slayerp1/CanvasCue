@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 19:12 Asia/Kolkata
+**Last updated:** 2026-07-18 19:17 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 1 has started with the backend workspace tenancy foundation and explicit workspace authorization policy.
+Phase 1 has started with backend workspace tenancy, explicit workspace authorization policy, and the first project domain foundation.
 
 The dashboard now shows CanvasCue branding and receives compact current workspace data from shared Inertia props.
 
@@ -108,6 +108,14 @@ Open the Laravel URL, not the Vite URL.
   - `WorkspacePolicy` for view, update, delete, invite, and member-management decisions
   - explicit policy registration in `AppServiceProvider`
   - policy tests for owner, admin, member, reviewer, and outsider access
+- Added Phase 1 project backend foundation:
+  - `Project` model with ULID public identifier, workspace ownership, creator, visibility, archive timestamp, and soft deletes
+  - `projects` migration applied locally
+  - `ProjectFactory`
+  - `ProjectPolicy` for list/view/create/update/archive/restore/delete decisions
+  - project policy tests for owner, admin, member-owned project management, reviewer read-only behavior, and outsider denial
+  - `Workspace::projects()` and `User::createdProjects()` relationships
+  - `User::canCreateWorkspaceContent()` helper
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -130,11 +138,11 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 33 PHP tests passed, 109 assertions
+- 38 PHP tests passed, 146 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
-- Local MySQL migrations for `workspaces` and `workspace_members` completed
+- Local MySQL migrations for `workspaces`, `workspace_members`, and `projects` completed
 
 Note: `npm ci` reported starter dependency audit issues: 20 vulnerabilities. Do not run `npm audit fix` casually; handle dependency hardening as a separate task.
 
@@ -152,18 +160,19 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add project model, migration, factory, and policy using the workspace authorization helpers.
-2. Add tenant-isolation negative tests proving Workspace A cannot access Workspace B projects.
-3. Add project creation flow and dashboard shell.
+1. Add project creation controller/action/form request and dashboard create-project flow.
+2. Add dashboard project list/count for the current workspace.
+3. Add restricted project membership table and tests before exposing restricted project visibility.
 4. Backfill or recreate any local users that existed before workspace auto-creation if they need workspace data.
 
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation and workspace authorization policy are implemented.
+- Workspace tenancy foundation, workspace authorization policy, and project backend foundation are implemented.
 - Existing login/register/dashboard are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
-- No projects/canvases/comments exist yet.
+- Project table/model/policy exist, but no project creation UI exists yet.
+- No canvases/comments exist yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule

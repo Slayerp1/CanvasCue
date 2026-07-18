@@ -62,6 +62,12 @@ class User extends Authenticatable
         return $this->hasMany(WorkspaceMember::class);
     }
 
+    /** @return HasMany<Project, User> */
+    public function createdProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'created_by_user_id');
+    }
+
     public function belongsToWorkspace(Workspace $workspace): bool
     {
         return $this->workspaceMemberships()
@@ -81,6 +87,15 @@ class User extends Authenticatable
         return in_array($this->workspaceRole($workspace), [
             WorkspaceMember::ROLE_OWNER,
             WorkspaceMember::ROLE_ADMIN,
+        ], true);
+    }
+
+    public function canCreateWorkspaceContent(Workspace $workspace): bool
+    {
+        return in_array($this->workspaceRole($workspace), [
+            WorkspaceMember::ROLE_OWNER,
+            WorkspaceMember::ROLE_ADMIN,
+            WorkspaceMember::ROLE_MEMBER,
         ], true);
     }
 }
