@@ -14,6 +14,12 @@ Before making implementation changes, read the entire file:
 
 That document defines product scope, architecture, security, data model, APIs, testing, deployment, phases, acceptance criteria, the technology stack, Pastel parity, and MarkLayer reuse rules. A later explicit user instruction or accepted ADR may override it.
 
+Also read and maintain:
+
+`docs/AI_HANDOFF.md`
+
+That file is the durable continuation point for future AI agents. Update it before ending meaningful work, before long-running tasks, and whenever the active phase, local environment, verification status, or next task changes.
+
 When instructions conflict, use this order:
 
 1. Current user instruction.
@@ -53,6 +59,7 @@ CanvasCue/
 ├── AGENTS.md
 ├── docs/
 │   ├── PASTEL_PLATFORM_DEVELOPMENT_PLAN.md
+│   ├── AI_HANDOFF.md
 │   ├── OPEN_QUESTIONS.md
 │   ├── THIRD_PARTY_SOFTWARE.md
 │   ├── openapi.yaml
