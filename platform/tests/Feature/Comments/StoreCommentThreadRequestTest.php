@@ -1,0 +1,115 @@
+<?php
+
+use App\Models\Canvas;
+use App\Models\CommentThread;
+use App\Models\User;
+use App\Models\WorkspaceMember;
+use Inertia\Testing\AssertableInertia;
+
+function validAnchorPayload(): array
+{
+    return [
+        'normalized' => ['x' => 0.42, 'y' => 0.37],
+        'viewport' => ['width' => 1440, 'height' => 900],
+        'route' => ['path' => '/bridge-target', 'title' => 'Bridge Target Fixture'],
+        'scroll' => ['x' => 0, 'y' => 240],
+    ];
+}
+
+test('authorized workspace user can persist a draft anchor as a comment thread', function (string $role) {
+    [, , $canvas, $user] = createCommentableCanvas($role);
+
+    $this
+        ->actingAs($user)
+        ->from(route('canvases.review', $canvas->public_id))
+        ->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'title' => 'Hero copy',
+            'body' => 'Move this copy above the fold.',
+            'anchor' => validAnchorPayload(),
+        ])
+        ->assertRedirect(route('canvases.review', $canvas->public_id))
+        ->assertSessionHas('status', 'comment-thread-created');
+
+    $thread = CommentThread::query()->with('comments')->firstOrFail();
+
+    expect($thread->workspace_id)->toBe($canvas->workspace_id)
+        ->and($thread->project_id)->toBe($canvas->project_id)
+        ->and($thread->canvas_id)->toBe($canvas->id)
+        ->and($thread->created_by_user_id)->toBe($user->id)
+        ->and($thread->title)->toBe('Hero copy')
+        ->and($thread->anchor['normalized']['x'])->toBe(0.42)
+        ->and($thread->comments)->toHaveCount(1)
+        ->and($thread->comments->first()->body)->toBe('Move this copy above the fold.');
+})->with([
+    WorkspaceMember::ROLE_OWNER,
+    WorkspaceMember::ROLE_REVIEWER,
+]);
+
+test('review page counts persisted comment threads', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'status' => CommentThread::STATUS_OPEN,
+    ]);
+    CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'status' => CommentThread::STATUS_IN_PROGRESS,
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.counts.totalThreads', 2)
+            ->where('canvas.review.counts.active', 1)
+            ->where('canvas.review.counts.inProgress', 1)
+        );
+});
+
+test('comment thread persistence validates body and anchor payload', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+
+    $this
+        ->actingAs($owner)
+        ->from(route('canvases.review', $canvas->public_id))
+        ->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'body' => '',
+            'anchor' => [
+                'normalized' => ['x' => 2, 'y' => 0.5],
+                'viewport' => ['width' => 0, 'height' => 900],
+            ],
+        ])
+        ->assertRedirect(route('canvases.review', $canvas->public_id))
+        ->assertSessionHasErrors(['body', 'anchor.normalized.x', 'anchor.viewport.width']);
+});
+
+test('outsider and archived canvases cannot persist comment threads', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $outsider = User::factory()->create();
+
+    $this
+        ->actingAs($outsider)
+        ->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'body' => 'Please check.',
+            'anchor' => validAnchorPayload(),
+        ])
+        ->assertForbidden();
+
+    $canvas->forceFill([
+        'archived_at' => now(),
+        'status' => Canvas::STATUS_ARCHIVED,
+    ])->save();
+
+    $this
+        ->actingAs($owner)
+        ->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'body' => 'Please check.',
+            'anchor' => validAnchorPayload(),
+        ])
+        ->assertForbidden();
+});

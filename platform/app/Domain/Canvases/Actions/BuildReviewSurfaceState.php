@@ -3,6 +3,7 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Models\Canvas;
+use App\Models\CommentThread;
 use App\Models\RenderJob;
 
 class BuildReviewSurfaceState
@@ -10,6 +11,7 @@ class BuildReviewSurfaceState
     public function handle(Canvas $canvas, ?RenderJob $latestRenderJob): array
     {
         $iframeState = $this->iframeState($canvas);
+        $counts = $this->threadCounts($canvas);
 
         return [
             'mode' => 'browse',
@@ -22,17 +24,41 @@ class BuildReviewSurfaceState
                 'iframe' => $iframeState,
             ],
             'counts' => [
-                'totalThreads' => 0,
-                'active' => 0,
-                'inProgress' => 0,
-                'inReview' => 0,
-                'resolved' => 0,
+                'totalThreads' => $counts['totalThreads'],
+                'active' => $counts['active'],
+                'inProgress' => $counts['inProgress'],
+                'inReview' => $counts['inReview'],
+                'resolved' => $counts['resolved'],
             ],
             'viewportPresets' => [
                 ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
                 ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
                 ['id' => 'mobile', 'label' => 'Mobile', 'width' => 390, 'height' => 844],
             ],
+        ];
+    }
+
+    /**
+     * @return array{totalThreads: int, active: int, inProgress: int, inReview: int, resolved: int}
+     */
+    private function threadCounts(Canvas $canvas): array
+    {
+        $grouped = $canvas->commentThreads()
+            ->selectRaw('status, count(*) as aggregate')
+            ->groupBy('status')
+            ->pluck('aggregate', 'status');
+
+        $open = (int) ($grouped[CommentThread::STATUS_OPEN] ?? 0);
+        $inProgress = (int) ($grouped[CommentThread::STATUS_IN_PROGRESS] ?? 0);
+        $inReview = (int) ($grouped[CommentThread::STATUS_IN_REVIEW] ?? 0);
+        $resolved = (int) ($grouped[CommentThread::STATUS_RESOLVED] ?? 0);
+
+        return [
+            'totalThreads' => $grouped->sum(),
+            'active' => $open,
+            'inProgress' => $inProgress,
+            'inReview' => $inReview,
+            'resolved' => $resolved,
         ];
     }
 

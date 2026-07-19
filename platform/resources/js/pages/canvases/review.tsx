@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { type CanvasReview, type ReviewDraftAnchor, type ReviewTargetBridgeState, type ViewportPreset } from '@/types';
+import { type FormDataConvertible } from '@inertiajs/core';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { LoaderCircle, MessageSquare, MousePointer2, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -11,6 +12,12 @@ interface CanvasReviewProps {
 type ReviewMode = 'browse' | 'comment';
 type FixtureRefreshForm = {
     target_url?: string;
+};
+type CommentThreadForm = {
+    [key: string]: FormDataConvertible;
+    body: string;
+    title: string;
+    anchor: FormDataConvertible;
 };
 type BridgeMessage = {
     channel?: unknown;
@@ -33,6 +40,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
     );
     const fixtureRefreshForm = useForm<FixtureRefreshForm>({});
+    const commentThreadForm = useForm<CommentThreadForm>({
+        body: '',
+        title: '',
+        anchor: null,
+    });
     const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
 
@@ -115,7 +127,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         const x = clamp(normalizeCoordinate(rawX), 0, 1);
         const y = clamp(normalizeCoordinate(rawY), 0, 1);
 
-        setDraftAnchor({
+        const nextDraftAnchor = {
             normalized: { x, y },
             viewport: {
                 width: Math.round(rect.width),
@@ -126,6 +138,33 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 title: bridgeState.title,
             },
             scroll: bridgeState.scroll,
+        };
+
+        setDraftAnchor(nextDraftAnchor);
+        commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
+    }
+
+    function clearDraftAnchor() {
+        setDraftAnchor(null);
+        commentThreadForm.setData('anchor', null);
+        commentThreadForm.clearErrors();
+    }
+
+    function submitCommentThread(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        if (!draftAnchor) {
+            commentThreadForm.setError('anchor', 'Create a draft anchor before saving a comment.');
+            return;
+        }
+
+        commentThreadForm.setData('anchor', draftAnchorToFormPayload(draftAnchor));
+        commentThreadForm.post(route('canvases.review.comment-threads.store', canvas.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setDraftAnchor(null);
+                commentThreadForm.reset();
+            },
         });
     }
 
@@ -271,7 +310,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             onKeyDown={(event) => {
                                                 if (event.key === 'Enter' || event.key === ' ') {
                                                     const rect = event.currentTarget.getBoundingClientRect();
-                                                    setDraftAnchor({
+                                                    const nextDraftAnchor = {
                                                         normalized: { x: 0.5, y: 0.5 },
                                                         viewport: {
                                                             width: Math.round(rect.width),
@@ -282,7 +321,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                             title: bridgeState.title,
                                                         },
                                                         scroll: bridgeState.scroll,
-                                                    });
+                                                    };
+
+                                                    setDraftAnchor(nextDraftAnchor);
+                                                    commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
                                                 }
                                             }}
                                         >
@@ -333,9 +375,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         {draftAnchor ? (
                             <>
                                 <h3 className="font-medium">Draft anchor captured</h3>
-                                <p className="text-muted-foreground mt-2 text-sm">
-                                    This is UI-only state. The next backend slice will persist anchors as comment threads.
-                                </p>
+                                <p className="text-muted-foreground mt-2 text-sm">Add a short note to save this anchor as a comment thread.</p>
                                 <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
                                     <div>
                                         Normalized x/y:{' '}
@@ -359,9 +399,51 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                         </span>
                                     </div>
                                 </div>
-                                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setDraftAnchor(null)}>
-                                    Clear draft
-                                </Button>
+                                <form className="mt-4 grid gap-3" onSubmit={submitCommentThread}>
+                                    <div>
+                                        <label htmlFor="comment-thread-title" className="text-sm font-medium">
+                                            Optional title
+                                        </label>
+                                        <input
+                                            id="comment-thread-title"
+                                            type="text"
+                                            value={commentThreadForm.data.title}
+                                            onChange={(event) => commentThreadForm.setData('title', event.target.value)}
+                                            className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
+                                            placeholder="Example: Hero copy placement"
+                                        />
+                                        {commentThreadForm.errors.title && (
+                                            <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.title}</p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label htmlFor="comment-thread-body" className="text-sm font-medium">
+                                            Comment
+                                        </label>
+                                        <textarea
+                                            id="comment-thread-body"
+                                            value={commentThreadForm.data.body}
+                                            onChange={(event) => commentThreadForm.setData('body', event.target.value)}
+                                            className="border-input bg-background mt-1 min-h-24 w-full rounded-md border px-3 py-2 text-sm"
+                                            placeholder="Describe what should change here."
+                                        />
+                                        {commentThreadForm.errors.body && (
+                                            <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.body}</p>
+                                        )}
+                                        {commentThreadForm.errors.anchor && (
+                                            <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.anchor}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Button type="submit" size="sm" disabled={commentThreadForm.processing}>
+                                            {commentThreadForm.processing && <LoaderCircle className="size-4 animate-spin" />}
+                                            Save thread
+                                        </Button>
+                                        <Button type="button" variant="outline" size="sm" onClick={clearDraftAnchor}>
+                                            Clear draft
+                                        </Button>
+                                    </div>
+                                </form>
                             </>
                         ) : (
                             <>
@@ -531,6 +613,27 @@ function normalizeCoordinate(value: number) {
 
 function clamp(value: number, minimum: number, maximum: number) {
     return Math.min(Math.max(value, minimum), maximum);
+}
+
+function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertible {
+    return {
+        normalized: {
+            x: anchor.normalized.x,
+            y: anchor.normalized.y,
+        },
+        viewport: {
+            width: anchor.viewport.width,
+            height: anchor.viewport.height,
+        },
+        route: {
+            path: anchor.route.path,
+            title: anchor.route.title,
+        },
+        scroll: {
+            x: anchor.scroll?.x ?? 0,
+            y: anchor.scroll?.y ?? 0,
+        },
+    };
 }
 
 function CountCard({ label, value }: { label: string; value: number }) {

@@ -9,8 +9,10 @@ use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
+use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
+use App\Http\Requests\Comments\StoreCommentThreadRequest;
 use App\Models\Canvas;
 use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
@@ -126,6 +128,22 @@ class CanvasController extends Controller
         }
 
         return back()->with('status', 'fixture-iframe-refreshed');
+    }
+
+    public function storeCommentThread(
+        StoreCommentThreadRequest $request,
+        Canvas $canvas,
+        CreateCommentThread $createCommentThread,
+    ): RedirectResponse {
+        $createCommentThread->handle(
+            canvas: $canvas,
+            author: $request->user(),
+            anchor: $request->validated('anchor'),
+            body: $request->validated('body'),
+            title: $request->validated('title'),
+        );
+
+        return back()->with('status', 'comment-thread-created');
     }
 
     public function store(

@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Requests\Comments;
+
+use App\Models\Canvas;
+use App\Models\CommentThread;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
+
+class StoreCommentThreadRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        $canvas = $this->route('canvas');
+
+        return $canvas instanceof Canvas
+            && Gate::forUser($this->user())->allows('create', [CommentThread::class, $canvas]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'body' => ['required', 'string', 'min:1', 'max:5000'],
+            'title' => ['nullable', 'string', 'max:160'],
+            'anchor' => ['required', 'array'],
+            'anchor.normalized' => ['required', 'array'],
+            'anchor.normalized.x' => ['required', 'numeric', 'between:0,1'],
+            'anchor.normalized.y' => ['required', 'numeric', 'between:0,1'],
+            'anchor.viewport' => ['required', 'array'],
+            'anchor.viewport.width' => ['required', 'integer', 'min:1', 'max:10000'],
+            'anchor.viewport.height' => ['required', 'integer', 'min:1', 'max:10000'],
+            'anchor.route' => ['nullable', 'array'],
+            'anchor.route.path' => ['nullable', 'string', 'max:2048'],
+            'anchor.route.title' => ['nullable', 'string', 'max:255'],
+            'anchor.scroll' => ['nullable', 'array'],
+            'anchor.scroll.x' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'anchor.scroll.y' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+        ];
+    }
+}
