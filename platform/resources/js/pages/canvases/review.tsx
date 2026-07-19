@@ -269,11 +269,17 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             <div className="mx-auto grid size-12 place-items-center rounded-full border">
                                                 {mode === 'browse' ? <MousePointer2 className="size-5" /> : <MessageSquare className="size-5" />}
                                             </div>
-                                            <h2 className="mt-4 text-xl font-semibold">Review surface shell</h2>
+                                            <h2 className="mt-4 text-xl font-semibold">External website preview is not enabled yet</h2>
                                             <p className="text-muted-foreground mt-2 text-sm">
-                                                Direct iframe/proxy loading is intentionally disabled in this slice. The next Phase 3 work will add
-                                                compatibility detection and a target bridge after fixture coverage is in place.
+                                                This canvas saved the target URL, but CanvasCue is currently only allowed to render local review
+                                                fixtures inside the review frame. Public websites need iframe compatibility checks, a hardened proxy,
+                                                or the browser-extension fallback before they can appear here safely.
                                             </p>
+                                            <Button asChild variant="outline" className="mt-4">
+                                                <a href={canvas.normalizedUrl} target="_blank" rel="noreferrer">
+                                                    Open target site in new tab
+                                                </a>
+                                            </Button>
                                             <div className="mt-4 rounded-lg border p-4 text-left text-sm">
                                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <div className="font-medium">Direct iframe compatibility</div>
@@ -463,10 +469,16 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         ) : (
                             <>
                                 <h3 className="font-medium">No draft anchor yet</h3>
-                                <p className="text-muted-foreground mt-2 text-sm">
-                                    Switch to Comment mode and click the local fixture preview to capture a draft anchor. Phase 4 will persist
-                                    anchored threads, replies, statuses, assignment, and deep links.
-                                </p>
+                                {canRenderFixtureIframe ? (
+                                    <p className="text-muted-foreground mt-2 text-sm">
+                                        Switch to Comment mode and click the local fixture preview to capture a draft anchor.
+                                    </p>
+                                ) : (
+                                    <p className="text-muted-foreground mt-2 text-sm">
+                                        Anchored comments need a renderable local fixture, hardened proxy, or browser extension. This external target
+                                        URL is saved, but it cannot be clicked inside CanvasCue yet.
+                                    </p>
+                                )}
                             </>
                         )}
                     </div>
