@@ -2,12 +2,15 @@
 
 namespace App\Domain\Comments\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\CommentThread;
 use App\Models\User;
 use InvalidArgumentException;
 
 class UpdateCommentThreadTriage
 {
+    public function __construct(private readonly RecordActivity $recordActivity) {}
+
     public const PRIORITY_LOW = 'low';
 
     public const PRIORITY_NORMAL = 'normal';
@@ -35,10 +38,21 @@ class UpdateCommentThreadTriage
             throw new InvalidArgumentException('Assignee must belong to this workspace.');
         }
 
+        $previousAssigneePublicId = $thread->assignee?->public_id;
+        $previousPriority = $thread->priority;
+
         $thread->forceFill([
             'assigned_to_user_id' => $assignee?->id,
             'priority' => $priority,
         ])->save();
+
+        $this->recordActivity->handle($thread->workspace_id, $actor, $thread, 'comment_thread.triage_updated', [
+            'thread_public_id' => $thread->public_id,
+            'previous_assignee_public_id' => $previousAssigneePublicId,
+            'assignee_public_id' => $assignee?->public_id,
+            'previous_priority' => $previousPriority,
+            'priority' => $priority,
+        ]);
 
         return $thread->refresh();
     }

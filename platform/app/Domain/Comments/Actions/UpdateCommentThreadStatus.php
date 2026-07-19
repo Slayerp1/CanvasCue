@@ -2,12 +2,15 @@
 
 namespace App\Domain\Comments\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\CommentThread;
 use App\Models\User;
 use InvalidArgumentException;
 
 class UpdateCommentThreadStatus
 {
+    public function __construct(private readonly RecordActivity $recordActivity) {}
+
     /**
      * @var array<string, array<int, string>>
      */
@@ -42,10 +45,18 @@ class UpdateCommentThreadStatus
             throw new InvalidArgumentException('Unsupported comment thread status transition.');
         }
 
+        $previousStatus = $thread->status;
+
         $thread->forceFill([
             'status' => $status,
             'resolved_at' => $status === CommentThread::STATUS_RESOLVED ? now() : null,
         ])->save();
+
+        $this->recordActivity->handle($thread->workspace_id, $actor, $thread, 'comment_thread.status_updated', [
+            'thread_public_id' => $thread->public_id,
+            'previous_status' => $previousStatus,
+            'status' => $status,
+        ]);
 
         return $thread->refresh();
     }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Comments\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\User;
@@ -10,6 +11,8 @@ use InvalidArgumentException;
 
 class CreateCommentThread
 {
+    public function __construct(private readonly RecordActivity $recordActivity) {}
+
     public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null): CommentThread
     {
         $canvas->loadMissing('project');
@@ -31,13 +34,19 @@ class CreateCommentThread
                 'anchor' => $normalizedAnchor,
             ]);
 
-            $thread->comments()->create([
+            $comment = $thread->comments()->create([
                 'workspace_id' => $canvas->workspace_id,
                 'author_user_id' => $author->id,
                 'body' => $body,
                 'metadata' => [
                     'kind' => 'thread_initial_comment',
                 ],
+            ]);
+
+            $this->recordActivity->handle($canvas->workspace_id, $author, $thread, 'comment_thread.created', [
+                'canvas_public_id' => $canvas->public_id,
+                'thread_public_id' => $thread->public_id,
+                'comment_public_id' => $comment->public_id,
             ]);
 
             return $thread->load('comments');

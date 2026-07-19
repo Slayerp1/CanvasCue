@@ -29,6 +29,12 @@ test('authorized workspace user can reply to a comment thread', function () {
         'author_user_id' => $reviewer->id,
         'body' => 'I can confirm this needs to move.',
     ]);
+
+    $this->assertDatabaseHas('activities', [
+        'workspace_id' => $canvas->workspace_id,
+        'actor_user_id' => $reviewer->id,
+        'event_type' => 'comment.created',
+    ]);
 });
 
 test('comment author can edit and delete their own comment', function () {
@@ -57,6 +63,12 @@ test('comment author can edit and delete their own comment', function () {
     expect($comment->refresh()->body)->toBe('Updated body.')
         ->and($comment->edited_at)->not->toBeNull();
 
+    $this->assertDatabaseHas('activities', [
+        'workspace_id' => $canvas->workspace_id,
+        'actor_user_id' => $owner->id,
+        'event_type' => 'comment.updated',
+    ]);
+
     $this
         ->actingAs($owner)
         ->delete(route('review.comments.delete', $comment->public_id))
@@ -66,6 +78,16 @@ test('comment author can edit and delete their own comment', function () {
     expect($comment->refresh()->body)->toBe('')
         ->and($comment->deleted_at)->not->toBeNull()
         ->and($comment->metadata['deleted_by_user_id'])->toBe($owner->id);
+
+    $this->assertDatabaseHas('activities', [
+        'workspace_id' => $canvas->workspace_id,
+        'actor_user_id' => $owner->id,
+        'event_type' => 'comment.deleted',
+    ]);
+
+    $this->assertDatabaseMissing('activities', [
+        'properties' => 'Updated body.',
+    ]);
 });
 
 test('canvas manager can edit and delete another users comment', function () {
@@ -200,6 +222,12 @@ test('thread creator can move thread through supported statuses', function () {
     expect($thread->refresh()->status)->toBe(CommentThread::STATUS_IN_PROGRESS)
         ->and($thread->resolved_at)->toBeNull();
 
+    $this->assertDatabaseHas('activities', [
+        'workspace_id' => $canvas->workspace_id,
+        'actor_user_id' => $owner->id,
+        'event_type' => 'comment_thread.status_updated',
+    ]);
+
     $this
         ->actingAs($owner)
         ->post(route('review.comment-threads.status.update', $thread->public_id), [
@@ -261,6 +289,12 @@ test('authorized thread manager can assign and prioritize a thread', function ()
 
     expect($thread->refresh()->assigned_to_user_id)->toBe($assignee->id)
         ->and($thread->priority)->toBe('urgent');
+
+    $this->assertDatabaseHas('activities', [
+        'workspace_id' => $canvas->workspace_id,
+        'actor_user_id' => $owner->id,
+        'event_type' => 'comment_thread.triage_updated',
+    ]);
 
     $this
         ->actingAs($owner)

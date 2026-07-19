@@ -41,6 +41,16 @@ test('authorized workspace user can persist a draft anchor as a comment thread',
         ->and($thread->anchor['normalized']['x'])->toBe(0.42)
         ->and($thread->comments)->toHaveCount(1)
         ->and($thread->comments->first()->body)->toBe('Move this copy above the fold.');
+
+    $this->assertDatabaseHas('activities', [
+        'workspace_id' => $canvas->workspace_id,
+        'actor_user_id' => $user->id,
+        'event_type' => 'comment_thread.created',
+    ]);
+
+    $this->assertDatabaseMissing('activities', [
+        'properties' => 'Move this copy above the fold.',
+    ]);
 })->with([
     WorkspaceMember::ROLE_OWNER,
     WorkspaceMember::ROLE_REVIEWER,

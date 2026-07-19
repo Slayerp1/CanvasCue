@@ -85,6 +85,12 @@ class Workspace extends Model
         return $this->hasMany(Comment::class);
     }
 
+    /** @return HasMany<Activity, Workspace> */
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
+
     public function hasMember(User $user): bool
     {
         return $this->members()
