@@ -14,14 +14,17 @@ use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
+use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
 use App\Http\Requests\Comments\StoreCommentReplyRequest;
 use App\Http\Requests\Comments\StoreCommentThreadRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadStatusRequest;
+use App\Http\Requests\Comments\UpdateCommentThreadTriageRequest;
 use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\Project;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -257,6 +260,32 @@ HTML;
         }
 
         return back()->with('status', 'comment-thread-status-updated');
+    }
+
+    public function updateCommentThreadTriage(
+        UpdateCommentThreadTriageRequest $request,
+        CommentThread $commentThread,
+        UpdateCommentThreadTriage $updateCommentThreadTriage,
+    ): RedirectResponse {
+        $assigneeId = $request->validated('assigned_to_user_id');
+        $assignee = $assigneeId !== null
+            ? User::query()->where('public_id', $assigneeId)->firstOrFail()
+            : null;
+
+        try {
+            $updateCommentThreadTriage->handle(
+                thread: $commentThread,
+                actor: $request->user(),
+                assignee: $assignee,
+                priority: $request->validated('priority'),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'assigned_to_user_id' => $exception->getMessage(),
+            ]);
+        }
+
+        return back()->with('status', 'comment-thread-triage-updated');
     }
 
     public function store(

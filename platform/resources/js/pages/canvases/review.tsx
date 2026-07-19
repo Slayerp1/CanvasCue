@@ -2,9 +2,11 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
 import {
     type CanvasReview,
+    type ReviewAssignee,
     type ReviewDraftAnchor,
     type ReviewTargetBridgeState,
     type ReviewThread,
+    type ReviewThreadPriority,
     type ReviewThreadStatus,
     type ViewportPreset,
 } from '@/types';
@@ -34,6 +36,11 @@ type ReplyForm = {
 type ThreadStatusForm = {
     [key: string]: FormDataConvertible;
     status: ReviewThreadStatus;
+};
+type ThreadTriageForm = {
+    [key: string]: FormDataConvertible;
+    assigned_to_user_id: string;
+    priority: ReviewThreadPriority;
 };
 type BridgeMessage = {
     channel?: unknown;
@@ -509,7 +516,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         ) : (
                             <div className="mt-3 grid gap-3">
                                 {canvas.review.threads.map((thread) => (
-                                    <ReviewThreadCard key={thread.id} thread={thread} />
+                                    <ReviewThreadCard key={thread.id} thread={thread} assignees={canvas.review.assignees} />
                                 ))}
                             </div>
                         )}
@@ -612,9 +619,13 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     );
 }
 
-function ReviewThreadCard({ thread }: { thread: ReviewThread }) {
+function ReviewThreadCard({ thread, assignees }: { thread: ReviewThread; assignees: ReviewAssignee[] }) {
     const replyForm = useForm<ReplyForm>({ body: '' });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
+    const triageForm = useForm<ThreadTriageForm>({
+        assigned_to_user_id: thread.assignee ? String(thread.assignee.id) : '',
+        priority: thread.priority,
+    });
     const nextStatuses = nextThreadStatuses(thread.status);
 
     function submitReply(event: React.FormEvent<HTMLFormElement>) {
@@ -634,19 +645,33 @@ function ReviewThreadCard({ thread }: { thread: ReviewThread }) {
         });
     }
 
+    function submitTriage(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        triageForm.post(route('review.comment-threads.triage.update', thread.id), {
+            preserveScroll: true,
+        });
+    }
+
     return (
         <article className="border-sidebar-border/70 rounded-lg border p-3">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>
                     <p className="text-muted-foreground mt-1 text-xs">
-                        {thread.creator.name} · {threadStatusLabel(thread.status)}
+                        {thread.creator.name} · {threadStatusLabel(thread.status)} · {priorityLabel(thread.priority)}
                     </p>
                 </div>
                 <span className={threadStatusBadgeClass(thread.status)}>{threadStatusLabel(thread.status)}</span>
             </div>
 
             <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                <div>
+                    Assigned: <span className="font-medium">{thread.assignee ? thread.assignee.name : 'Unassigned'}</span>
+                </div>
+                <div>
+                    Priority: <span className="font-medium">{priorityLabel(thread.priority)}</span>
+                </div>
                 <div>
                     Anchor:{' '}
                     <span className="font-medium">
@@ -698,6 +723,49 @@ function ReviewThreadCard({ thread }: { thread: ReviewThread }) {
                     {statusForm.errors.status && <p className="mt-1 text-xs text-red-600">{statusForm.errors.status}</p>}
                 </div>
             )}
+
+            <form className="mt-4 grid gap-2" onSubmit={submitTriage}>
+                <div className="grid gap-2 sm:grid-cols-2">
+                    <label className="grid gap-1 text-xs font-medium">
+                        Assignee
+                        <select
+                            value={triageForm.data.assigned_to_user_id}
+                            onChange={(event) => triageForm.setData('assigned_to_user_id', event.target.value)}
+                            className="border-input bg-background rounded-md border px-2 py-2 text-sm"
+                        >
+                            <option value="">Unassigned</option>
+                            {assignees.map((assignee) => (
+                                <option key={assignee.id} value={String(assignee.id)}>
+                                    {assignee.name}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="grid gap-1 text-xs font-medium">
+                        Priority
+                        <select
+                            value={triageForm.data.priority}
+                            onChange={(event) => triageForm.setData('priority', event.target.value as ReviewThreadPriority)}
+                            className="border-input bg-background rounded-md border px-2 py-2 text-sm"
+                        >
+                            {(['low', 'normal', 'high', 'urgent'] satisfies ReviewThreadPriority[]).map((priority) => (
+                                <option key={priority} value={priority}>
+                                    {priorityLabel(priority)}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                </div>
+                {(triageForm.errors.assigned_to_user_id || triageForm.errors.priority) && (
+                    <p className="text-xs text-red-600">{triageForm.errors.assigned_to_user_id ?? triageForm.errors.priority}</p>
+                )}
+                <div>
+                    <Button type="submit" size="sm" variant="outline" disabled={triageForm.processing}>
+                        {triageForm.processing && <LoaderCircle className="size-4 animate-spin" />}
+                        Save triage
+                    </Button>
+                </div>
+            </form>
 
             <form className="mt-4 grid gap-2" onSubmit={submitReply}>
                 <label htmlFor={`reply-${thread.id}`} className="text-xs font-medium">
@@ -770,6 +838,10 @@ function threadStatusLabel(status: ReviewThreadStatus) {
     }
 
     return status.replace('_', ' ');
+}
+
+function priorityLabel(priority: ReviewThreadPriority) {
+    return priority.charAt(0).toUpperCase() + priority.slice(1);
 }
 
 function nextThreadStatuses(status: ReviewThreadStatus): ReviewThreadStatus[] {

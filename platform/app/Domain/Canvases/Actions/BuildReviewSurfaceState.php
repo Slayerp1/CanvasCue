@@ -5,6 +5,7 @@ namespace App\Domain\Canvases\Actions;
 use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\RenderJob;
+use App\Models\WorkspaceMember;
 
 class BuildReviewSurfaceState
 {
@@ -34,6 +35,7 @@ class BuildReviewSurfaceState
                 'resolved' => $counts['resolved'],
             ],
             'threads' => $threads,
+            'assignees' => $this->assignees($canvas),
             'viewportPresets' => [
                 ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
                 ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
@@ -50,6 +52,7 @@ class BuildReviewSurfaceState
         return $canvas->commentThreads()
             ->with([
                 'creator:id,name',
+                'assignee:id,public_id,name',
                 'firstComment',
                 'firstComment.author:id,name',
                 'comments' => fn ($query) => $query
@@ -66,10 +69,17 @@ class BuildReviewSurfaceState
                     'id' => $thread->public_id,
                     'title' => $thread->title,
                     'status' => $thread->status,
+                    'priority' => $thread->priority ?? 'normal',
                     'createdAt' => $thread->created_at?->toISOString(),
                     'creator' => [
                         'name' => $thread->creator?->name ?? 'Unknown user',
                     ],
+                    'assignee' => $thread->assignee
+                        ? [
+                            'id' => $thread->assignee->public_id,
+                            'name' => $thread->assignee->name,
+                        ]
+                        : null,
                     'anchor' => [
                         'normalized' => [
                             'x' => (float) data_get($thread->anchor, 'normalized.x', 0),
@@ -106,6 +116,32 @@ class BuildReviewSurfaceState
                         ->all(),
                 ];
             })
+            ->all();
+    }
+
+    /**
+     * @return array<int, array{id: string, name: string, role: string}>
+     */
+    private function assignees(Canvas $canvas): array
+    {
+        return $canvas->workspace
+            ->members()
+            ->with('user:id,public_id,name')
+            ->whereIn('role', [
+                WorkspaceMember::ROLE_OWNER,
+                WorkspaceMember::ROLE_ADMIN,
+                WorkspaceMember::ROLE_MEMBER,
+                WorkspaceMember::ROLE_REVIEWER,
+            ])
+            ->orderBy('role')
+            ->get()
+            ->filter(fn (WorkspaceMember $member): bool => $member->user !== null)
+            ->map(fn (WorkspaceMember $member): array => [
+                'id' => $member->user->public_id,
+                'name' => $member->user->name,
+                'role' => $member->role,
+            ])
+            ->values()
             ->all();
     }
 

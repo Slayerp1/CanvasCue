@@ -146,6 +146,7 @@ export interface CanvasReview {
             resolved: number;
         };
         threads: ReviewThread[];
+        assignees: ReviewAssignee[];
         capabilities: {
             refreshFixtureIframe: boolean;
             refreshPublicIframe: boolean;
@@ -158,10 +159,15 @@ export interface ReviewThread {
     id: string;
     title: string | null;
     status: ReviewThreadStatus;
+    priority: ReviewThreadPriority;
     createdAt: string | null;
     creator: {
         name: string;
     };
+    assignee: {
+        id: string;
+        name: string;
+    } | null;
     anchor: ReviewDraftAnchor;
     firstComment: {
         body: string;
@@ -172,6 +178,13 @@ export interface ReviewThread {
 }
 
 export type ReviewThreadStatus = 'open' | 'in_progress' | 'in_review' | 'resolved';
+export type ReviewThreadPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+export interface ReviewAssignee {
+    id: string;
+    name: string;
+    role: string;
+}
 
 export interface ReviewThreadComment {
     id: string;

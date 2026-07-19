@@ -122,6 +122,80 @@ test('unsupported status transitions are rejected', function () {
     expect($thread->refresh()->status)->toBe(CommentThread::STATUS_OPEN);
 });
 
+test('authorized thread manager can assign and prioritize a thread', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $assignee = User::factory()->create(['name' => 'Assigned Reviewer']);
+    WorkspaceMember::query()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'user_id' => $assignee->id,
+        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'joined_at' => now(),
+    ]);
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+        'priority' => 'normal',
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->post(route('review.comment-threads.triage.update', $thread->public_id), [
+            'assigned_to_user_id' => $assignee->public_id,
+            'priority' => 'urgent',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', 'comment-thread-triage-updated');
+
+    expect($thread->refresh()->assigned_to_user_id)->toBe($assignee->id)
+        ->and($thread->priority)->toBe('urgent');
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('canvas.review.threads.0.assignee.name', 'Assigned Reviewer')
+            ->where('canvas.review.threads.0.priority', 'urgent')
+        );
+});
+
+test('triage rejects assignees outside the workspace and unsupported priorities', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $outsider = User::factory()->create();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+        'priority' => 'normal',
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->from(route('canvases.review', $canvas->public_id))
+        ->post(route('review.comment-threads.triage.update', $thread->public_id), [
+            'assigned_to_user_id' => $outsider->public_id,
+            'priority' => 'high',
+        ])
+        ->assertRedirect(route('canvases.review', $canvas->public_id))
+        ->assertSessionHasErrors('assigned_to_user_id');
+
+    expect($thread->refresh()->assigned_to_user_id)->toBeNull()
+        ->and($thread->priority)->toBe('normal');
+
+    $this
+        ->actingAs($owner)
+        ->from(route('canvases.review', $canvas->public_id))
+        ->post(route('review.comment-threads.triage.update', $thread->public_id), [
+            'assigned_to_user_id' => null,
+            'priority' => 'blocker',
+        ])
+        ->assertRedirect(route('canvases.review', $canvas->public_id))
+        ->assertSessionHasErrors('priority');
+});
+
 test('outsider cannot reply to or update another workspace thread', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
     $thread = CommentThread::factory()->create([
@@ -143,6 +217,14 @@ test('outsider cannot reply to or update another workspace thread', function () 
         ->actingAs($outsider)
         ->post(route('review.comment-threads.status.update', $thread->public_id), [
             'status' => CommentThread::STATUS_IN_PROGRESS,
+        ])
+        ->assertForbidden();
+
+    $this
+        ->actingAs($outsider)
+        ->post(route('review.comment-threads.triage.update', $thread->public_id), [
+            'assigned_to_user_id' => null,
+            'priority' => 'high',
         ])
         ->assertForbidden();
 });

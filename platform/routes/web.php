@@ -21,6 +21,8 @@ Route::middleware(['auth'])->group(function () {
         ->name('review.comment-threads.comments.store');
     Route::post('review/comment-threads/{commentThread:public_id}/status', [CanvasController::class, 'updateCommentThreadStatus'])
         ->name('review.comment-threads.status.update');
+    Route::post('review/comment-threads/{commentThread:public_id}/triage', [CanvasController::class, 'updateCommentThreadTriage'])
+        ->name('review.comment-threads.triage.update');
     Route::post('canvases/{canvas:public_id}/review/fixture-iframe', [CanvasController::class, 'refreshFixtureIframeCompatibility'])
         ->name('canvases.review.fixture-iframe.refresh');
     Route::post('canvases/{canvas:public_id}/review/public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])
