@@ -69,8 +69,10 @@ Current Laravel review-shell behavior:
 - accepts only `http://127.0.0.1:8787`, `http://127.0.0.1:8788`, `http://localhost:8787`, or `http://localhost:8788` origins;
 - validates `channel`, `version`, event type, route/title, viewport, and scroll payload fields;
 - displays the latest bridge status in the review sidebar;
+- captures a UI-only draft anchor in Comment mode for local fixture previews;
+- draft anchors store normalized viewport coordinates plus latest bridge route and scroll context;
 - does not persist bridge state yet.
 
 ## Next implementation step
 
-Add an authenticated Playwright smoke test around the real Laravel review page, covering the local fixture iframe preview, refresh button, and target bridge sidebar status.
+Add an authenticated Playwright smoke test around the real Laravel review page, covering the local fixture iframe preview, refresh button, target bridge sidebar status, and draft anchor capture.

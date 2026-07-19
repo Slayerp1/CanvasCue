@@ -160,6 +160,25 @@ export interface ReviewTargetBridgeState {
     message: string;
 }
 
+export interface ReviewDraftAnchor {
+    normalized: {
+        x: number;
+        y: number;
+    };
+    viewport: {
+        width: number;
+        height: number;
+    };
+    route: {
+        path: string | null;
+        title: string | null;
+    };
+    scroll: {
+        x: number;
+        y: number;
+    } | null;
+}
+
 export interface ViewportPreset {
     id: 'desktop' | 'tablet' | 'mobile';
     label: string;

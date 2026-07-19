@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { type CanvasReview, type ReviewTargetBridgeState, type ViewportPreset } from '@/types';
+import { type CanvasReview, type ReviewDraftAnchor, type ReviewTargetBridgeState, type ViewportPreset } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { LoaderCircle, MessageSquare, MousePointer2, RefreshCw } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -34,6 +34,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     );
     const fixtureRefreshForm = useForm<FixtureRefreshForm>({});
     const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
+    const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
 
     const frameStyle = useMemo(
         () => ({
@@ -44,13 +45,14 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         [viewport],
     );
     const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
-    const canShowFixtureIframe = mode === 'browse' && canvas.review.target.iframe.canAttempt && canvas.review.target.iframe.src !== null;
+    const canRenderFixtureIframe = canvas.review.target.iframe.canAttempt && canvas.review.target.iframe.src !== null;
 
     useEffect(() => {
         const expectedOrigin = expectedFixtureOrigin(canvas.review.target.iframe.src);
 
         if (!expectedOrigin) {
             setBridgeState(initialBridgeState(canvas.review.target.iframe.src));
+            setDraftAnchor(null);
             return;
         }
 
@@ -63,6 +65,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             scroll: null,
             message: 'Waiting for a local fixture bridge message.',
         });
+        setDraftAnchor(null);
 
         function handleMessage(event: MessageEvent<BridgeMessage>) {
             if (event.origin !== expectedOrigin) {
@@ -100,6 +103,31 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
         return () => window.removeEventListener('message', handleMessage);
     }, [canvas.review.target.iframe.src]);
+
+    function captureDraftAnchor(event: React.MouseEvent<HTMLDivElement>) {
+        if (mode !== 'comment' || !canRenderFixtureIframe) {
+            return;
+        }
+
+        const rect = event.currentTarget.getBoundingClientRect();
+        const rawX = (event.clientX - rect.left) / rect.width;
+        const rawY = (event.clientY - rect.top) / rect.height;
+        const x = clamp(normalizeCoordinate(rawX), 0, 1);
+        const y = clamp(normalizeCoordinate(rawY), 0, 1);
+
+        setDraftAnchor({
+            normalized: { x, y },
+            viewport: {
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+            },
+            route: {
+                path: bridgeState.path,
+                title: bridgeState.title,
+            },
+            scroll: bridgeState.scroll,
+        });
+    }
 
     return (
         <div className="bg-background text-foreground flex min-h-screen flex-col">
@@ -174,7 +202,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                 </div>
 
                                 <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
-                                    {canShowFixtureIframe ? (
+                                    {canRenderFixtureIframe ? (
                                         <iframe
                                             title={`${canvas.title} fixture preview`}
                                             src={canvas.review.target.iframe.src ?? undefined}
@@ -234,10 +262,42 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                     )}
 
                                     {mode === 'comment' && (
-                                        <div className="border-primary/50 bg-primary/5 pointer-events-none absolute inset-0 rounded-b-xl border-2 border-dashed">
+                                        <div
+                                            className="border-primary/50 bg-primary/5 absolute inset-0 cursor-crosshair rounded-b-xl border-2 border-dashed"
+                                            role="button"
+                                            tabIndex={0}
+                                            aria-label="Create draft comment anchor"
+                                            onClick={captureDraftAnchor}
+                                            onKeyDown={(event) => {
+                                                if (event.key === 'Enter' || event.key === ' ') {
+                                                    const rect = event.currentTarget.getBoundingClientRect();
+                                                    setDraftAnchor({
+                                                        normalized: { x: 0.5, y: 0.5 },
+                                                        viewport: {
+                                                            width: Math.round(rect.width),
+                                                            height: Math.round(rect.height),
+                                                        },
+                                                        route: {
+                                                            path: bridgeState.path,
+                                                            title: bridgeState.title,
+                                                        },
+                                                        scroll: bridgeState.scroll,
+                                                    });
+                                                }
+                                            }}
+                                        >
                                             <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
-                                                Comment overlay intercepting clicks
+                                                Click to draft an anchor
                                             </div>
+                                            {draftAnchor && (
+                                                <div
+                                                    className="bg-primary ring-background absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4"
+                                                    style={{
+                                                        left: `${draftAnchor.normalized.x * 100}%`,
+                                                        top: `${draftAnchor.normalized.y * 100}%`,
+                                                    }}
+                                                />
+                                            )}
                                         </div>
                                     )}
                                 </div>
@@ -270,11 +330,48 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     </div>
 
                     <div className="border-sidebar-border/70 mt-6 rounded-lg border border-dashed p-4">
-                        <h3 className="font-medium">No comment threads yet</h3>
-                        <p className="text-muted-foreground mt-2 text-sm">
-                            Phase 4 will add anchored threads, replies, statuses, assignment, and deep links. This shell keeps the layout and mode
-                            controls ready for that work.
-                        </p>
+                        {draftAnchor ? (
+                            <>
+                                <h3 className="font-medium">Draft anchor captured</h3>
+                                <p className="text-muted-foreground mt-2 text-sm">
+                                    This is UI-only state. The next backend slice will persist anchors as comment threads.
+                                </p>
+                                <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                                    <div>
+                                        Normalized x/y:{' '}
+                                        <span className="font-medium">
+                                            {draftAnchor.normalized.x.toFixed(4)}, {draftAnchor.normalized.y.toFixed(4)}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        Viewport:{' '}
+                                        <span className="font-medium">
+                                            {draftAnchor.viewport.width}×{draftAnchor.viewport.height}
+                                        </span>
+                                    </div>
+                                    <div>
+                                        Route: <span className="font-medium">{draftAnchor.route.path ?? 'unknown'}</span>
+                                    </div>
+                                    <div>
+                                        Scroll:{' '}
+                                        <span className="font-medium">
+                                            {draftAnchor.scroll ? `${draftAnchor.scroll.x}, ${draftAnchor.scroll.y}` : 'unknown'}
+                                        </span>
+                                    </div>
+                                </div>
+                                <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setDraftAnchor(null)}>
+                                    Clear draft
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <h3 className="font-medium">No draft anchor yet</h3>
+                                <p className="text-muted-foreground mt-2 text-sm">
+                                    Switch to Comment mode and click the local fixture preview to capture a draft anchor. Phase 4 will persist
+                                    anchored threads, replies, statuses, assignment, and deep links.
+                                </p>
+                            </>
+                        )}
                     </div>
 
                     <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
@@ -426,6 +523,14 @@ function isScroll(value: unknown): value is { x: number; y: number } {
         typeof (value as { x?: unknown }).x === 'number' &&
         typeof (value as { y?: unknown }).y === 'number'
     );
+}
+
+function normalizeCoordinate(value: number) {
+    return Math.round(value * 10_000) / 10_000;
+}
+
+function clamp(value: number, minimum: number, maximum: number) {
+    return Math.min(Math.max(value, minimum), maximum);
 }
 
 function CountCard({ label, value }: { label: string; value: number }) {
