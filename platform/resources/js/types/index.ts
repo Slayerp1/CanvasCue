@@ -137,6 +137,9 @@ export interface CanvasReview {
             inReview: number;
             resolved: number;
         };
+        capabilities: {
+            refreshFixtureIframe: boolean;
+        };
         viewportPresets: ViewportPreset[];
     };
 }

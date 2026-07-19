@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { type CanvasReview, type ViewportPreset } from '@/types';
-import { Head, Link } from '@inertiajs/react';
-import { MessageSquare, MousePointer2 } from 'lucide-react';
+import { Head, Link, useForm } from '@inertiajs/react';
+import { LoaderCircle, MessageSquare, MousePointer2, RefreshCw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 
 interface CanvasReviewProps {
@@ -9,12 +9,16 @@ interface CanvasReviewProps {
 }
 
 type ReviewMode = 'browse' | 'comment';
+type FixtureRefreshForm = {
+    target_url?: string;
+};
 
 export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
     const [viewport, setViewport] = useState<ViewportPreset>(
         canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
     );
+    const fixtureRefreshForm = useForm<FixtureRefreshForm>({});
 
     const frameStyle = useMemo(
         () => ({
@@ -39,6 +43,22 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     <h1 className="truncate text-base font-semibold">{canvas.title}</h1>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                    {canvas.review.capabilities.refreshFixtureIframe && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={fixtureRefreshForm.processing}
+                            onClick={() =>
+                                fixtureRefreshForm.post(route('canvases.review.fixture-iframe.refresh', canvas.id), {
+                                    preserveScroll: true,
+                                })
+                            }
+                        >
+                            {fixtureRefreshForm.processing ? <LoaderCircle className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+                            Refresh fixture iframe
+                        </Button>
+                    )}
                     <Button asChild variant="outline" size="sm">
                         <Link href={route('canvases.show', canvas.id)}>Canvas details</Link>
                     </Button>
@@ -124,6 +144,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     </div>
                                                 </div>
                                             </div>
+                                            {fixtureRefreshForm.errors.target_url && (
+                                                <p className="mt-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-100">
+                                                    {fixtureRefreshForm.errors.target_url}
+                                                </p>
+                                            )}
                                             {canvas.review.target.iframe.state === 'candidate' && (
                                                 <p className="text-muted-foreground mt-3 rounded-md border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
                                                     Candidate means response headers do not block iframe loading. Browser-level iframe loading remains

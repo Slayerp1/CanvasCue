@@ -6,6 +6,7 @@ use App\Domain\Canvases\Actions\ArchiveCanvas;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\RestoreCanvas;
+use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Http\Controllers\Controller;
@@ -26,7 +27,7 @@ class CanvasController extends Controller
         Gate::forUser($request->user())->authorize('view', $canvas);
 
         $canvas->load([
-            'project:id,public_id,name',
+            'project:id,public_id,workspace_id,name',
             'workspace:id,public_id,name',
             'renderJobs' => fn ($query) => $query
                 ->latest()
@@ -72,7 +73,7 @@ class CanvasController extends Controller
         Gate::forUser($request->user())->authorize('view', $canvas);
 
         $canvas->load([
-            'project:id,public_id,name',
+            'project:id,public_id,workspace_id,name',
             'workspace:id,public_id,name',
             'renderJobs' => fn ($query) => $query
                 ->latest()
@@ -81,6 +82,11 @@ class CanvasController extends Controller
         ]);
 
         $latestRenderJob = $canvas->renderJobs->first();
+
+        $review = $buildReviewSurfaceState->handle($canvas, $latestRenderJob);
+        $review['capabilities'] = [
+            'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
+        ];
 
         return Inertia::render('canvases/review', [
             'canvas' => [
@@ -97,9 +103,29 @@ class CanvasController extends Controller
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
                 ],
-                'review' => $buildReviewSurfaceState->handle($canvas, $latestRenderJob),
+                'review' => $review,
             ],
         ]);
+    }
+
+    public function refreshFixtureIframeCompatibility(
+        Request $request,
+        Canvas $canvas,
+        StoreLocalFixtureIframeCompatibility $storeLocalFixtureIframeCompatibility,
+    ): RedirectResponse {
+        abort_unless($this->isLocalFixtureRefreshEnvironment(), 404);
+
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        try {
+            $storeLocalFixtureIframeCompatibility->handle($canvas, $request->getSchemeAndHttpHost());
+        } catch (UnsafeWebsiteUrlException) {
+            throw ValidationException::withMessages([
+                'target_url' => 'Only local review fixture URLs can be refreshed from this developer action.',
+            ]);
+        }
+
+        return back()->with('status', 'fixture-iframe-refreshed');
     }
 
     public function store(
@@ -151,5 +177,18 @@ class CanvasController extends Controller
             'blocked_ip_range' => 'This website resolves to a private or reserved network address.',
             default => 'This website URL is not safe to review.',
         };
+    }
+
+    private function canRefreshFixtureIframeCompatibility(Request $request, Canvas $canvas): bool
+    {
+        $canvas->loadMissing('project.workspace');
+
+        return $this->isLocalFixtureRefreshEnvironment()
+            && Gate::forUser($request->user())->allows('update', $canvas);
+    }
+
+    private function isLocalFixtureRefreshEnvironment(): bool
+    {
+        return app()->environment(['local', 'testing']);
     }
 }
