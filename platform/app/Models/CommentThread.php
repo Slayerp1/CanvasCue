@@ -25,6 +25,13 @@ class CommentThread extends Model
 
     public const STATUS_ARCHIVED = 'archived';
 
+    public const STATUSES = [
+        self::STATUS_OPEN,
+        self::STATUS_IN_PROGRESS,
+        self::STATUS_IN_REVIEW,
+        self::STATUS_RESOLVED,
+    ];
+
     protected $fillable = [
         'public_id',
         'workspace_id',

@@ -9,11 +9,16 @@ use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
+use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
+use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
+use App\Http\Requests\Comments\StoreCommentReplyRequest;
 use App\Http\Requests\Comments\StoreCommentThreadRequest;
+use App\Http\Requests\Comments\UpdateCommentThreadStatusRequest;
 use App\Models\Canvas;
+use App\Models\CommentThread;
 use App\Models\Project;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -144,6 +149,40 @@ class CanvasController extends Controller
         );
 
         return back()->with('status', 'comment-thread-created');
+    }
+
+    public function storeCommentReply(
+        StoreCommentReplyRequest $request,
+        CommentThread $commentThread,
+        CreateCommentReply $createCommentReply,
+    ): RedirectResponse {
+        $createCommentReply->handle(
+            thread: $commentThread,
+            author: $request->user(),
+            body: $request->validated('body'),
+        );
+
+        return back()->with('status', 'comment-reply-created');
+    }
+
+    public function updateCommentThreadStatus(
+        UpdateCommentThreadStatusRequest $request,
+        CommentThread $commentThread,
+        UpdateCommentThreadStatus $updateCommentThreadStatus,
+    ): RedirectResponse {
+        try {
+            $updateCommentThreadStatus->handle(
+                thread: $commentThread,
+                actor: $request->user(),
+                status: $request->validated('status'),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'status' => $exception->getMessage(),
+            ]);
+        }
+
+        return back()->with('status', 'comment-thread-status-updated');
     }
 
     public function store(

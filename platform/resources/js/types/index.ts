@@ -148,7 +148,7 @@ export interface CanvasReview {
 export interface ReviewThread {
     id: string;
     title: string | null;
-    status: string;
+    status: ReviewThreadStatus;
     createdAt: string | null;
     creator: {
         name: string;
@@ -159,6 +159,17 @@ export interface ReviewThread {
         authorName: string;
         createdAt: string | null;
     } | null;
+    comments: ReviewThreadComment[];
+}
+
+export type ReviewThreadStatus = 'open' | 'in_progress' | 'in_review' | 'resolved';
+
+export interface ReviewThreadComment {
+    id: string;
+    body: string;
+    authorName: string;
+    createdAt: string | null;
+    kind: string | null;
 }
 
 export interface ReviewTargetBridgeState {

@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 13:11 Asia/Kolkata
+**Last updated:** 2026-07-19 13:38 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture-only iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture-only bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, and Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness. Arbitrary target iframe/proxy loading beyond local fixtures is intentionally still deferred.
+Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture-only iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture-only bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, persisted replies, status transitions, and Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness. Arbitrary target iframe/proxy loading beyond local fixtures is intentionally still deferred.
 
 The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
 
@@ -341,6 +341,14 @@ Open the Laravel URL, not the Vite URL.
   - `CommentThread::firstComment()` uses Laravel one-of-many relation so each thread loads its own oldest comment correctly
   - review sidebar shows saved thread cards below the active draft anchor form
   - feature tests assert persisted thread listing, anchor metadata, and first-comment preview on the review page
+- Added Phase 4 replies and status transitions:
+  - `POST /review/comment-threads/{commentThread:public_id}/comments`
+  - `POST /review/comment-threads/{commentThread:public_id}/status`
+  - `CreateCommentReply` stores replies with denormalized workspace ID and `thread_reply` metadata
+  - `UpdateCommentThreadStatus` enforces supported transitions: active/open -> in progress/resolved, in progress -> in review/resolved, in review -> resolved, resolved -> active/open
+  - `CommentThreadPolicy::reply` and `CommentThreadPolicy::update` protect the write paths and block archived canvases/projects
+  - review state now includes visible thread comments and sidebar cards render discussion, reply forms, and valid next status buttons
+  - feature tests cover authorized replies, review-state comment ordering, status transitions, invalid transition rejection, outsider denial, and archived-canvas reply denial
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -367,7 +375,7 @@ Result:
 - Fixture server syntax check and self-test passed
 - Playwright local review fixture smoke test passed: 3 tests
 - Pint check passed
-- 167 PHP tests passed, 734 assertions
+- 173 PHP tests passed, 769 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -389,8 +397,8 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add persisted thread replies and status transitions, with policy tests and sidebar UI controls.
-2. Add a fixture-only browser smoke test for the actual Laravel review page refresh button, iframe preview, bridge status, draft anchor capture, and persisted thread creation once a deterministic authenticated setup helper is added.
+1. Add assignment and priority fields/controls for comment threads, with workspace-member validation and tests.
+2. Add a fixture-only browser smoke test for the actual Laravel review page refresh button, iframe preview, bridge status, draft anchor capture, persisted thread creation, replies, and status transitions once a deterministic authenticated setup helper is added.
 3. Add restricted project membership table and tests before exposing restricted project visibility.
 4. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 5. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
@@ -406,8 +414,8 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - Renderer Playwright worker is not implemented yet.
 - `render_jobs` records are queued on safe canvas creation and have Laravel-side lifecycle/probe/retry actions, but no external Playwright worker consumes them yet.
 - Any future server-side target fetch must use `TargetHttpClient` or an equivalently tested guard; do not use raw `Http::get()`/Guzzle for target URLs.
-- Comment-thread/comment tables, backend creation action, review UI persistence, and persisted thread sidebar listing exist, but replies and status changes are not implemented yet.
-- Review shell exists and exposes iframe compatibility states for local fixtures only. Candidate local fixtures can render in a sandboxed iframe in Browse and Comment modes. Local fixture server, pure header detector, safe header-probe action, local-fixture compatibility storage action, local/developer-only refresh trigger, fixture-only bridge schema, Laravel review-shell bridge listener, persisted draft anchor capture, persisted thread listing, and Playwright smoke coverage for the fixture Browse/Comment/bridge harness exist. Target iframe/proxy loading for arbitrary URLs, replies/status changes, and real-time behavior are not implemented yet.
+- Comment-thread/comment tables, backend creation action, review UI persistence, persisted thread sidebar listing, replies, and status changes exist, but assignment, priority, mentions, edit/delete, filtering, deep links, and activity records are not implemented yet.
+- Review shell exists and exposes iframe compatibility states for local fixtures only. Candidate local fixtures can render in a sandboxed iframe in Browse and Comment modes. Local fixture server, pure header detector, safe header-probe action, local-fixture compatibility storage action, local/developer-only refresh trigger, fixture-only bridge schema, Laravel review-shell bridge listener, persisted draft anchor capture, persisted thread listing, replies/status changes, and Playwright smoke coverage for the fixture Browse/Comment/bridge harness exist. Target iframe/proxy loading for arbitrary URLs, assignment/priority, real-time behavior, and guest sharing are not implemented yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule

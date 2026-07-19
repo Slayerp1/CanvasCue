@@ -1,5 +1,12 @@
 import { Button } from '@/components/ui/button';
-import { type CanvasReview, type ReviewDraftAnchor, type ReviewTargetBridgeState, type ViewportPreset } from '@/types';
+import {
+    type CanvasReview,
+    type ReviewDraftAnchor,
+    type ReviewTargetBridgeState,
+    type ReviewThread,
+    type ReviewThreadStatus,
+    type ViewportPreset,
+} from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { LoaderCircle, MessageSquare, MousePointer2, RefreshCw } from 'lucide-react';
@@ -18,6 +25,14 @@ type CommentThreadForm = {
     body: string;
     title: string;
     anchor: FormDataConvertible;
+};
+type ReplyForm = {
+    [key: string]: FormDataConvertible;
+    body: string;
+};
+type ThreadStatusForm = {
+    [key: string]: FormDataConvertible;
+    status: ReviewThreadStatus;
 };
 type BridgeMessage = {
     channel?: unknown;
@@ -468,37 +483,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         ) : (
                             <div className="mt-3 grid gap-3">
                                 {canvas.review.threads.map((thread) => (
-                                    <article key={thread.id} className="border-sidebar-border/70 rounded-lg border p-3">
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div>
-                                                <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>
-                                                <p className="text-muted-foreground mt-1 text-xs">
-                                                    {thread.creator.name} · {thread.status.replace('_', ' ')}
-                                                </p>
-                                            </div>
-                                            <span className={threadStatusBadgeClass(thread.status)}>{thread.status.replace('_', ' ')}</span>
-                                        </div>
-                                        {thread.firstComment && (
-                                            <p className="text-muted-foreground mt-2 line-clamp-3 text-sm">{thread.firstComment.body}</p>
-                                        )}
-                                        <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
-                                            <div>
-                                                Anchor:{' '}
-                                                <span className="font-medium">
-                                                    {thread.anchor.normalized.x.toFixed(4)}, {thread.anchor.normalized.y.toFixed(4)}
-                                                </span>
-                                            </div>
-                                            <div>
-                                                Route: <span className="font-medium">{thread.anchor.route.path ?? 'unknown'}</span>
-                                            </div>
-                                            <div>
-                                                Scroll:{' '}
-                                                <span className="font-medium">
-                                                    {thread.anchor.scroll ? `${thread.anchor.scroll.x}, ${thread.anchor.scroll.y}` : 'unknown'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </article>
+                                    <ReviewThreadCard key={thread.id} thread={thread} />
                                 ))}
                             </div>
                         )}
@@ -537,6 +522,116 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     );
 }
 
+function ReviewThreadCard({ thread }: { thread: ReviewThread }) {
+    const replyForm = useForm<ReplyForm>({ body: '' });
+    const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
+    const nextStatuses = nextThreadStatuses(thread.status);
+
+    function submitReply(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        replyForm.post(route('review.comment-threads.comments.store', thread.id), {
+            preserveScroll: true,
+            onSuccess: () => replyForm.reset(),
+        });
+    }
+
+    function updateStatus(status: ReviewThreadStatus) {
+        statusForm.setData('status', status);
+        statusForm.transform(() => ({ status }));
+        statusForm.post(route('review.comment-threads.status.update', thread.id), {
+            preserveScroll: true,
+        });
+    }
+
+    return (
+        <article className="border-sidebar-border/70 rounded-lg border p-3">
+            <div className="flex items-start justify-between gap-3">
+                <div>
+                    <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>
+                    <p className="text-muted-foreground mt-1 text-xs">
+                        {thread.creator.name} · {threadStatusLabel(thread.status)}
+                    </p>
+                </div>
+                <span className={threadStatusBadgeClass(thread.status)}>{threadStatusLabel(thread.status)}</span>
+            </div>
+
+            <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                <div>
+                    Anchor:{' '}
+                    <span className="font-medium">
+                        {thread.anchor.normalized.x.toFixed(4)}, {thread.anchor.normalized.y.toFixed(4)}
+                    </span>
+                </div>
+                <div>
+                    Route: <span className="font-medium">{thread.anchor.route.path ?? 'unknown'}</span>
+                </div>
+                <div>
+                    Scroll:{' '}
+                    <span className="font-medium">{thread.anchor.scroll ? `${thread.anchor.scroll.x}, ${thread.anchor.scroll.y}` : 'unknown'}</span>
+                </div>
+            </div>
+
+            <div className="mt-4 grid gap-3">
+                {thread.comments.length === 0 ? (
+                    <p className="text-muted-foreground text-sm">No visible comments yet.</p>
+                ) : (
+                    thread.comments.map((comment) => (
+                        <div key={comment.id} className="bg-muted/40 rounded-md p-3">
+                            <div className="text-muted-foreground text-xs">
+                                {comment.authorName} · {comment.kind === 'thread_initial_comment' ? 'Initial comment' : 'Reply'}
+                            </div>
+                            <p className="mt-1 text-sm">{comment.body}</p>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {nextStatuses.length > 0 && (
+                <div className="mt-4">
+                    <div className="text-muted-foreground text-xs font-medium">Move status</div>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                        {nextStatuses.map((status) => (
+                            <Button
+                                key={status}
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={statusForm.processing}
+                                onClick={() => updateStatus(status)}
+                            >
+                                {statusForm.processing && statusForm.data.status === status && <LoaderCircle className="size-4 animate-spin" />}
+                                {threadStatusLabel(status)}
+                            </Button>
+                        ))}
+                    </div>
+                    {statusForm.errors.status && <p className="mt-1 text-xs text-red-600">{statusForm.errors.status}</p>}
+                </div>
+            )}
+
+            <form className="mt-4 grid gap-2" onSubmit={submitReply}>
+                <label htmlFor={`reply-${thread.id}`} className="text-xs font-medium">
+                    Reply
+                </label>
+                <textarea
+                    id={`reply-${thread.id}`}
+                    value={replyForm.data.body}
+                    onChange={(event) => replyForm.setData('body', event.target.value)}
+                    className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+                    placeholder="Add a reply to this thread."
+                />
+                {replyForm.errors.body && <p className="text-xs text-red-600">{replyForm.errors.body}</p>}
+                <div>
+                    <Button type="submit" size="sm" disabled={replyForm.processing}>
+                        {replyForm.processing && <LoaderCircle className="size-4 animate-spin" />}
+                        Save reply
+                    </Button>
+                </div>
+            </form>
+        </article>
+    );
+}
+
 function iframeBadgeClass(state: string) {
     const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
 
@@ -565,7 +660,7 @@ function bridgeBadgeClass(status: ReviewTargetBridgeState['status']) {
     return `${base} text-muted-foreground`;
 }
 
-function threadStatusBadgeClass(status: string) {
+function threadStatusBadgeClass(status: ReviewThreadStatus) {
     const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
 
     if (status === 'resolved') {
@@ -577,6 +672,34 @@ function threadStatusBadgeClass(status: string) {
     }
 
     return `${base} text-muted-foreground`;
+}
+
+function threadStatusLabel(status: ReviewThreadStatus) {
+    if (status === 'open') {
+        return 'Active';
+    }
+
+    return status.replace('_', ' ');
+}
+
+function nextThreadStatuses(status: ReviewThreadStatus): ReviewThreadStatus[] {
+    if (status === 'open') {
+        return ['in_progress', 'resolved'];
+    }
+
+    if (status === 'in_progress') {
+        return ['in_review', 'resolved'];
+    }
+
+    if (status === 'in_review') {
+        return ['resolved'];
+    }
+
+    if (status === 'resolved') {
+        return ['open'];
+    }
+
+    return [];
 }
 
 function initialBridgeState(src: string | null): ReviewTargetBridgeState {

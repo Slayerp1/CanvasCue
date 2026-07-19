@@ -50,6 +50,9 @@ class BuildReviewSurfaceState
                 'creator:id,name',
                 'firstComment',
                 'firstComment.author:id,name',
+                'comments' => fn ($query) => $query
+                    ->oldest()
+                    ->with('author:id,name'),
             ])
             ->latest()
             ->limit(20)
@@ -90,6 +93,15 @@ class BuildReviewSurfaceState
                             'createdAt' => $firstComment->created_at?->toISOString(),
                         ]
                         : null,
+                    'comments' => $thread->comments
+                        ->map(fn ($comment): array => [
+                            'id' => $comment->public_id,
+                            'body' => $comment->body,
+                            'authorName' => $comment->author?->name ?? 'Unknown user',
+                            'createdAt' => $comment->created_at?->toISOString(),
+                            'kind' => data_get($comment->metadata, 'kind'),
+                        ])
+                        ->all(),
                 ];
             })
             ->all();

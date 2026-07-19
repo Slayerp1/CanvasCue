@@ -39,6 +39,8 @@ class CommentThreadPolicy
         $commentThread->loadMissing('canvas.project');
 
         return $commentThread->archived_at === null
+            && $commentThread->canvas->archived_at === null
+            && $commentThread->canvas->project->archived_at === null
             && (
                 $commentThread->created_by_user_id === $user->id
                 || $user->can('update', $commentThread->canvas)
