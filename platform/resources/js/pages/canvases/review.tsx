@@ -1,8 +1,8 @@
 import { Button } from '@/components/ui/button';
-import { type CanvasReview, type ViewportPreset } from '@/types';
+import { type CanvasReview, type ReviewTargetBridgeState, type ViewportPreset } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { LoaderCircle, MessageSquare, MousePointer2, RefreshCw } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface CanvasReviewProps {
     canvas: CanvasReview;
@@ -12,6 +12,20 @@ type ReviewMode = 'browse' | 'comment';
 type FixtureRefreshForm = {
     target_url?: string;
 };
+type BridgeMessage = {
+    channel?: unknown;
+    version?: unknown;
+    type?: unknown;
+    payload?: unknown;
+};
+type BridgePayload = {
+    href?: unknown;
+    path?: unknown;
+    title?: unknown;
+    viewport?: unknown;
+    scroll?: unknown;
+};
+type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']>;
 
 export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
@@ -19,6 +33,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
     );
     const fixtureRefreshForm = useForm<FixtureRefreshForm>({});
+    const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
 
     const frameStyle = useMemo(
         () => ({
@@ -30,6 +45,61 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     );
     const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
     const canShowFixtureIframe = mode === 'browse' && canvas.review.target.iframe.canAttempt && canvas.review.target.iframe.src !== null;
+
+    useEffect(() => {
+        const expectedOrigin = expectedFixtureOrigin(canvas.review.target.iframe.src);
+
+        if (!expectedOrigin) {
+            setBridgeState(initialBridgeState(canvas.review.target.iframe.src));
+            return;
+        }
+
+        setBridgeState({
+            status: 'waiting',
+            type: null,
+            path: null,
+            title: null,
+            viewport: null,
+            scroll: null,
+            message: 'Waiting for a local fixture bridge message.',
+        });
+
+        function handleMessage(event: MessageEvent<BridgeMessage>) {
+            if (event.origin !== expectedOrigin) {
+                setBridgeState((current) => ({
+                    ...current,
+                    status: 'ignored',
+                    message: 'Ignored a bridge message from an unexpected origin.',
+                }));
+                return;
+            }
+
+            const parsed = parseBridgeMessage(event.data);
+
+            if (!parsed) {
+                setBridgeState((current) => ({
+                    ...current,
+                    status: 'ignored',
+                    message: 'Ignored an invalid bridge message.',
+                }));
+                return;
+            }
+
+            setBridgeState({
+                status: 'connected',
+                type: parsed.type,
+                path: parsed.path,
+                title: parsed.title,
+                viewport: parsed.viewport,
+                scroll: parsed.scroll,
+                message: 'Local fixture bridge is reporting target state.',
+            });
+        }
+
+        window.addEventListener('message', handleMessage);
+
+        return () => window.removeEventListener('message', handleMessage);
+    }, [canvas.review.target.iframe.src]);
 
     return (
         <div className="bg-background text-foreground flex min-h-screen flex-col">
@@ -206,6 +276,34 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             controls ready for that work.
                         </p>
                     </div>
+
+                    <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <h3 className="font-medium">Target bridge</h3>
+                            <span className={bridgeBadgeClass(bridgeState.status)}>{bridgeState.status}</span>
+                        </div>
+                        <p className="text-muted-foreground mt-2 text-sm">{bridgeState.message}</p>
+                        <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                            <div>
+                                Event: <span className="font-medium">{bridgeState.type ?? 'none'}</span>
+                            </div>
+                            <div>
+                                Path: <span className="font-medium">{bridgeState.path ?? 'none'}</span>
+                            </div>
+                            <div>
+                                Viewport:{' '}
+                                <span className="font-medium">
+                                    {bridgeState.viewport ? `${bridgeState.viewport.width}×${bridgeState.viewport.height}` : 'none'}
+                                </span>
+                            </div>
+                            <div>
+                                Scroll:{' '}
+                                <span className="font-medium">
+                                    {bridgeState.scroll ? `${bridgeState.scroll.x}, ${bridgeState.scroll.y}` : 'none'}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
                 </aside>
             </main>
         </div>
@@ -224,6 +322,110 @@ function iframeBadgeClass(state: string) {
     }
 
     return `${base} text-muted-foreground`;
+}
+
+function bridgeBadgeClass(status: ReviewTargetBridgeState['status']) {
+    const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
+
+    if (status === 'connected') {
+        return `${base} border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100`;
+    }
+
+    if (status === 'ignored') {
+        return `${base} border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100`;
+    }
+
+    return `${base} text-muted-foreground`;
+}
+
+function initialBridgeState(src: string | null): ReviewTargetBridgeState {
+    if (!src || !expectedFixtureOrigin(src)) {
+        return {
+            status: 'unavailable',
+            type: null,
+            path: null,
+            title: null,
+            viewport: null,
+            scroll: null,
+            message: 'Bridge diagnostics are available only for local fixture iframe previews.',
+        };
+    }
+
+    return {
+        status: 'waiting',
+        type: null,
+        path: null,
+        title: null,
+        viewport: null,
+        scroll: null,
+        message: 'Waiting for a local fixture bridge message.',
+    };
+}
+
+function expectedFixtureOrigin(src: string | null) {
+    if (!src) {
+        return null;
+    }
+
+    try {
+        const url = new URL(src);
+        const isFixtureHost = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
+        const isFixturePort = url.port === '8787' || url.port === '8788';
+
+        return url.protocol === 'http:' && isFixtureHost && isFixturePort ? url.origin : null;
+    } catch {
+        return null;
+    }
+}
+
+function parseBridgeMessage(data: BridgeMessage) {
+    if (!data || data.channel !== 'canvascue.target-bridge' || data.version !== 1) {
+        return null;
+    }
+
+    if (!isBridgeEventType(data.type)) {
+        return null;
+    }
+
+    const payload = data.payload as BridgePayload;
+
+    if (!payload || typeof payload.path !== 'string' || typeof payload.title !== 'string') {
+        return null;
+    }
+
+    if (!isViewport(payload.viewport) || !isScroll(payload.scroll)) {
+        return null;
+    }
+
+    return {
+        type: data.type,
+        path: payload.path,
+        title: payload.title,
+        viewport: payload.viewport,
+        scroll: payload.scroll,
+    };
+}
+
+function isBridgeEventType(value: unknown): value is BridgeEventType {
+    return value === 'target:ready' || value === 'target:viewport' || value === 'target:scroll';
+}
+
+function isViewport(value: unknown): value is { width: number; height: number } {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        typeof (value as { width?: unknown }).width === 'number' &&
+        typeof (value as { height?: unknown }).height === 'number'
+    );
+}
+
+function isScroll(value: unknown): value is { x: number; y: number } {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        typeof (value as { x?: unknown }).x === 'number' &&
+        typeof (value as { y?: unknown }).y === 'number'
+    );
 }
 
 function CountCard({ label, value }: { label: string; value: number }) {

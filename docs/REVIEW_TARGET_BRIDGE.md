@@ -61,4 +61,16 @@ The parent must reject messages when:
 
 ## Next implementation step
 
-Move the parent-side bridge listener from the static fixture harness into the Laravel review shell for local fixtures only, then add an authenticated Playwright smoke test around the real review page.
+The Laravel review shell now includes a parent-side bridge listener for local fixture iframe previews only.
+
+Current Laravel review-shell behavior:
+
+- derives the expected origin from the server-provided local fixture iframe `src`;
+- accepts only `http://127.0.0.1:8787`, `http://127.0.0.1:8788`, `http://localhost:8787`, or `http://localhost:8788` origins;
+- validates `channel`, `version`, event type, route/title, viewport, and scroll payload fields;
+- displays the latest bridge status in the review sidebar;
+- does not persist bridge state yet.
+
+## Next implementation step
+
+Add an authenticated Playwright smoke test around the real Laravel review page, covering the local fixture iframe preview, refresh button, and target bridge sidebar status.

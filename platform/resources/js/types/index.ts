@@ -144,6 +144,22 @@ export interface CanvasReview {
     };
 }
 
+export interface ReviewTargetBridgeState {
+    status: 'waiting' | 'connected' | 'ignored' | 'unavailable';
+    type: 'target:ready' | 'target:viewport' | 'target:scroll' | null;
+    path: string | null;
+    title: string | null;
+    viewport: {
+        width: number;
+        height: number;
+    } | null;
+    scroll: {
+        x: number;
+        y: number;
+    } | null;
+    message: string;
+}
+
 export interface ViewportPreset {
     id: 'desktop' | 'tablet' | 'mobile';
     label: string;

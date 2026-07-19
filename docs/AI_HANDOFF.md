@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 11:18 Asia/Kolkata
+**Last updated:** 2026-07-19 11:27 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture-only iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, and Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness. Arbitrary target iframe/proxy loading beyond local fixtures is intentionally still deferred.
+Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture-only iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture-only bridge listener in the Laravel review shell, and Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness. Arbitrary target iframe/proxy loading beyond local fixtures is intentionally still deferred.
 
 The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
 
@@ -303,6 +303,12 @@ Open the Laravel URL, not the Vite URL.
   - payload includes `href`, `path`, `title`, `viewport`, and `scroll`
   - static fixture harness validates same-origin bridge messages and displays the latest bridge event
   - Playwright smoke test verifies route, viewport, and scroll bridge messages from the local fixture iframe
+- Added Phase 3 Laravel review-shell bridge listener:
+  - review shell derives expected bridge origin from the server-provided fixture iframe `src`
+  - accepts only local fixture origins on ports `8787`/`8788`
+  - validates bridge `channel`, schema `version`, event type, `path`, `title`, `viewport`, and `scroll`
+  - displays latest bridge status/event/path/viewport/scroll in the comments sidebar
+  - invalid or unexpected-origin bridge messages are ignored and not persisted
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -352,8 +358,8 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Move the parent-side bridge listener from the static fixture harness into the Laravel review shell for local fixtures only.
-2. Add a fixture-only browser smoke test for the actual Laravel review page refresh button, iframe preview, and bridge status once a deterministic authenticated setup helper is added.
+1. Add a fixture-only browser smoke test for the actual Laravel review page refresh button, iframe preview, and bridge status once a deterministic authenticated setup helper is added.
+2. Add draft anchor capture in the Laravel review shell for local fixtures only, using normalized viewport coordinates and bridge-reported route/scroll state.
 3. Add restricted project membership table and tests before exposing restricted project visibility.
 4. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 5. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
@@ -370,7 +376,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - `render_jobs` records are queued on safe canvas creation and have Laravel-side lifecycle/probe/retry actions, but no external Playwright worker consumes them yet.
 - Any future server-side target fetch must use `TargetHttpClient` or an equivalently tested guard; do not use raw `Http::get()`/Guzzle for target URLs.
 - No comments exist yet.
-- Review shell exists and exposes iframe compatibility states for local fixtures only. Candidate local fixtures can render in a sandboxed Browse-mode iframe. Local fixture server, pure header detector, safe header-probe action, local-fixture compatibility storage action, local/developer-only refresh trigger, fixture-only bridge schema, and Playwright smoke coverage for the fixture Browse/Comment/bridge harness exist. Target iframe/proxy loading for arbitrary URLs, Laravel review-shell bridge integration, anchored comments, and real-time behavior are not implemented yet.
+- Review shell exists and exposes iframe compatibility states for local fixtures only. Candidate local fixtures can render in a sandboxed Browse-mode iframe. Local fixture server, pure header detector, safe header-probe action, local-fixture compatibility storage action, local/developer-only refresh trigger, fixture-only bridge schema, Laravel review-shell bridge listener, and Playwright smoke coverage for the fixture Browse/Comment/bridge harness exist. Target iframe/proxy loading for arbitrary URLs, anchored comments, and real-time behavior are not implemented yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule
