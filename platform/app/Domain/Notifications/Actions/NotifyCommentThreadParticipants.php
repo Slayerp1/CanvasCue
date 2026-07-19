@@ -5,7 +5,7 @@ namespace App\Domain\Notifications\Actions;
 use App\Models\CommentThread;
 use App\Models\User;
 use App\Notifications\CommentThreadActivityNotification;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Notification;
 
 class NotifyCommentThreadParticipants
@@ -13,11 +13,15 @@ class NotifyCommentThreadParticipants
     /**
      * @param  array<string, mixed>  $properties
      */
-    public function handle(CommentThread $thread, User $actor, string $eventType, array $properties = []): void
+    /**
+     * @param  iterable<int, User>  $additionalRecipients
+     * @param  array<string, mixed>  $properties
+     */
+    public function handle(CommentThread $thread, User $actor, string $eventType, array $properties = [], iterable $additionalRecipients = []): void
     {
         $thread->load('workspace', 'project', 'canvas', 'creator', 'assignee');
 
-        $recipients = new EloquentCollection;
+        $recipients = new Collection;
 
         if ($thread->creator && $thread->creator->isNot($actor)) {
             $recipients->push($thread->creator);
@@ -25,6 +29,12 @@ class NotifyCommentThreadParticipants
 
         if ($thread->assignee && $thread->assignee->isNot($actor)) {
             $recipients->push($thread->assignee);
+        }
+
+        foreach ($additionalRecipients as $recipient) {
+            if ($recipient->isNot($actor)) {
+                $recipients->push($recipient);
+            }
         }
 
         $recipients = $recipients

@@ -3,6 +3,7 @@
 namespace App\Domain\Comments\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\User;
@@ -11,7 +12,11 @@ use InvalidArgumentException;
 
 class CreateCommentThread
 {
-    public function __construct(private readonly RecordActivity $recordActivity) {}
+    public function __construct(
+        private readonly RecordActivity $recordActivity,
+        private readonly RecordCommentMentions $recordCommentMentions,
+        private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
+    ) {}
 
     public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null): CommentThread
     {
@@ -43,11 +48,19 @@ class CreateCommentThread
                 ],
             ]);
 
-            $this->recordActivity->handle($canvas->workspace_id, $author, $thread, 'comment_thread.created', [
+            $mentionedUsers = $this->recordCommentMentions->handle($comment, $author);
+
+            $properties = [
                 'canvas_public_id' => $canvas->public_id,
                 'thread_public_id' => $thread->public_id,
                 'comment_public_id' => $comment->public_id,
-            ]);
+            ];
+
+            $this->recordActivity->handle($canvas->workspace_id, $author, $thread, 'comment_thread.created', $properties);
+
+            if ($mentionedUsers->isNotEmpty()) {
+                $this->notifyCommentThreadParticipants->handle($thread, $author, 'comment.mentioned', $properties, $mentionedUsers);
+            }
 
             return $thread->load('comments');
         });

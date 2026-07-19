@@ -50,6 +50,7 @@ class CommentThreadActivityNotification extends Notification
     private function labelFor(string $eventType): string
     {
         return match ($eventType) {
+            'comment.mentioned' => 'You were mentioned in a comment',
             'comment.created' => 'New reply on a comment thread',
             'comment_thread.status_updated' => 'Comment thread status updated',
             'comment_thread.triage_updated' => 'Comment thread assignment or priority updated',

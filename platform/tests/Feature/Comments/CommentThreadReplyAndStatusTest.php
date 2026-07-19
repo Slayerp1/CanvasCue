@@ -8,6 +8,16 @@ use App\Models\WorkspaceMember;
 
 test('authorized workspace user can reply to a comment thread', function () {
     [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_REVIEWER);
+    $mentioned = User::factory()->create([
+        'name' => 'Mention Target',
+        'email' => 'mention.target@example.com',
+    ]);
+    WorkspaceMember::query()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'user_id' => $mentioned->id,
+        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'joined_at' => now(),
+    ]);
     $thread = CommentThread::factory()->create([
         'workspace_id' => $canvas->workspace_id,
         'project_id' => $canvas->project_id,
@@ -18,7 +28,7 @@ test('authorized workspace user can reply to a comment thread', function () {
     $this
         ->actingAs($reviewer)
         ->post(route('review.comment-threads.comments.store', $thread->public_id), [
-            'body' => 'I can confirm this needs to move.',
+            'body' => 'I can confirm this needs to move. @mention.target',
         ])
         ->assertRedirect()
         ->assertSessionHas('status', 'comment-reply-created');
@@ -27,7 +37,17 @@ test('authorized workspace user can reply to a comment thread', function () {
         'workspace_id' => $canvas->workspace_id,
         'comment_thread_id' => $thread->id,
         'author_user_id' => $reviewer->id,
-        'body' => 'I can confirm this needs to move.',
+        'body' => 'I can confirm this needs to move. @mention.target',
+    ]);
+
+    $comment = Comment::query()->where('author_user_id', $reviewer->id)->latest('id')->firstOrFail();
+
+    $this->assertDatabaseHas('comment_mentions', [
+        'workspace_id' => $canvas->workspace_id,
+        'comment_id' => $comment->id,
+        'mentioned_user_id' => $mentioned->id,
+        'created_by_user_id' => $reviewer->id,
+        'token' => 'mention.target',
     ]);
 
     $this->assertDatabaseHas('activities', [
@@ -44,6 +64,8 @@ test('authorized workspace user can reply to a comment thread', function () {
         ->and($notification->data['actor_public_id'])->toBe($reviewer->public_id)
         ->and($notification->data['properties']['comment_public_id'])->not->toBeEmpty()
         ->and($notification->data)->not->toHaveKey('body');
+
+    expect($mentioned->notifications()->where('data->event_type', 'comment.created')->exists())->toBeTrue();
 });
 
 test('comment author can edit and delete their own comment', function () {

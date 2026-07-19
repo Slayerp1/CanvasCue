@@ -56,6 +56,56 @@ test('authorized workspace user can persist a draft anchor as a comment thread',
     WorkspaceMember::ROLE_REVIEWER,
 ]);
 
+test('initial comment mentions create records and notify mentioned workspace users', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $mentioned = User::factory()->create([
+        'name' => 'Mentioned Reviewer',
+        'email' => 'mentioned.reviewer@example.com',
+    ]);
+    $outsider = User::factory()->create([
+        'name' => 'Outside Reviewer',
+        'email' => 'outside.reviewer@example.com',
+    ]);
+    WorkspaceMember::query()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'user_id' => $mentioned->id,
+        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'joined_at' => now(),
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->from(route('canvases.review', $canvas->public_id))
+        ->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'title' => 'Mentioned copy',
+            'body' => 'Please review this @mentioned.reviewer and @outside.reviewer',
+            'anchor' => validAnchorPayload(),
+        ])
+        ->assertRedirect(route('canvases.review', $canvas->public_id));
+
+    $thread = CommentThread::query()->with('comments')->firstOrFail();
+    $comment = $thread->comments->first();
+
+    $this->assertDatabaseHas('comment_mentions', [
+        'workspace_id' => $canvas->workspace_id,
+        'comment_id' => $comment->id,
+        'mentioned_user_id' => $mentioned->id,
+        'created_by_user_id' => $owner->id,
+        'token' => 'mentioned.reviewer',
+    ]);
+
+    $this->assertDatabaseMissing('comment_mentions', [
+        'mentioned_user_id' => $outsider->id,
+    ]);
+
+    $notification = $mentioned->notifications()->first();
+
+    expect($notification)->not->toBeNull()
+        ->and($notification->data['event_type'])->toBe('comment.mentioned')
+        ->and($notification->data['thread_public_id'])->toBe($thread->public_id)
+        ->and($notification->data['properties']['comment_public_id'])->toBe($comment->public_id);
+});
+
 test('review page counts persisted comment threads', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
     CommentThread::factory()->create([

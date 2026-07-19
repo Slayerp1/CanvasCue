@@ -85,6 +85,12 @@ class Workspace extends Model
         return $this->hasMany(Comment::class);
     }
 
+    /** @return HasMany<CommentMention, Workspace> */
+    public function commentMentions(): HasMany
+    {
+        return $this->hasMany(CommentMention::class);
+    }
+
     /** @return HasMany<Activity, Workspace> */
     public function activities(): HasMany
     {

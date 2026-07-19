@@ -13,6 +13,7 @@ class CreateCommentReply
 {
     public function __construct(
         private readonly RecordActivity $recordActivity,
+        private readonly RecordCommentMentions $recordCommentMentions,
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
     ) {}
 
@@ -34,13 +35,15 @@ class CreateCommentReply
             ],
         ]);
 
+        $mentionedUsers = $this->recordCommentMentions->handle($comment, $author);
+
         $properties = [
             'thread_public_id' => $thread->public_id,
             'comment_public_id' => $comment->public_id,
         ];
 
         $this->recordActivity->handle($thread->workspace_id, $author, $comment, 'comment.created', $properties);
-        $this->notifyCommentThreadParticipants->handle($thread, $author, 'comment.created', $properties);
+        $this->notifyCommentThreadParticipants->handle($thread, $author, 'comment.created', $properties, $mentionedUsers);
 
         return $comment;
     }

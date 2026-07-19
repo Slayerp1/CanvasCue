@@ -6,6 +6,7 @@ use Database\Factories\CommentFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Comment extends Model
@@ -57,5 +58,11 @@ class Comment extends Model
     public function author(): BelongsTo
     {
         return $this->belongsTo(User::class, 'author_user_id');
+    }
+
+    /** @return HasMany<CommentMention, Comment> */
+    public function mentions(): HasMany
+    {
+        return $this->hasMany(CommentMention::class);
     }
 }
