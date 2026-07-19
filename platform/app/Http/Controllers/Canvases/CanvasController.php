@@ -96,7 +96,11 @@ class CanvasController extends Controller
 
         $latestRenderJob = $canvas->renderJobs->first();
 
-        $review = $buildReviewSurfaceState->handle($canvas, $latestRenderJob);
+        $review = $buildReviewSurfaceState->handle(
+            canvas: $canvas,
+            latestRenderJob: $latestRenderJob,
+            threadFilter: (string) $request->query('thread_filter', 'all'),
+        );
         $review['capabilities'] = [
             'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
             'refreshPublicIframe' => Gate::forUser($request->user())->allows('update', $canvas),

@@ -6,6 +6,7 @@ import {
     type ReviewDraftAnchor,
     type ReviewTargetBridgeState,
     type ReviewThread,
+    type ReviewThreadFilter,
     type ReviewThreadPriority,
     type ReviewThreadStatus,
     type ViewportPreset,
@@ -59,6 +60,7 @@ type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']>;
 
 export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
+    const [commentsOpen, setCommentsOpen] = useState(false);
     const [viewport, setViewport] = useState<ViewportPreset>(
         canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
     );
@@ -390,7 +392,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     </div>
                 </section>
 
-                <aside className="hidden">
+                <aside
+                    className={`absolute right-6 bottom-24 z-30 max-h-[calc(100vh-8rem)] w-[420px] overflow-y-auto rounded-2xl border border-[#dedbd5] bg-white p-5 shadow-2xl ${
+                        commentsOpen ? 'block' : 'hidden'
+                    }`}
+                >
                     <div className="flex items-center justify-between gap-3">
                         <div>
                             <h2 className="font-semibold">Comments</h2>
@@ -509,6 +515,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             <h3 className="font-medium">Saved threads</h3>
                             <span className="text-muted-foreground text-xs">{canvas.review.threads.length} shown</span>
                         </div>
+                        <ThreadFilterBar canvasId={canvas.id} activeFilter={canvas.review.threadFilter} counts={canvas.review.counts} />
                         {canvas.review.threads.length === 0 ? (
                             <p className="text-muted-foreground mt-2 text-sm">
                                 Saved anchored comment threads will appear here after you create them.
@@ -557,7 +564,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     <span className="grid size-10 place-items-center rounded-full">
                         <AppLogoIcon className="size-8" />
                     </span>
-                    <Button type="button" variant="outline" className="h-12 rounded-xl px-5 text-base">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-12 rounded-xl px-5 text-base"
+                        onClick={() => setCommentsOpen((open) => !open)}
+                    >
                         <MessageSquare className="size-5" />
                         {canvas.review.counts.totalThreads} comments
                     </Button>
@@ -615,6 +627,44 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     <div className="grid size-12 place-items-center rounded-full bg-[#4354c8] font-semibold text-white">CA</div>
                 </div>
             </footer>
+        </div>
+    );
+}
+
+function ThreadFilterBar({
+    canvasId,
+    activeFilter,
+    counts,
+}: {
+    canvasId: string;
+    activeFilter: ReviewThreadFilter;
+    counts: CanvasReview['review']['counts'];
+}) {
+    const filters: Array<{ id: ReviewThreadFilter; label: string; count: number }> = [
+        { id: 'all', label: 'All', count: counts.totalThreads },
+        { id: 'open', label: 'Active', count: counts.active },
+        { id: 'in_progress', label: 'In progress', count: counts.inProgress },
+        { id: 'in_review', label: 'In review', count: counts.inReview },
+        { id: 'resolved', label: 'Resolved', count: counts.resolved },
+    ];
+
+    return (
+        <div className="mt-3 flex flex-wrap gap-2">
+            {filters.map((filter) => (
+                <Link
+                    key={filter.id}
+                    href={route('canvases.review', canvasId)}
+                    data={filter.id === 'all' ? {} : { thread_filter: filter.id }}
+                    preserveScroll
+                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                        activeFilter === filter.id
+                            ? 'border-[#2563ff] bg-[#2563ff] text-white'
+                            : 'border-[#dedbd5] bg-white text-[#5f5a55] hover:border-[#2563ff]'
+                    }`}
+                >
+                    {filter.label} · {filter.count}
+                </Link>
+            ))}
         </div>
     );
 }

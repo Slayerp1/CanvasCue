@@ -9,12 +9,13 @@ use App\Models\WorkspaceMember;
 
 class BuildReviewSurfaceState
 {
-    public function handle(Canvas $canvas, ?RenderJob $latestRenderJob): array
+    public function handle(Canvas $canvas, ?RenderJob $latestRenderJob, string $threadFilter = 'all'): array
     {
+        $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
         $iframeState = $this->iframeState($canvas);
         $proxyState = $this->proxyState($canvas, $iframeState);
         $counts = $this->threadCounts($canvas);
-        $threads = $this->threads($canvas);
+        $threads = $this->threads($canvas, $threadFilter);
 
         return [
             'mode' => 'browse',
@@ -34,6 +35,7 @@ class BuildReviewSurfaceState
                 'inReview' => $counts['inReview'],
                 'resolved' => $counts['resolved'],
             ],
+            'threadFilter' => $threadFilter,
             'threads' => $threads,
             'assignees' => $this->assignees($canvas),
             'viewportPresets' => [
@@ -47,9 +49,10 @@ class BuildReviewSurfaceState
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function threads(Canvas $canvas): array
+    private function threads(Canvas $canvas, string $threadFilter): array
     {
         return $canvas->commentThreads()
+            ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
             ->with([
                 'creator:id,name',
                 'assignee:id,public_id,name',
