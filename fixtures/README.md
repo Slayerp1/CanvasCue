@@ -15,3 +15,5 @@ Planned fixture coverage:
 - slow and oversized responses
 - private-IP and metadata endpoint blocking tests
 - authenticated-site fallback for the browser extension
+
+See `REVIEW_SURFACE_FIXTURES.md` for the Phase 3 fixture contract required before direct iframe loading is enabled.

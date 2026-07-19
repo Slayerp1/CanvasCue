@@ -91,6 +91,22 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             Direct iframe/proxy loading is intentionally disabled in this slice. The next Phase 3 work will add
                                             compatibility detection and a target bridge after fixture coverage is in place.
                                         </p>
+                                        <div className="mt-4 rounded-lg border p-4 text-left text-sm">
+                                            <div className="font-medium">Direct iframe compatibility</div>
+                                            <p className="text-muted-foreground mt-1">{canvas.review.target.iframe.safeMessage}</p>
+                                            <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                                                <div>
+                                                    State: <span className="font-medium uppercase">{canvas.review.target.iframe.state}</span>
+                                                </div>
+                                                <div>
+                                                    Reason: <span className="font-medium">{canvas.review.target.iframe.reason}</span>
+                                                </div>
+                                                <div>
+                                                    Sandbox draft:{' '}
+                                                    <span className="font-medium">{canvas.review.target.iframe.sandbox.join(' ')}</span>
+                                                </div>
+                                            </div>
+                                        </div>
                                         {canvas.review.target.message && (
                                             <p className="text-muted-foreground mt-3 rounded-md border p-3 text-sm">{canvas.review.target.message}</p>
                                         )}

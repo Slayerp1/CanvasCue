@@ -121,6 +121,13 @@ export interface CanvasReview {
             status: string;
             message: string | null;
             finalUrl: string | null;
+            iframe: {
+                state: 'not_enabled' | 'candidate' | 'blocked' | 'unknown';
+                canAttempt: boolean;
+                reason: string;
+                safeMessage: string;
+                sandbox: string[];
+            };
         };
         counts: {
             totalThreads: number;

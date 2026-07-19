@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\ArchiveCanvas;
+use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
@@ -66,7 +67,7 @@ class CanvasController extends Controller
         ]);
     }
 
-    public function review(Request $request, Canvas $canvas): Response
+    public function review(Request $request, Canvas $canvas, BuildReviewSurfaceState $buildReviewSurfaceState): Response
     {
         Gate::forUser($request->user())->authorize('view', $canvas);
 
@@ -96,28 +97,7 @@ class CanvasController extends Controller
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
                 ],
-                'review' => [
-                    'mode' => 'browse',
-                    'viewport' => 'desktop',
-                    'target' => [
-                        'strategy' => 'direct_iframe_pending',
-                        'status' => $latestRenderJob?->status ?? 'not_checked',
-                        'message' => $latestRenderJob?->safe_message,
-                        'finalUrl' => $latestRenderJob?->result['final_url'] ?? null,
-                    ],
-                    'counts' => [
-                        'totalThreads' => 0,
-                        'active' => 0,
-                        'inProgress' => 0,
-                        'inReview' => 0,
-                        'resolved' => 0,
-                    ],
-                    'viewportPresets' => [
-                        ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
-                        ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
-                        ['id' => 'mobile', 'label' => 'Mobile', 'width' => 390, 'height' => 844],
-                    ],
-                ],
+                'review' => $buildReviewSurfaceState->handle($canvas, $latestRenderJob),
             ],
         ]);
     }
