@@ -13,15 +13,19 @@ use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
+use App\Domain\Comments\Actions\DeleteComment;
+use App\Domain\Comments\Actions\UpdateComment;
 use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
 use App\Http\Requests\Comments\StoreCommentReplyRequest;
 use App\Http\Requests\Comments\StoreCommentThreadRequest;
+use App\Http\Requests\Comments\UpdateCommentRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadStatusRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadTriageRequest;
 use App\Models\Canvas;
+use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\Project;
 use App\Models\User;
@@ -102,6 +106,7 @@ class CanvasController extends Controller
             threadFilter: (string) $request->query('thread_filter', 'all'),
             highlightedThreadId: $request->query('thread') !== null ? (string) $request->query('thread') : null,
             threadSort: (string) $request->query('thread_sort', 'latest'),
+            viewer: $request->user(),
         );
         $review['capabilities'] = [
             'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
@@ -246,6 +251,32 @@ HTML;
         );
 
         return back()->with('status', 'comment-reply-created');
+    }
+
+    public function updateComment(UpdateCommentRequest $request, Comment $comment, UpdateComment $updateComment): RedirectResponse
+    {
+        try {
+            $updateComment->handle(
+                comment: $comment,
+                actor: $request->user(),
+                body: $request->validated('body'),
+            );
+        } catch (\InvalidArgumentException $exception) {
+            throw ValidationException::withMessages([
+                'body' => $exception->getMessage(),
+            ]);
+        }
+
+        return back()->with('status', 'comment-updated');
+    }
+
+    public function deleteComment(Request $request, Comment $comment, DeleteComment $deleteComment): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('delete', $comment);
+
+        $deleteComment->handle($comment, $request->user());
+
+        return back()->with('status', 'comment-deleted');
     }
 
     public function updateCommentThreadStatus(

@@ -6,6 +6,7 @@ import {
     type ReviewDraftAnchor,
     type ReviewTargetBridgeState,
     type ReviewThread,
+    type ReviewThreadComment,
     type ReviewThreadFilter,
     type ReviewThreadPriority,
     type ReviewThreadSort,
@@ -32,6 +33,10 @@ type CommentThreadForm = {
     anchor: FormDataConvertible;
 };
 type ReplyForm = {
+    [key: string]: FormDataConvertible;
+    body: string;
+};
+type CommentEditForm = {
     [key: string]: FormDataConvertible;
     body: string;
 };
@@ -815,14 +820,7 @@ function ReviewThreadCard({
                 {thread.comments.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No visible comments yet.</p>
                 ) : (
-                    thread.comments.map((comment) => (
-                        <div key={comment.id} className="bg-muted/40 rounded-md p-3">
-                            <div className="text-muted-foreground text-xs">
-                                {comment.authorName} · {comment.kind === 'thread_initial_comment' ? 'Initial comment' : 'Reply'}
-                            </div>
-                            <p className="mt-1 text-sm">{comment.body}</p>
-                        </div>
-                    ))
+                    thread.comments.map((comment) => <ReviewCommentItem key={comment.id} comment={comment} />)
                 )}
             </div>
 
@@ -911,6 +909,71 @@ function ReviewThreadCard({
                 </div>
             </form>
         </article>
+    );
+}
+
+function ReviewCommentItem({ comment }: { comment: ReviewThreadComment }) {
+    const [editing, setEditing] = useState(false);
+    const editForm = useForm<CommentEditForm>({ body: comment.isDeleted ? '' : comment.body });
+    const deleteForm = useForm({});
+
+    function submitEdit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        editForm.patch(route('review.comments.update', comment.id), {
+            preserveScroll: true,
+            onSuccess: () => setEditing(false),
+        });
+    }
+
+    function deleteComment() {
+        deleteForm.delete(route('review.comments.delete', comment.id), {
+            preserveScroll: true,
+        });
+    }
+
+    return (
+        <div className={`rounded-md p-3 ${comment.isDeleted ? 'bg-muted/20 border border-dashed' : 'bg-muted/40'}`}>
+            <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+                <span>
+                    {comment.authorName} · {comment.kind === 'thread_initial_comment' ? 'Initial comment' : 'Reply'}
+                    {comment.editedAt && !comment.isDeleted ? ' · edited' : ''}
+                    {comment.isDeleted ? ' · deleted' : ''}
+                </span>
+                {!comment.isDeleted && (comment.canUpdate || comment.canDelete) && (
+                    <span className="flex gap-2">
+                        {comment.canUpdate && (
+                            <button type="button" className="font-medium text-[#2563ff]" onClick={() => setEditing((value) => !value)}>
+                                {editing ? 'Cancel' : 'Edit'}
+                            </button>
+                        )}
+                        {comment.canDelete && (
+                            <button type="button" className="font-medium text-red-600" disabled={deleteForm.processing} onClick={deleteComment}>
+                                Delete
+                            </button>
+                        )}
+                    </span>
+                )}
+            </div>
+            {editing ? (
+                <form className="mt-2 grid gap-2" onSubmit={submitEdit}>
+                    <textarea
+                        value={editForm.data.body}
+                        onChange={(event) => editForm.setData('body', event.target.value)}
+                        className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+                    />
+                    {editForm.errors.body && <p className="text-xs text-red-600">{editForm.errors.body}</p>}
+                    <div>
+                        <Button type="submit" size="sm" disabled={editForm.processing}>
+                            {editForm.processing && <LoaderCircle className="size-4 animate-spin" />}
+                            Save edit
+                        </Button>
+                    </div>
+                </form>
+            ) : (
+                <p className={`mt-1 text-sm ${comment.isDeleted ? 'text-muted-foreground italic' : ''}`}>{comment.body}</p>
+            )}
+        </div>
     );
 }
 

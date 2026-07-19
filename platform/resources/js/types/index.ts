@@ -176,6 +176,7 @@ export interface ReviewThread {
         body: string;
         authorName: string;
         createdAt: string | null;
+        isDeleted: boolean;
     } | null;
     comments: ReviewThreadComment[];
 }
@@ -196,7 +197,12 @@ export interface ReviewThreadComment {
     body: string;
     authorName: string;
     createdAt: string | null;
+    editedAt: string | null;
+    deletedAt: string | null;
+    isDeleted: boolean;
     kind: string | null;
+    canUpdate: boolean;
+    canDelete: boolean;
 }
 
 export interface ReviewTargetBridgeState {

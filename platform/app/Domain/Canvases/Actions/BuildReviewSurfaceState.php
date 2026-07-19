@@ -3,8 +3,10 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Models\Canvas;
+use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\RenderJob;
+use App\Models\User;
 use App\Models\WorkspaceMember;
 
 class BuildReviewSurfaceState
@@ -15,6 +17,7 @@ class BuildReviewSurfaceState
         string $threadFilter = 'all',
         ?string $highlightedThreadId = null,
         string $threadSort = 'latest',
+        ?User $viewer = null,
     ): array {
         $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
         $threadSort = in_array($threadSort, ['latest', 'oldest', 'priority'], true) ? $threadSort : 'latest';
@@ -22,7 +25,7 @@ class BuildReviewSurfaceState
         $iframeState = $this->iframeState($canvas);
         $proxyState = $this->proxyState($canvas, $iframeState);
         $counts = $this->threadCounts($canvas);
-        $threads = $this->threads($canvas, $threadFilter, $threadSort);
+        $threads = $this->threads($canvas, $threadFilter, $threadSort, $viewer);
 
         return [
             'mode' => 'browse',
@@ -71,7 +74,7 @@ class BuildReviewSurfaceState
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function threads(Canvas $canvas, string $threadFilter, string $threadSort): array
+    private function threads(Canvas $canvas, string $threadFilter, string $threadSort, ?User $viewer): array
     {
         return $canvas->commentThreads()
             ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
@@ -93,7 +96,7 @@ class BuildReviewSurfaceState
             ])
             ->limit(20)
             ->get()
-            ->map(function (CommentThread $thread): array {
+            ->map(function (CommentThread $thread) use ($viewer): array {
                 $firstComment = $thread->firstComment;
 
                 return [
@@ -131,23 +134,36 @@ class BuildReviewSurfaceState
                     ],
                     'firstComment' => $firstComment
                         ? [
-                            'body' => $firstComment->body,
+                            'body' => $firstComment->deleted_at !== null ? 'This comment was deleted.' : $firstComment->body,
                             'authorName' => $firstComment->author?->name ?? 'Unknown user',
                             'createdAt' => $firstComment->created_at?->toISOString(),
+                            'isDeleted' => $firstComment->deleted_at !== null,
                         ]
                         : null,
                     'comments' => $thread->comments
-                        ->map(fn ($comment): array => [
-                            'id' => $comment->public_id,
-                            'body' => $comment->body,
-                            'authorName' => $comment->author?->name ?? 'Unknown user',
-                            'createdAt' => $comment->created_at?->toISOString(),
-                            'kind' => data_get($comment->metadata, 'kind'),
-                        ])
+                        ->map(fn (Comment $comment): array => $this->commentPayload($comment, $viewer))
                         ->all(),
                 ];
             })
             ->all();
+    }
+
+    private function commentPayload(Comment $comment, ?User $viewer): array
+    {
+        $deleted = $comment->deleted_at !== null;
+
+        return [
+            'id' => $comment->public_id,
+            'body' => $deleted ? 'This comment was deleted.' : $comment->body,
+            'authorName' => $comment->author?->name ?? 'Unknown user',
+            'createdAt' => $comment->created_at?->toISOString(),
+            'editedAt' => $comment->edited_at?->toISOString(),
+            'deletedAt' => $comment->deleted_at?->toISOString(),
+            'isDeleted' => $deleted,
+            'kind' => data_get($comment->metadata, 'kind'),
+            'canUpdate' => $viewer !== null && $viewer->can('update', $comment),
+            'canDelete' => $viewer !== null && $viewer->can('delete', $comment),
+        ];
     }
 
     /**

@@ -19,6 +19,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('canvases.review.comment-threads.store');
     Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
         ->name('review.comment-threads.comments.store');
+    Route::patch('review/comments/{comment:public_id}', [CanvasController::class, 'updateComment'])
+        ->name('review.comments.update');
+    Route::delete('review/comments/{comment:public_id}', [CanvasController::class, 'deleteComment'])
+        ->name('review.comments.delete');
     Route::post('review/comment-threads/{commentThread:public_id}/status', [CanvasController::class, 'updateCommentThreadStatus'])
         ->name('review.comment-threads.status.update');
     Route::post('review/comment-threads/{commentThread:public_id}/triage', [CanvasController::class, 'updateCommentThreadTriage'])

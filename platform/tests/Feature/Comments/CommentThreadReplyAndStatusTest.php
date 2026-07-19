@@ -31,6 +31,75 @@ test('authorized workspace user can reply to a comment thread', function () {
     ]);
 });
 
+test('comment author can edit and delete their own comment', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+    $comment = Comment::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $owner->id,
+        'body' => 'Original body.',
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->patch(route('review.comments.update', $comment->public_id), [
+            'body' => 'Updated body.',
+        ])
+        ->assertRedirect()
+        ->assertSessionHas('status', 'comment-updated');
+
+    expect($comment->refresh()->body)->toBe('Updated body.')
+        ->and($comment->edited_at)->not->toBeNull();
+
+    $this
+        ->actingAs($owner)
+        ->delete(route('review.comments.delete', $comment->public_id))
+        ->assertRedirect()
+        ->assertSessionHas('status', 'comment-deleted');
+
+    expect($comment->refresh()->body)->toBe('')
+        ->and($comment->deleted_at)->not->toBeNull()
+        ->and($comment->metadata['deleted_by_user_id'])->toBe($owner->id);
+});
+
+test('canvas manager can edit and delete another users comment', function () {
+    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_REVIEWER);
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $reviewer->id,
+    ]);
+    $comment = Comment::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $reviewer->id,
+        'body' => 'Reviewer copy.',
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->patch(route('review.comments.update', $comment->public_id), [
+            'body' => 'Manager edit.',
+        ])
+        ->assertRedirect();
+
+    expect($comment->refresh()->body)->toBe('Manager edit.');
+
+    $this
+        ->actingAs($owner)
+        ->delete(route('review.comments.delete', $comment->public_id))
+        ->assertRedirect();
+
+    expect($comment->refresh()->deleted_at)->not->toBeNull();
+});
+
 test('review page lists thread replies in chronological order', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
     $thread = CommentThread::factory()->create([
@@ -65,6 +134,48 @@ test('review page lists thread replies in chronological order', function () {
             ->where('canvas.review.threads.0.comments.0.kind', 'thread_initial_comment')
             ->where('canvas.review.threads.0.comments.1.body', 'Follow-up reply.')
             ->where('canvas.review.threads.0.comments.1.kind', 'thread_reply')
+        );
+});
+
+test('review page serializes edited and deleted comment state safely', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+    Comment::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $owner->id,
+        'body' => 'Edited body.',
+        'edited_at' => now(),
+    ]);
+    Comment::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $owner->id,
+        'body' => '',
+        'deleted_at' => now(),
+        'metadata' => [
+            'kind' => 'thread_reply',
+            'deleted_by_user_id' => $owner->id,
+        ],
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('canvas.review.threads.0.comments.0.body', 'Edited body.')
+            ->where('canvas.review.threads.0.comments.0.isDeleted', false)
+            ->where('canvas.review.threads.0.comments.0.canUpdate', true)
+            ->where('canvas.review.threads.0.comments.1.body', 'This comment was deleted.')
+            ->where('canvas.review.threads.0.comments.1.isDeleted', true)
+            ->where('canvas.review.threads.0.comments.1.canUpdate', false)
+            ->where('canvas.review.threads.0.comments.1.canDelete', false)
         );
 });
 
@@ -226,6 +337,34 @@ test('outsider cannot reply to or update another workspace thread', function () 
             'assigned_to_user_id' => null,
             'priority' => 'high',
         ])
+        ->assertForbidden();
+});
+
+test('outsider cannot edit or delete another workspace comment', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+    $comment = Comment::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $owner->id,
+    ]);
+    $outsider = User::factory()->create();
+
+    $this
+        ->actingAs($outsider)
+        ->patch(route('review.comments.update', $comment->public_id), [
+            'body' => 'No access.',
+        ])
+        ->assertForbidden();
+
+    $this
+        ->actingAs($outsider)
+        ->delete(route('review.comments.delete', $comment->public_id))
         ->assertForbidden();
 });
 
