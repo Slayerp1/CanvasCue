@@ -1,3 +1,4 @@
+import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
 import {
     type CanvasReview,
@@ -9,7 +10,7 @@ import {
 } from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { LoaderCircle, MessageSquare, MousePointer2, RefreshCw } from 'lucide-react';
+import { CheckCircle2, FilePlus2, LoaderCircle, MessageSquare, MousePointer2, RefreshCw, Share2, Smartphone } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 interface CanvasReviewProps {
@@ -184,10 +185,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     }
 
     return (
-        <div className="bg-background text-foreground flex min-h-screen flex-col">
+        <div className="flex min-h-screen flex-col bg-white text-[#242424]">
             <Head title={`Review ${canvas.title}`} />
 
-            <header className="border-sidebar-border/70 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+            <header className="sr-only">
                 <div className="min-w-0">
                     <div className="text-muted-foreground truncate text-xs">
                         {canvas.workspace.name} / {canvas.project.name}
@@ -220,9 +221,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </div>
             </header>
 
-            <main className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_360px]">
-                <section className="bg-muted/30 flex min-w-0 flex-col">
-                    <div className="border-sidebar-border/70 bg-background flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+            <main className="flex min-h-0 flex-1 flex-col pb-20">
+                <section className="flex min-w-0 flex-1 flex-col bg-white">
+                    <div className="hidden">
                         <div className="flex flex-wrap gap-2">
                             {canvas.review.viewportPresets.map((preset) => (
                                 <Button
@@ -244,10 +245,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         </div>
                     </div>
 
-                    <div className="flex flex-1 overflow-auto p-4">
-                        <div className="bg-background mx-auto rounded-xl border shadow-sm" style={frameStyle}>
+                    <div className="flex flex-1 overflow-auto bg-white">
+                        <div className="mx-auto border-[6px] border-[#2563ff] bg-white shadow-none" style={frameStyle}>
                             <div className="flex h-full flex-col">
-                                <div className="border-sidebar-border/70 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm">
+                                <div className="hidden">
                                     <div className="min-w-0 truncate">
                                         <span className="text-muted-foreground">Target:</span>{' '}
                                         <span className="break-all">{canvas.review.target.finalUrl ?? canvas.normalizedUrl}</span>
@@ -369,7 +370,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     </div>
                 </section>
 
-                <aside className="border-sidebar-border/70 bg-background border-t p-4 lg:border-t-0 lg:border-l">
+                <aside className="hidden">
                     <div className="flex items-center justify-between gap-3">
                         <div>
                             <h2 className="font-semibold">Comments</h2>
@@ -530,6 +531,54 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     </div>
                 </aside>
             </main>
+
+            <footer className="fixed right-0 bottom-0 left-0 z-30 flex h-20 items-center justify-between border-t border-[#dfdcda] bg-white px-6 shadow-[0_-8px_30px_rgba(0,0,0,0.06)]">
+                <div className="flex items-center gap-3">
+                    <span className="grid size-10 place-items-center rounded-full">
+                        <AppLogoIcon className="size-8" />
+                    </span>
+                    <Button type="button" variant="outline" className="h-12 rounded-xl px-5 text-base">
+                        <MessageSquare className="size-5" />
+                        {canvas.review.counts.totalThreads} comments
+                    </Button>
+                    <Button type="button" variant="outline" className="h-12 rounded-xl px-4" aria-label="Mobile preview">
+                        <Smartphone className="size-5" />
+                    </Button>
+                    <Button type="button" variant="outline" className="h-12 rounded-xl px-5 text-base">
+                        <FilePlus2 className="size-5" />
+                        New version
+                    </Button>
+                </div>
+
+                <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-3 text-base font-semibold">
+                    <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#7b7671]'}>Browse</span>
+                    <button
+                        type="button"
+                        onClick={() => setMode(mode === 'browse' ? 'comment' : 'browse')}
+                        className="relative h-12 w-[74px] rounded-full bg-[#2563ff] p-1 transition"
+                        aria-label="Toggle browse and comment mode"
+                    >
+                        <span
+                            className={`block size-10 rounded-full bg-white shadow transition ${
+                                mode === 'comment' ? 'translate-x-6' : 'translate-x-0'
+                            }`}
+                        />
+                    </button>
+                    <span className={mode === 'comment' ? 'text-[#2563ff]' : 'text-[#7b7671]'}>Comment</span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                    <Button type="button" className="h-12 rounded-xl bg-[#16b980] px-5 text-base text-white hover:bg-[#10a773]">
+                        <CheckCircle2 className="size-5" />
+                        Finish review
+                    </Button>
+                    <Button type="button" variant="outline" className="h-12 rounded-xl px-5 text-base">
+                        <Share2 className="size-5" />
+                        Share
+                    </Button>
+                    <div className="grid size-12 place-items-center rounded-full bg-[#4354c8] font-semibold text-white">CA</div>
+                </div>
+            </footer>
         </div>
     );
 }

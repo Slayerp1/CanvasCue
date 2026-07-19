@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 14:15 Asia/Kolkata
+**Last updated:** 2026-07-19 14:24 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -359,6 +359,12 @@ Open the Laravel URL, not the Vite URL.
   - main area prioritizes a canvas card grid and a prominent “New canvas” action
   - project editing and project/canvas creation remain available lower on the page
   - no Pastel assets, branding, private APIs, source code, screenshots, or product text were copied
+- Added a Pastel-inspired review canvas chrome UI:
+  - review page now uses a large white canvas area with a thick blue outline around the target preview
+  - right comment sidebar is hidden in favor of a bottom review toolbar
+  - bottom toolbar includes logo, comment count, mobile preview placeholder, new version placeholder, Browse/Comment toggle, Finish review placeholder, Share placeholder, and user avatar
+  - existing fixture iframe and draft-anchor logic remain in place behind the new chrome
+  - external target rendering remains intentionally disabled until safe iframe/proxy/extension support is implemented
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
