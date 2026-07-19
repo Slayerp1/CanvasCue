@@ -41,6 +41,7 @@ class BuildReviewSurfaceState
         $default = [
             'state' => 'not_enabled',
             'canAttempt' => false,
+            'src' => null,
             'reason' => 'fixture_coverage_required',
             'safeMessage' => 'Direct iframe loading is disabled until deterministic fixture coverage verifies compatibility detection.',
             'sandbox' => $this->sandbox(),
@@ -69,6 +70,7 @@ class BuildReviewSurfaceState
         return [
             'state' => $state,
             'canAttempt' => $state === 'candidate' && (bool) ($stored['canAttempt'] ?? false),
+            'src' => $state === 'candidate' && (bool) ($stored['canAttempt'] ?? false) ? $canvas->normalized_url : null,
             'reason' => (string) ($stored['reason'] ?? 'unknown'),
             'safeMessage' => (string) ($stored['safeMessage'] ?? 'No iframe compatibility message was recorded.'),
             'sandbox' => $this->sandbox(),

@@ -100,6 +100,7 @@ test('authorized user can view review surface shell', function () {
             ->where('canvas.review.target.finalUrl', 'https://example.com/final')
             ->where('canvas.review.target.iframe.state', 'not_enabled')
             ->where('canvas.review.target.iframe.canAttempt', false)
+            ->where('canvas.review.target.iframe.src', null)
             ->where('canvas.review.target.iframe.reason', 'fixture_coverage_required')
             ->where('canvas.review.target.iframe.sandbox.0', 'allow-same-origin')
             ->where('canvas.review.counts.totalThreads', 0)
@@ -132,6 +133,7 @@ test('review surface shell can show local fixture iframe candidate state', funct
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('canvas.review.target.iframe.state', 'candidate')
             ->where('canvas.review.target.iframe.canAttempt', true)
+            ->where('canvas.review.target.iframe.src', 'http://127.0.0.1:8787/static-frame-allowed')
             ->where('canvas.review.target.iframe.reason', 'headers_allow_direct_iframe_candidate')
         );
 });
@@ -159,6 +161,7 @@ test('review surface shell can show local fixture iframe blocked state', functio
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('canvas.review.target.iframe.state', 'blocked')
             ->where('canvas.review.target.iframe.canAttempt', false)
+            ->where('canvas.review.target.iframe.src', null)
             ->where('canvas.review.target.iframe.reason', 'x_frame_options_deny')
         );
 });
@@ -186,6 +189,7 @@ test('review surface shell refuses stored iframe state for non fixture targets',
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('canvas.review.target.iframe.state', 'not_enabled')
             ->where('canvas.review.target.iframe.canAttempt', false)
+            ->where('canvas.review.target.iframe.src', null)
             ->where('canvas.review.target.iframe.reason', 'local_fixture_required')
         );
 });

@@ -124,6 +124,7 @@ export interface CanvasReview {
             iframe: {
                 state: 'not_enabled' | 'candidate' | 'blocked' | 'unknown';
                 canAttempt: boolean;
+                src: string | null;
                 reason: string;
                 safeMessage: string;
                 sandbox: string[];

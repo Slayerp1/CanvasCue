@@ -25,6 +25,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         [viewport],
     );
     const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
+    const canShowFixtureIframe = mode === 'browse' && canvas.review.target.iframe.canAttempt && canvas.review.target.iframe.src !== null;
 
     return (
         <div className="bg-background text-foreground flex min-h-screen flex-col">
@@ -82,48 +83,60 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                     <div className="rounded-full border px-2 py-1 text-xs capitalize">{mode} mode</div>
                                 </div>
 
-                                <div className="relative grid flex-1 place-items-center p-8 text-center">
-                                    <div className="max-w-lg">
-                                        <div className="mx-auto grid size-12 place-items-center rounded-full border">
-                                            {mode === 'browse' ? <MousePointer2 className="size-5" /> : <MessageSquare className="size-5" />}
-                                        </div>
-                                        <h2 className="mt-4 text-xl font-semibold">Review surface shell</h2>
-                                        <p className="text-muted-foreground mt-2 text-sm">
-                                            Direct iframe/proxy loading is intentionally disabled in this slice. The next Phase 3 work will add
-                                            compatibility detection and a target bridge after fixture coverage is in place.
-                                        </p>
-                                        <div className="mt-4 rounded-lg border p-4 text-left text-sm">
-                                            <div className="flex flex-wrap items-center justify-between gap-2">
-                                                <div className="font-medium">Direct iframe compatibility</div>
-                                                <span className={iframeBadgeClass(canvas.review.target.iframe.state)}>{iframeStateLabel}</span>
+                                <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
+                                    {canShowFixtureIframe ? (
+                                        <iframe
+                                            title={`${canvas.title} fixture preview`}
+                                            src={canvas.review.target.iframe.src ?? undefined}
+                                            sandbox={canvas.review.target.iframe.sandbox.join(' ')}
+                                            referrerPolicy="no-referrer"
+                                            className="absolute inset-0 h-full w-full border-0 bg-white"
+                                        />
+                                    ) : (
+                                        <div className="max-w-lg">
+                                            <div className="mx-auto grid size-12 place-items-center rounded-full border">
+                                                {mode === 'browse' ? <MousePointer2 className="size-5" /> : <MessageSquare className="size-5" />}
                                             </div>
-                                            <p className="text-muted-foreground mt-1">{canvas.review.target.iframe.safeMessage}</p>
-                                            <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
-                                                <div>
-                                                    Can attempt:{' '}
-                                                    <span className="font-medium">
-                                                        {canvas.review.target.iframe.canAttempt ? 'Yes, local fixture only' : 'No'}
-                                                    </span>
-                                                </div>
-                                                <div>
-                                                    Reason: <span className="font-medium">{canvas.review.target.iframe.reason}</span>
-                                                </div>
-                                                <div>
-                                                    Sandbox draft:{' '}
-                                                    <span className="font-medium">{canvas.review.target.iframe.sandbox.join(' ')}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        {canvas.review.target.iframe.state === 'candidate' && (
-                                            <p className="text-muted-foreground mt-3 rounded-md border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-                                                Candidate means response headers do not block iframe loading. Browser-level iframe loading remains
-                                                gated to local fixtures until route observation and bridge tests exist.
+                                            <h2 className="mt-4 text-xl font-semibold">Review surface shell</h2>
+                                            <p className="text-muted-foreground mt-2 text-sm">
+                                                Direct iframe/proxy loading is intentionally disabled in this slice. The next Phase 3 work will add
+                                                compatibility detection and a target bridge after fixture coverage is in place.
                                             </p>
-                                        )}
-                                        {canvas.review.target.message && (
-                                            <p className="text-muted-foreground mt-3 rounded-md border p-3 text-sm">{canvas.review.target.message}</p>
-                                        )}
-                                    </div>
+                                            <div className="mt-4 rounded-lg border p-4 text-left text-sm">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <div className="font-medium">Direct iframe compatibility</div>
+                                                    <span className={iframeBadgeClass(canvas.review.target.iframe.state)}>{iframeStateLabel}</span>
+                                                </div>
+                                                <p className="text-muted-foreground mt-1">{canvas.review.target.iframe.safeMessage}</p>
+                                                <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                                                    <div>
+                                                        Can attempt:{' '}
+                                                        <span className="font-medium">
+                                                            {canvas.review.target.iframe.canAttempt ? 'Yes, local fixture only' : 'No'}
+                                                        </span>
+                                                    </div>
+                                                    <div>
+                                                        Reason: <span className="font-medium">{canvas.review.target.iframe.reason}</span>
+                                                    </div>
+                                                    <div>
+                                                        Sandbox draft:{' '}
+                                                        <span className="font-medium">{canvas.review.target.iframe.sandbox.join(' ')}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            {canvas.review.target.iframe.state === 'candidate' && (
+                                                <p className="text-muted-foreground mt-3 rounded-md border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                                                    Candidate means response headers do not block iframe loading. Browser-level iframe loading remains
+                                                    gated to local fixtures until route observation and bridge tests exist.
+                                                </p>
+                                            )}
+                                            {canvas.review.target.message && (
+                                                <p className="text-muted-foreground mt-3 rounded-md border p-3 text-sm">
+                                                    {canvas.review.target.message}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
 
                                     {mode === 'comment' && (
                                         <div className="border-primary/50 bg-primary/5 pointer-events-none absolute inset-0 rounded-b-xl border-2 border-dashed">
