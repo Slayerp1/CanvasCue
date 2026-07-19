@@ -140,6 +140,7 @@ export interface CanvasReview {
         threads: ReviewThread[];
         capabilities: {
             refreshFixtureIframe: boolean;
+            refreshPublicIframe: boolean;
         };
         viewportPresets: ViewportPreset[];
     };

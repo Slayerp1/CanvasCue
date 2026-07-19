@@ -56,6 +56,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
     );
     const fixtureRefreshForm = useForm<FixtureRefreshForm>({});
+    const publicIframeRefreshForm = useForm<FixtureRefreshForm>({});
     const commentThreadForm = useForm<CommentThreadForm>({
         body: '',
         title: '',
@@ -306,6 +307,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             {fixtureRefreshForm.errors.target_url && (
                                                 <p className="mt-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-100">
                                                     {fixtureRefreshForm.errors.target_url}
+                                                </p>
+                                            )}
+                                            {publicIframeRefreshForm.errors.target_url && (
+                                                <p className="mt-3 rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-100">
+                                                    {publicIframeRefreshForm.errors.target_url}
                                                 </p>
                                             )}
                                             {canvas.review.target.iframe.state === 'candidate' && (
@@ -568,6 +574,22 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </div>
 
                 <div className="flex items-center gap-3">
+                    {canvas.review.capabilities.refreshPublicIframe && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-12 rounded-xl px-5 text-base"
+                            disabled={publicIframeRefreshForm.processing}
+                            onClick={() =>
+                                publicIframeRefreshForm.post(route('canvases.review.public-iframe.refresh', canvas.id), {
+                                    preserveScroll: true,
+                                })
+                            }
+                        >
+                            {publicIframeRefreshForm.processing ? <LoaderCircle className="size-5 animate-spin" /> : <RefreshCw className="size-5" />}
+                            Check preview
+                        </Button>
+                    )}
                     <Button type="button" className="h-12 rounded-xl bg-[#16b980] px-5 text-base text-white hover:bg-[#10a773]">
                         <CheckCircle2 className="size-5" />
                         Finish review

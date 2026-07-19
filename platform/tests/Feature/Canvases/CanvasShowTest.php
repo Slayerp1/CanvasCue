@@ -166,7 +166,7 @@ test('review surface shell can show local fixture iframe blocked state', functio
         );
 });
 
-test('review surface shell refuses stored iframe state for non fixture targets', function () {
+test('review surface shell can show stored public iframe candidate state', function () {
     [, , $canvas, $owner] = createVisibleCanvas();
     $canvas->forceFill([
         'normalized_url' => 'https://example.com/',
@@ -177,6 +177,8 @@ test('review surface shell refuses stored iframe state for non fixture targets',
                     'canAttempt' => true,
                     'reason' => 'headers_allow_direct_iframe_candidate',
                     'safeMessage' => 'No iframe-blocking response headers were detected.',
+                    'checkedUrl' => 'https://example.com/',
+                    'scope' => 'public_url',
                 ],
             ],
         ],
@@ -187,10 +189,10 @@ test('review surface shell refuses stored iframe state for non fixture targets',
         ->get(route('canvases.review', $canvas->public_id))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('canvas.review.target.iframe.state', 'not_enabled')
-            ->where('canvas.review.target.iframe.canAttempt', false)
-            ->where('canvas.review.target.iframe.src', null)
-            ->where('canvas.review.target.iframe.reason', 'local_fixture_required')
+            ->where('canvas.review.target.iframe.state', 'candidate')
+            ->where('canvas.review.target.iframe.canAttempt', true)
+            ->where('canvas.review.target.iframe.src', 'https://example.com/')
+            ->where('canvas.review.target.iframe.reason', 'headers_allow_direct_iframe_candidate')
         );
 });
 

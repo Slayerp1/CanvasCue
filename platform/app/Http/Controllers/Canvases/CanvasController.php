@@ -6,6 +6,7 @@ use App\Domain\Canvases\Actions\ArchiveCanvas;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\RestoreCanvas;
+use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
@@ -93,6 +94,7 @@ class CanvasController extends Controller
         $review = $buildReviewSurfaceState->handle($canvas, $latestRenderJob);
         $review['capabilities'] = [
             'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
+            'refreshPublicIframe' => Gate::forUser($request->user())->allows('update', $canvas),
         ];
 
         return Inertia::render('canvases/review', [
@@ -133,6 +135,24 @@ class CanvasController extends Controller
         }
 
         return back()->with('status', 'fixture-iframe-refreshed');
+    }
+
+    public function refreshPublicIframeCompatibility(
+        Request $request,
+        Canvas $canvas,
+        StoreDirectIframeCompatibility $storeDirectIframeCompatibility,
+    ): RedirectResponse {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        try {
+            $storeDirectIframeCompatibility->handle($canvas, $request->getSchemeAndHttpHost());
+        } catch (UnsafeWebsiteUrlException) {
+            throw ValidationException::withMessages([
+                'target_url' => 'This target URL cannot be safely checked for iframe preview.',
+            ]);
+        }
+
+        return back()->with('status', 'public-iframe-refreshed');
     }
 
     public function storeCommentThread(
