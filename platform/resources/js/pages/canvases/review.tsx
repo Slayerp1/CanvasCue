@@ -88,6 +88,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const canRenderTargetFrame = frameSrc !== null;
 
     useEffect(() => {
+        if (canvas.review.highlightedThreadId) {
+            setCommentsOpen(true);
+        }
+    }, [canvas.review.highlightedThreadId]);
+
+    useEffect(() => {
         const expectedOrigin = expectedBridgeOrigin(frameSrc);
 
         if (!expectedOrigin) {
@@ -523,7 +529,13 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         ) : (
                             <div className="mt-3 grid gap-3">
                                 {canvas.review.threads.map((thread) => (
-                                    <ReviewThreadCard key={thread.id} thread={thread} assignees={canvas.review.assignees} />
+                                    <ReviewThreadCard
+                                        key={thread.id}
+                                        thread={thread}
+                                        assignees={canvas.review.assignees}
+                                        canvasId={canvas.id}
+                                        highlighted={thread.id === canvas.review.highlightedThreadId}
+                                    />
                                 ))}
                             </div>
                         )}
@@ -669,7 +681,17 @@ function ThreadFilterBar({
     );
 }
 
-function ReviewThreadCard({ thread, assignees }: { thread: ReviewThread; assignees: ReviewAssignee[] }) {
+function ReviewThreadCard({
+    thread,
+    assignees,
+    canvasId,
+    highlighted,
+}: {
+    thread: ReviewThread;
+    assignees: ReviewAssignee[];
+    canvasId: string;
+    highlighted: boolean;
+}) {
     const replyForm = useForm<ReplyForm>({ body: '' });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
     const triageForm = useForm<ThreadTriageForm>({
@@ -704,7 +726,10 @@ function ReviewThreadCard({ thread, assignees }: { thread: ReviewThread; assigne
     }
 
     return (
-        <article className="border-sidebar-border/70 rounded-lg border p-3">
+        <article
+            id={`thread-${thread.id}`}
+            className={`border-sidebar-border/70 rounded-lg border p-3 ${highlighted ? 'ring-2 ring-[#2563ff] ring-offset-2' : ''}`}
+        >
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>
@@ -712,7 +737,17 @@ function ReviewThreadCard({ thread, assignees }: { thread: ReviewThread; assigne
                         {thread.creator.name} · {threadStatusLabel(thread.status)} · {priorityLabel(thread.priority)}
                     </p>
                 </div>
-                <span className={threadStatusBadgeClass(thread.status)}>{threadStatusLabel(thread.status)}</span>
+                <div className="flex flex-col items-end gap-2">
+                    <span className={threadStatusBadgeClass(thread.status)}>{threadStatusLabel(thread.status)}</span>
+                    <Link
+                        href={route('canvases.review', canvasId)}
+                        data={{ thread: thread.id }}
+                        preserveScroll
+                        className="text-xs font-medium text-[#2563ff] hover:underline"
+                    >
+                        Deep link
+                    </Link>
+                </div>
             </div>
 
             <div className="text-muted-foreground mt-3 grid gap-1 text-xs">

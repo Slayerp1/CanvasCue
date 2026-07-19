@@ -170,6 +170,44 @@ test('review page ignores unsupported thread filters', function () {
         );
 });
 
+test('review page accepts only same canvas thread deep links', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+    [, , $otherCanvas] = createCommentableCanvas();
+    $otherThread = CommentThread::factory()->create([
+        'workspace_id' => $otherCanvas->workspace_id,
+        'project_id' => $otherCanvas->project_id,
+        'canvas_id' => $otherCanvas->id,
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', [
+            'canvas' => $canvas->public_id,
+            'thread' => $thread->public_id,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.highlightedThreadId', $thread->public_id)
+        );
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', [
+            'canvas' => $canvas->public_id,
+            'thread' => $otherThread->public_id,
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.highlightedThreadId', null)
+        );
+});
+
 test('comment thread persistence validates body and anchor payload', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
 

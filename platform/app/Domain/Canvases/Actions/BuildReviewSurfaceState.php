@@ -9,9 +9,10 @@ use App\Models\WorkspaceMember;
 
 class BuildReviewSurfaceState
 {
-    public function handle(Canvas $canvas, ?RenderJob $latestRenderJob, string $threadFilter = 'all'): array
+    public function handle(Canvas $canvas, ?RenderJob $latestRenderJob, string $threadFilter = 'all', ?string $highlightedThreadId = null): array
     {
         $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
+        $highlightedThreadId = $this->highlightedThreadId($canvas, $highlightedThreadId);
         $iframeState = $this->iframeState($canvas);
         $proxyState = $this->proxyState($canvas, $iframeState);
         $counts = $this->threadCounts($canvas);
@@ -36,6 +37,7 @@ class BuildReviewSurfaceState
                 'resolved' => $counts['resolved'],
             ],
             'threadFilter' => $threadFilter,
+            'highlightedThreadId' => $highlightedThreadId,
             'threads' => $threads,
             'assignees' => $this->assignees($canvas),
             'viewportPresets' => [
@@ -44,6 +46,19 @@ class BuildReviewSurfaceState
                 ['id' => 'mobile', 'label' => 'Mobile', 'width' => 390, 'height' => 844],
             ],
         ];
+    }
+
+    private function highlightedThreadId(Canvas $canvas, ?string $highlightedThreadId): ?string
+    {
+        if ($highlightedThreadId === null || $highlightedThreadId === '') {
+            return null;
+        }
+
+        return $canvas->commentThreads()
+            ->where('public_id', $highlightedThreadId)
+            ->exists()
+            ? $highlightedThreadId
+            : null;
     }
 
     /**

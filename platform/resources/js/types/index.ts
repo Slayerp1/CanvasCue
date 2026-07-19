@@ -146,6 +146,7 @@ export interface CanvasReview {
             resolved: number;
         };
         threadFilter: ReviewThreadFilter;
+        highlightedThreadId: string | null;
         threads: ReviewThread[];
         assignees: ReviewAssignee[];
         capabilities: {
