@@ -30,6 +30,7 @@ export default function Dashboard() {
         canvasCount = 0,
         canvasFilter = 'active',
         canCreateProjects = false,
+        unreadNotificationCount = 0,
     } = usePage<SharedData>().props;
     const allCanvases = useMemo(
         () =>
@@ -70,7 +71,7 @@ export default function Dashboard() {
 
                     <nav className="mt-9 grid gap-2 text-[15px]">
                         <SidebarItem icon={Home} label="Home" href={route('dashboard')} active />
-                        <SidebarItem icon={Bell} label="New activity" href={route('activity')} />
+                        <SidebarItem icon={Bell} label="New activity" href={route('notifications.index')} badge={unreadNotificationCount} />
                         <SidebarItem icon={Archive} label="Archive" href={route('dashboard', { canvas_filter: 'archived' })} />
                         <SidebarItem icon={Search} label="Search" href={route('dashboard')} />
                     </nav>
@@ -210,11 +211,24 @@ export default function Dashboard() {
     );
 }
 
-function SidebarItem({ icon: Icon, label, href, active = false }: { icon: typeof Home; label: string; href: string; active?: boolean }) {
+function SidebarItem({
+    icon: Icon,
+    label,
+    href,
+    badge = 0,
+    active = false,
+}: {
+    icon: typeof Home;
+    label: string;
+    href: string;
+    badge?: number;
+    active?: boolean;
+}) {
     return (
         <Link href={href} className={`flex items-center gap-3 rounded-lg px-4 py-3 ${active ? 'bg-[#e9e7e5]' : 'text-[#4b4642] hover:bg-white'}`}>
             <Icon className="size-5" />
             <span>{label}</span>
+            {badge > 0 && <span className="ml-auto rounded-full bg-[#2563ff] px-2 py-0.5 text-xs font-semibold text-white">{badge}</span>}
         </Link>
     );
 }

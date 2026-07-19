@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 18:01 Asia/Kolkata
+**Last updated:** 2026-07-19 18:56 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, persisted replies, comment edit/delete, status transitions, assignment/priority triage, internal activity records, database notification records, and a read-only activity feed UI for thread/comment changes, saved-thread filtering/sorting, thread deep links, Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness, public direct-iframe checks, Pastel-style review chrome, and a first controlled proxy-preview prototype for iframe-blocked public URLs.
+Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, persisted replies, comment edit/delete, status transitions, assignment/priority triage, internal activity records, database notification records, notification list/read UI, and a read-only activity feed UI for thread/comment changes, saved-thread filtering/sorting, thread deep links, Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness, public direct-iframe checks, Pastel-style review chrome, and a first controlled proxy-preview prototype for iframe-blocked public URLs.
 
 The controlled proxy-preview prototype is intentionally limited. It is auth-gated, uses the existing SSRF-safe target client and redirect revalidation, accepts only HTML responses, caps the fetched body size, serves the proxied document from a same-origin CanvasCue route, injects a `<base>` tag plus minimal bridge script, disables caching, and renders inside an iframe sandbox that omits `allow-same-origin`. It is not production-ready hardened proxying yet: asset/navigation/form rewriting, cookie/auth handling, full CSP hardening, legal approval, compatibility fixtures, and extension fallback remain future work.
 
@@ -415,6 +415,17 @@ Open the Laravel URL, not the Vite URL.
   - replies, status changes, and triage changes now create database notifications for relevant participants
   - notification payloads do not include comment bodies or internal sequential IDs
   - tests cover reply, status, and triage notification persistence and safe payloads
+- Added Phase 4 notification center UI:
+  - `GET /notifications`
+  - route name: `notifications.index`
+  - `POST /notifications/{notification}/read`
+  - route name: `notifications.read`
+  - `NotificationsController` lists only the authenticated user’s own notifications
+  - `NotificationsController::markRead` rejects attempts to mark another user’s notification as read
+  - shared Inertia prop `unreadNotificationCount` is available across authenticated pages
+  - `resources/js/pages/notifications.tsx` adds a Pastel-inspired notification list with unread highlighting, safe metadata display, deep links back to review threads, and per-notification mark-read controls
+  - dashboard/activity sidebar now links “New activity” to notifications and shows the unread count badge
+  - tests cover guest redirect, notification listing ownership, safe-property filtering, mark-read success, and cross-user mark-read denial
 - Clarified external target review placeholder:
   - review shell now explicitly says external website preview is not enabled yet when the target cannot render in the local fixture iframe path
   - added an “Open target site in new tab” fallback button using the saved normalized URL
@@ -475,7 +486,7 @@ Result:
 - Fixture server syntax check and self-test passed
 - Playwright local review fixture smoke test passed: 3 tests
 - Pint check passed
-- 197 PHP tests passed, 1058 assertions
+- 201 PHP tests passed, 1090 assertions
 - Focused proxy/canvas/target tests passed: 24 tests, 178 assertions
 - Focused comment edit/delete/activity suite passed: 23 tests, 271 assertions
 - Focused comment-thread persistence/filter/deep-link/sort tests passed: 11 tests, 160 assertions
@@ -503,7 +514,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 1. Add a fixture-only browser smoke test for the actual Laravel review page refresh button, iframe preview, bridge status, draft anchor capture, persisted thread creation, replies, status transitions, triage, filtering, and deep links once a deterministic authenticated setup helper is added.
 2. Add restricted project membership table and tests before exposing restricted project visibility.
-3. Add a notifications page/dropdown with unread counts and mark-as-read behavior.
+3. Add mention parsing/mentions table for `@user` targeting in comment bodies.
 4. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 5. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
 
@@ -518,7 +529,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - Renderer Playwright worker is not implemented yet.
 - `render_jobs` records are queued on safe canvas creation and have Laravel-side lifecycle/probe/retry actions, but no external Playwright worker consumes them yet.
 - Any future server-side target fetch must use `TargetHttpClient` or an equivalently tested guard; do not use raw `Http::get()`/Guzzle for target URLs.
-- Comment-thread/comment tables, backend creation action, review UI persistence, persisted thread sidebar listing, replies, edit/delete, status changes, assignment, priority, status filtering/sorting, thread deep links, internal activity records, database notification records, and a read-only activity feed UI exist, but mentions, notification center UI, email notification preferences, and real-time broadcasting are not implemented yet.
+- Comment-thread/comment tables, backend creation action, review UI persistence, persisted thread sidebar listing, replies, edit/delete, status changes, assignment, priority, status filtering/sorting, thread deep links, internal activity records, database notification records, notification list/read UI, and a read-only activity feed UI exist, but mentions, email notification preferences, digest scheduling, and real-time broadcasting are not implemented yet.
 - Review shell exists and exposes direct iframe compatibility states. Candidate local fixtures and public targets whose headers allow direct iframe embedding can render in a sandboxed iframe in Browse and Comment modes after the user clicks “Check preview”/refresh. Public targets that block direct iframe rendering can now attempt a constrained same-origin proxy preview after a blocked/candidate iframe check, but this is a prototype only. External website URLs are saved and can still be opened in a new tab from the review placeholder when direct iframe/proxy preview is not available. Local fixture server, pure header detector, safe header-probe action, iframe compatibility storage action, local/developer fixture refresh trigger, public iframe refresh trigger, proxy-preview route, fixture-only bridge schema, Laravel review-shell bridge listener, persisted draft anchor capture, persisted thread listing, replies/edit/delete/status changes, assignment/priority triage, saved-thread filtering/sorting, thread deep links, and Playwright smoke coverage for the fixture Browse/Comment/bridge harness exist. Hardened production proxying, browser extension fallback, real-time behavior, and guest sharing are not implemented yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 

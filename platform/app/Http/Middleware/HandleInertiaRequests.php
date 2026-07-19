@@ -45,6 +45,9 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'currentWorkspace' => fn () => $this->currentWorkspace($request),
+            'unreadNotificationCount' => fn () => $request->user()
+                ? $request->user()->unreadNotifications()->count()
+                : 0,
         ]);
     }
 

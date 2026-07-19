@@ -33,6 +33,8 @@ export interface SharedData {
     canCreateProjects?: boolean;
     activities?: Activity[];
     activityCount?: number;
+    notifications?: AppNotification[];
+    unreadNotificationCount?: number;
     [key: string]: unknown;
 }
 
@@ -90,6 +92,19 @@ export interface Activity {
         name: string;
         email: string;
     } | null;
+    properties: Record<string, string | number | boolean | null>;
+}
+
+export interface AppNotification {
+    id: string;
+    label: string;
+    eventType: string | null;
+    actorName: string | null;
+    createdAt: string | null;
+    readAt: string | null;
+    isRead: boolean;
+    canvasId: string | null;
+    threadId: string | null;
     properties: Record<string, string | number | boolean | null>;
 }
 
