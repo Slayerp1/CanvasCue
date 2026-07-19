@@ -4,6 +4,7 @@ import {
     type CanvasReview,
     type ReviewAssignee,
     type ReviewDraftAnchor,
+    type ReviewMentionSuggestion,
     type ReviewTargetBridgeState,
     type ReviewThread,
     type ReviewThreadComment,
@@ -487,6 +488,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             className="border-input bg-background mt-1 min-h-24 w-full rounded-md border px-3 py-2 text-sm"
                                             placeholder="Describe what should change here."
                                         />
+                                        <MentionSuggestions
+                                            suggestions={canvas.review.mentionSuggestions}
+                                            onSelect={(token) => commentThreadForm.setData('body', appendMention(commentThreadForm.data.body, token))}
+                                        />
                                         {commentThreadForm.errors.body && (
                                             <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.body}</p>
                                         )}
@@ -544,6 +549,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                         key={thread.id}
                                         thread={thread}
                                         assignees={canvas.review.assignees}
+                                        mentionSuggestions={canvas.review.mentionSuggestions}
                                         canvasId={canvas.id}
                                         highlighted={thread.id === canvas.review.highlightedThreadId}
                                     />
@@ -728,11 +734,13 @@ function ThreadFilterBar({
 function ReviewThreadCard({
     thread,
     assignees,
+    mentionSuggestions,
     canvasId,
     highlighted,
 }: {
     thread: ReviewThread;
     assignees: ReviewAssignee[];
+    mentionSuggestions: ReviewMentionSuggestion[];
     canvasId: string;
     highlighted: boolean;
 }) {
@@ -899,6 +907,10 @@ function ReviewThreadCard({
                     onChange={(event) => replyForm.setData('body', event.target.value)}
                     className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
                     placeholder="Add a reply to this thread."
+                />
+                <MentionSuggestions
+                    suggestions={mentionSuggestions}
+                    onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
                 />
                 {replyForm.errors.body && <p className="text-xs text-red-600">{replyForm.errors.body}</p>}
                 <div>
@@ -1173,6 +1185,46 @@ function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertibl
             y: anchor.scroll?.y ?? 0,
         },
     };
+}
+
+function MentionSuggestions({ suggestions, onSelect }: { suggestions: ReviewMentionSuggestion[]; onSelect: (token: string) => void }) {
+    if (suggestions.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="mt-2">
+            <div className="text-muted-foreground text-[11px] font-medium">Mention teammates</div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+                {suggestions.slice(0, 8).map((suggestion) => (
+                    <button
+                        key={suggestion.id}
+                        type="button"
+                        className="rounded-full bg-[#eef3ff] px-2.5 py-1 text-xs font-medium text-[#2563ff] hover:bg-[#dce7ff]"
+                        onClick={() => onSelect(suggestion.token)}
+                        title={`${suggestion.name} · ${suggestion.role}`}
+                    >
+                        @{suggestion.token}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+function appendMention(currentBody: string, token: string) {
+    const trimmedEnd = currentBody.replace(/\s+$/, '');
+    const mention = `@${token}`;
+
+    if (new RegExp(`(^|\\s)${escapeRegExp(mention)}($|\\s)`).test(currentBody)) {
+        return currentBody;
+    }
+
+    return `${trimmedEnd}${trimmedEnd === '' ? '' : ' '}${mention} `;
+}
+
+function escapeRegExp(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function CountCard({ label, value }: { label: string; value: number }) {

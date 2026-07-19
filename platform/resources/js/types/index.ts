@@ -179,6 +179,7 @@ export interface CanvasReview {
         highlightedThreadId: string | null;
         threads: ReviewThread[];
         assignees: ReviewAssignee[];
+        mentionSuggestions: ReviewMentionSuggestion[];
         capabilities: {
             refreshFixtureIframe: boolean;
             refreshPublicIframe: boolean;
@@ -219,6 +220,13 @@ export interface ReviewAssignee {
     id: string;
     name: string;
     role: string;
+}
+
+export interface ReviewMentionSuggestion {
+    id: string;
+    name: string;
+    role: string;
+    token: string;
 }
 
 export interface ReviewThreadComment {

@@ -106,6 +106,32 @@ test('initial comment mentions create records and notify mentioned workspace use
         ->and($notification->data['properties']['comment_public_id'])->toBe($comment->public_id);
 });
 
+test('review page exposes safe mention suggestions for workspace members', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $member = User::factory()->create([
+        'name' => 'Design Reviewer',
+        'email' => 'design.reviewer@example.com',
+    ]);
+    WorkspaceMember::query()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'user_id' => $member->id,
+        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'joined_at' => now(),
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.mentionSuggestions.0.id', $owner->public_id)
+            ->where('canvas.review.mentionSuggestions.1.id', $member->public_id)
+            ->where('canvas.review.mentionSuggestions.1.name', 'Design Reviewer')
+            ->where('canvas.review.mentionSuggestions.1.token', 'design.reviewer')
+            ->missing('canvas.review.mentionSuggestions.1.email')
+        );
+});
+
 test('review page counts persisted comment threads', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
     CommentThread::factory()->create([

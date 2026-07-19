@@ -8,6 +8,7 @@ use App\Models\CommentThread;
 use App\Models\RenderJob;
 use App\Models\User;
 use App\Models\WorkspaceMember;
+use Illuminate\Support\Str;
 
 class BuildReviewSurfaceState
 {
@@ -50,6 +51,7 @@ class BuildReviewSurfaceState
             'highlightedThreadId' => $highlightedThreadId,
             'threads' => $threads,
             'assignees' => $this->assignees($canvas),
+            'mentionSuggestions' => $this->mentionSuggestions($canvas),
             'viewportPresets' => [
                 ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
                 ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
@@ -190,6 +192,47 @@ class BuildReviewSurfaceState
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * @return array<int, array{id: string, name: string, role: string, token: string}>
+     */
+    private function mentionSuggestions(Canvas $canvas): array
+    {
+        return $canvas->workspace
+            ->members()
+            ->with('user:id,public_id,name,email')
+            ->whereIn('role', [
+                WorkspaceMember::ROLE_OWNER,
+                WorkspaceMember::ROLE_ADMIN,
+                WorkspaceMember::ROLE_MEMBER,
+                WorkspaceMember::ROLE_REVIEWER,
+            ])
+            ->orderBy('role')
+            ->get()
+            ->filter(fn (WorkspaceMember $member): bool => $member->user !== null)
+            ->map(fn (WorkspaceMember $member): array => [
+                'id' => $member->user->public_id,
+                'name' => $member->user->name,
+                'role' => $member->role,
+                'token' => $this->mentionToken($member->user),
+            ])
+            ->values()
+            ->all();
+    }
+
+    private function mentionToken(User $user): string
+    {
+        $emailAlias = Str::of(Str::before($user->email, '@'))
+            ->lower()
+            ->replaceMatches('/[^a-z0-9._-]/', '')
+            ->toString();
+
+        if ($emailAlias !== '') {
+            return $emailAlias;
+        }
+
+        return Str::slug($user->name);
     }
 
     /**
