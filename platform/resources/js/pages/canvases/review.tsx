@@ -24,6 +24,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         }),
         [viewport],
     );
+    const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
 
     return (
         <div className="bg-background text-foreground flex min-h-screen flex-col">
@@ -92,11 +93,17 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             compatibility detection and a target bridge after fixture coverage is in place.
                                         </p>
                                         <div className="mt-4 rounded-lg border p-4 text-left text-sm">
-                                            <div className="font-medium">Direct iframe compatibility</div>
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                                <div className="font-medium">Direct iframe compatibility</div>
+                                                <span className={iframeBadgeClass(canvas.review.target.iframe.state)}>{iframeStateLabel}</span>
+                                            </div>
                                             <p className="text-muted-foreground mt-1">{canvas.review.target.iframe.safeMessage}</p>
                                             <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
                                                 <div>
-                                                    State: <span className="font-medium uppercase">{canvas.review.target.iframe.state}</span>
+                                                    Can attempt:{' '}
+                                                    <span className="font-medium">
+                                                        {canvas.review.target.iframe.canAttempt ? 'Yes, local fixture only' : 'No'}
+                                                    </span>
                                                 </div>
                                                 <div>
                                                     Reason: <span className="font-medium">{canvas.review.target.iframe.reason}</span>
@@ -107,6 +114,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                 </div>
                                             </div>
                                         </div>
+                                        {canvas.review.target.iframe.state === 'candidate' && (
+                                            <p className="text-muted-foreground mt-3 rounded-md border border-amber-300/70 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+                                                Candidate means response headers do not block iframe loading. Browser-level iframe loading remains
+                                                gated to local fixtures until route observation and bridge tests exist.
+                                            </p>
+                                        )}
                                         {canvas.review.target.message && (
                                             <p className="text-muted-foreground mt-3 rounded-md border p-3 text-sm">{canvas.review.target.message}</p>
                                         )}
@@ -159,6 +172,20 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             </main>
         </div>
     );
+}
+
+function iframeBadgeClass(state: string) {
+    const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
+
+    if (state === 'candidate') {
+        return `${base} border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100`;
+    }
+
+    if (state === 'blocked') {
+        return `${base} border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/30 dark:text-red-100`;
+    }
+
+    return `${base} text-muted-foreground`;
 }
 
 function CountCard({ label, value }: { label: string; value: number }) {

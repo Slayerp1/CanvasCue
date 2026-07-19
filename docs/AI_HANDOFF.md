@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 10:24 Asia/Kolkata
+**Last updated:** 2026-07-19 10:27 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility-disabled state, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, and safe header-probe wiring through the guarded target client. Target iframe/proxy loading and bridge behavior are intentionally still deferred.
+Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, and safe header-probe wiring through the guarded target client. Target iframe/proxy loading and bridge behavior are intentionally still deferred.
 
 The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
 
@@ -259,6 +259,12 @@ Open the Laravel URL, not the Vite URL.
   - probe reuses URL safety and redirect revalidation before evaluating headers
   - probe returns final URL, status, headers, and visited URLs only; target body is not exposed by the probe result
   - feature tests cover candidate pages, X-Frame-Options blocked pages, CSP blocked pages after redirect, and unsafe redirect blocking
+- Added Phase 3 review-shell iframe UI states:
+  - `BuildReviewSurfaceState` now supports stored `candidate` and `blocked` iframe states
+  - iframe candidate/blocked states are accepted only for local review fixture URLs (`127.0.0.1`/`localhost` on fixture ports)
+  - non-fixture URLs are forced back to `not_enabled` with reason `local_fixture_required`
+  - review shell displays a status badge, can-attempt indicator, reason, safe diagnostic, and sandbox draft
+  - feature tests cover local fixture candidate state, local fixture blocked state, and non-fixture rejection
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -284,7 +290,7 @@ Result:
 
 - Fixture server syntax check and self-test passed
 - Pint passed and formatted PHP code
-- 134 PHP tests passed, 516 assertions
+- 137 PHP tests passed, 561 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -306,8 +312,8 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add review-shell allowed/blocked iframe UI states, still limited to local fixtures.
-2. Add a gated local-fixture-only path to display iframe candidates in Browse mode.
+1. Add a gated local-fixture-only path to display iframe candidates in Browse mode.
+2. Wire safe iframe header probe into a controlled local-fixture-only action/job.
 3. Add restricted project membership table and tests before exposing restricted project visibility.
 4. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 5. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
@@ -324,7 +330,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - `render_jobs` records are queued on safe canvas creation and have Laravel-side lifecycle/probe/retry actions, but no external Playwright worker consumes them yet.
 - Any future server-side target fetch must use `TargetHttpClient` or an equivalently tested guard; do not use raw `Http::get()`/Guzzle for target URLs.
 - No comments exist yet.
-- Review shell exists and exposes iframe compatibility-disabled state. Local fixture server, pure header detector, and safe header-probe action exist. Target iframe/proxy loading, route observation, bridge protocol, anchored comments, and real-time behavior are not implemented yet.
+- Review shell exists and exposes iframe compatibility states for local fixtures only. Local fixture server, pure header detector, and safe header-probe action exist. Target iframe/proxy loading for arbitrary URLs, route observation, bridge protocol, anchored comments, and real-time behavior are not implemented yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule

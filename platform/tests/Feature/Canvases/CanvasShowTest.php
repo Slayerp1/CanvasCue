@@ -109,6 +109,87 @@ test('authorized user can view review surface shell', function () {
         );
 });
 
+test('review surface shell can show local fixture iframe candidate state', function () {
+    [, , $canvas, $owner] = createVisibleCanvas();
+    $canvas->forceFill([
+        'normalized_url' => 'http://127.0.0.1:8787/static-frame-allowed',
+        'settings' => [
+            'review_surface' => [
+                'iframe' => [
+                    'state' => 'candidate',
+                    'canAttempt' => true,
+                    'reason' => 'headers_allow_direct_iframe_candidate',
+                    'safeMessage' => 'No iframe-blocking response headers were detected.',
+                ],
+            ],
+        ],
+    ])->save();
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.target.iframe.state', 'candidate')
+            ->where('canvas.review.target.iframe.canAttempt', true)
+            ->where('canvas.review.target.iframe.reason', 'headers_allow_direct_iframe_candidate')
+        );
+});
+
+test('review surface shell can show local fixture iframe blocked state', function () {
+    [, , $canvas, $owner] = createVisibleCanvas();
+    $canvas->forceFill([
+        'normalized_url' => 'http://localhost:8787/x-frame-deny',
+        'settings' => [
+            'review_surface' => [
+                'iframe' => [
+                    'state' => 'blocked',
+                    'canAttempt' => false,
+                    'reason' => 'x_frame_options_deny',
+                    'safeMessage' => 'The target page blocks iframe embedding with X-Frame-Options: DENY.',
+                ],
+            ],
+        ],
+    ])->save();
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.target.iframe.state', 'blocked')
+            ->where('canvas.review.target.iframe.canAttempt', false)
+            ->where('canvas.review.target.iframe.reason', 'x_frame_options_deny')
+        );
+});
+
+test('review surface shell refuses stored iframe state for non fixture targets', function () {
+    [, , $canvas, $owner] = createVisibleCanvas();
+    $canvas->forceFill([
+        'normalized_url' => 'https://example.com/',
+        'settings' => [
+            'review_surface' => [
+                'iframe' => [
+                    'state' => 'candidate',
+                    'canAttempt' => true,
+                    'reason' => 'headers_allow_direct_iframe_candidate',
+                    'safeMessage' => 'No iframe-blocking response headers were detected.',
+                ],
+            ],
+        ],
+    ])->save();
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.target.iframe.state', 'not_enabled')
+            ->where('canvas.review.target.iframe.canAttempt', false)
+            ->where('canvas.review.target.iframe.reason', 'local_fixture_required')
+        );
+});
+
 test('reviewer can view canvas placeholder page', function () {
     [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_REVIEWER);
 
