@@ -117,3 +117,23 @@ test('it revalidates redirects while probing headers', function () {
     expect($result->finalUrl->normalized)->toBe('https://www.example.com/final')
         ->and($result->headers['Content-Security-Policy'][0])->toBe("frame-ancestors 'none'");
 });
+
+test('it probes local fixture headers through explicit fixture gate', function () {
+    Http::fake([
+        'http://127.0.0.1:8787/static-frame-allowed' => Http::response('', 200),
+    ]);
+
+    $result = targetClientWithIps([])->probeLocalFixtureHeaders('http://127.0.0.1:8787/static-frame-allowed');
+
+    expect($result->status)->toBe(200)
+        ->and($result->finalUrl->normalized)->toBe('http://127.0.0.1:8787/static-frame-allowed');
+});
+
+test('local fixture header probe rejects redirects outside fixture ports', function () {
+    Http::fake([
+        'http://127.0.0.1:8787/start' => Http::response('', 302, ['Location' => 'http://127.0.0.1:8000/dashboard']),
+        'http://127.0.0.1:8000/*' => Http::response('must not fetch', 200),
+    ]);
+
+    targetClientWithIps([])->probeLocalFixtureHeaders('http://127.0.0.1:8787/start');
+})->throws(UnsafeWebsiteUrlException::class, 'local_fixture_required');

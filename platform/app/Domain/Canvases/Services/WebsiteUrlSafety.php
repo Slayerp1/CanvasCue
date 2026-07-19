@@ -9,6 +9,9 @@ class WebsiteUrlSafety
     /** @var list<int> */
     private const ALLOWED_PORTS = [80, 443];
 
+    /** @var list<int> */
+    private const LOCAL_FIXTURE_PORTS = [8787, 8788];
+
     /**
      * @param  Closure(string): list<string>|null  $resolver
      */
@@ -64,6 +67,42 @@ class WebsiteUrlSafety
             host: $host,
             port: $port,
             resolvedIps: $resolvedIps,
+        );
+    }
+
+    public function validateLocalFixture(string $url): SafeWebsiteUrl
+    {
+        $original = trim($url);
+        $parts = parse_url($original);
+
+        if ($parts === false || ! isset($parts['scheme'], $parts['host'])) {
+            throw new UnsafeWebsiteUrlException('invalid_url');
+        }
+
+        $scheme = strtolower($parts['scheme']);
+
+        if ($scheme !== 'http') {
+            throw new UnsafeWebsiteUrlException('unsupported_scheme');
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            throw new UnsafeWebsiteUrlException('credentials_not_allowed');
+        }
+
+        $host = $this->normalizeHost($parts['host']);
+        $port = $parts['port'] ?? 80;
+
+        if (! in_array($host, ['127.0.0.1', 'localhost'], true) || ! in_array($port, self::LOCAL_FIXTURE_PORTS, true)) {
+            throw new UnsafeWebsiteUrlException('local_fixture_required');
+        }
+
+        return new SafeWebsiteUrl(
+            original: $original,
+            normalized: $this->normalizedUrl($scheme, $host, $port, $parts),
+            scheme: $scheme,
+            host: $host,
+            port: $port,
+            resolvedIps: [$host],
         );
     }
 

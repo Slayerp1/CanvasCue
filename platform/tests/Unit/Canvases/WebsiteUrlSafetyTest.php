@@ -68,3 +68,21 @@ test('it accepts public ipv4 and ipv6 resolutions', function () {
     expect($result->host)->toBe('example.com')
         ->and($result->resolvedIps)->toBe(['93.184.216.34', '2606:2800:220:1:248:1893:25c8:1946']);
 });
+
+test('it allows only explicit local review fixture urls through fixture validator', function () {
+    $safety = safetyWithIps([]);
+
+    expect($safety->validateLocalFixture('http://127.0.0.1:8787/static-frame-allowed')->normalized)
+        ->toBe('http://127.0.0.1:8787/static-frame-allowed')
+        ->and($safety->validateLocalFixture('http://localhost:8788/x-frame-deny')->normalized)
+        ->toBe('http://localhost:8788/x-frame-deny');
+});
+
+test('fixture validator rejects non fixture loopback and public urls', function (string $url, string $reason) {
+    safetyWithIps([])->validateLocalFixture($url);
+})->throws(UnsafeWebsiteUrlException::class)->with([
+    ['https://127.0.0.1:8787/static-frame-allowed', 'unsupported_scheme'],
+    ['http://127.0.0.1:8000/dashboard', 'local_fixture_required'],
+    ['http://example.com:8787/static-frame-allowed', 'local_fixture_required'],
+    ['http://127.0.0.1:8787@evil.example', 'credentials_not_allowed'],
+]);

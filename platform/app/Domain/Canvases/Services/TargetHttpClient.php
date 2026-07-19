@@ -48,7 +48,16 @@ class TargetHttpClient
 
     public function probeHeaders(string $url): TargetHeaderProbeResult
     {
-        $safeUrl = $this->urlSafety->validate($url);
+        return $this->probeHeadersFromSafeUrl($this->urlSafety->validate($url));
+    }
+
+    public function probeLocalFixtureHeaders(string $url): TargetHeaderProbeResult
+    {
+        return $this->probeHeadersFromSafeUrl($this->urlSafety->validateLocalFixture($url), localFixtureOnly: true);
+    }
+
+    private function probeHeadersFromSafeUrl(SafeWebsiteUrl $safeUrl, bool $localFixtureOnly = false): TargetHeaderProbeResult
+    {
         $visitedUrls = [];
 
         for ($redirects = 0; $redirects <= $this->maxRedirects; $redirects++) {
@@ -74,7 +83,10 @@ class TargetHttpClient
                 throw new UnsafeWebsiteUrlException('invalid_redirect');
             }
 
-            $safeUrl = $this->urlSafety->validate($this->redirectUrl($safeUrl->normalized, $location));
+            $redirectUrl = $this->redirectUrl($safeUrl->normalized, $location);
+            $safeUrl = $localFixtureOnly
+                ? $this->urlSafety->validateLocalFixture($redirectUrl)
+                : $this->urlSafety->validate($redirectUrl);
         }
 
         throw new UnsafeWebsiteUrlException('too_many_redirects');
