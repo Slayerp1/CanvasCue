@@ -129,6 +129,14 @@ export interface CanvasReview {
                 safeMessage: string;
                 sandbox: string[];
             };
+            proxy: {
+                state: 'not_available' | 'available';
+                canAttempt: boolean;
+                src: string | null;
+                reason: string;
+                safeMessage: string;
+                sandbox: string[];
+            };
         };
         counts: {
             totalThreads: number;

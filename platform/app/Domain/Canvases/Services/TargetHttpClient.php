@@ -26,6 +26,7 @@ class TargetHttpClient
                     finalUrl: $safeUrl,
                     status: $response->status(),
                     body: $response->body(),
+                    headers: $response->headers(),
                     visitedUrls: $visitedUrls,
                 );
             }

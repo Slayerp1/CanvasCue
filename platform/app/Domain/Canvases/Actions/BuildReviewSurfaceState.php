@@ -11,6 +11,7 @@ class BuildReviewSurfaceState
     public function handle(Canvas $canvas, ?RenderJob $latestRenderJob): array
     {
         $iframeState = $this->iframeState($canvas);
+        $proxyState = $this->proxyState($canvas, $iframeState);
         $counts = $this->threadCounts($canvas);
         $threads = $this->threads($canvas);
 
@@ -23,6 +24,7 @@ class BuildReviewSurfaceState
                 'message' => $latestRenderJob?->safe_message,
                 'finalUrl' => $latestRenderJob?->result['final_url'] ?? null,
                 'iframe' => $iframeState,
+                'proxy' => $proxyState,
             ],
             'counts' => [
                 'totalThreads' => $counts['totalThreads'],
@@ -173,6 +175,28 @@ class BuildReviewSurfaceState
             'allow-scripts',
             'allow-forms',
             'allow-popups',
+        ];
+    }
+
+    private function proxyState(Canvas $canvas, array $iframeState): array
+    {
+        $stored = data_get($canvas->settings, 'review_surface.iframe');
+        $iframeWasChecked = is_array($stored) && in_array((string) ($stored['state'] ?? ''), ['candidate', 'blocked'], true);
+        $canAttempt = $iframeWasChecked && $iframeState['src'] === null;
+
+        return [
+            'state' => $canAttempt ? 'available' : 'not_available',
+            'canAttempt' => $canAttempt,
+            'src' => $canAttempt ? route('canvases.review.proxy', $canvas->public_id) : null,
+            'reason' => $canAttempt ? 'direct_iframe_unavailable' : 'iframe_check_required',
+            'safeMessage' => $canAttempt
+                ? 'Direct iframe preview is unavailable. A controlled proxy preview can be attempted for this target.'
+                : 'Run the iframe preview check before attempting controlled proxy preview.',
+            'sandbox' => [
+                'allow-scripts',
+                'allow-forms',
+                'allow-popups',
+            ],
         ];
     }
 }

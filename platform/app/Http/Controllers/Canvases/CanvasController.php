@@ -8,6 +8,7 @@ use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
+use App\Domain\Canvases\Services\ProxyPreviewRenderer;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Domain\Comments\Actions\CreateCommentReply;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use RuntimeException;
 
 class CanvasController extends Controller
 {
@@ -153,6 +155,58 @@ class CanvasController extends Controller
         }
 
         return back()->with('status', 'public-iframe-refreshed');
+    }
+
+    public function proxyPreview(Request $request, Canvas $canvas, ProxyPreviewRenderer $proxyPreviewRenderer): \Illuminate\Http\Response
+    {
+        Gate::forUser($request->user())->authorize('view', $canvas);
+
+        try {
+            $result = $proxyPreviewRenderer->render($canvas);
+        } catch (UnsafeWebsiteUrlException|RuntimeException $exception) {
+            $safeMessage = $exception instanceof UnsafeWebsiteUrlException
+                ? 'CanvasCue blocked this target during safe proxy validation.'
+                : $exception->getMessage();
+
+            return response($this->proxyErrorHtml($safeMessage), 422)
+                ->header('Content-Type', 'text/html; charset=UTF-8')
+                ->header('Cache-Control', 'no-store')
+                ->header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline';");
+        }
+
+        return response($result->html)
+            ->header('Content-Type', 'text/html; charset=UTF-8')
+            ->header('Cache-Control', 'no-store')
+            ->header('X-CanvasCue-Proxied-Url', $result->finalUrl)
+            ->header('Content-Security-Policy', "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self';");
+    }
+
+    private function proxyErrorHtml(string $safeMessage): string
+    {
+        $message = e($safeMessage);
+
+        return <<<HTML
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Proxy preview unavailable</title>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; min-height: 100vh; display: grid; place-items: center; color: #242424; background: #fff; }
+    main { max-width: 520px; text-align: center; padding: 32px; }
+    h1 { font-size: 24px; margin: 0 0 12px; }
+    p { color: #777; line-height: 1.5; margin: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Proxy preview unavailable</h1>
+    <p>{$message}</p>
+  </main>
+</body>
+</html>
+HTML;
     }
 
     public function storeCommentThread(

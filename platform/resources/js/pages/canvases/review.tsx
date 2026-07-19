@@ -74,13 +74,15 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         [viewport],
     );
     const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
-    const canRenderFixtureIframe = canvas.review.target.iframe.canAttempt && canvas.review.target.iframe.src !== null;
+    const frameSrc = canvas.review.target.iframe.src ?? canvas.review.target.proxy.src;
+    const frameSandbox = canvas.review.target.iframe.src ? canvas.review.target.iframe.sandbox : canvas.review.target.proxy.sandbox;
+    const canRenderTargetFrame = frameSrc !== null;
 
     useEffect(() => {
-        const expectedOrigin = expectedFixtureOrigin(canvas.review.target.iframe.src);
+        const expectedOrigin = expectedBridgeOrigin(frameSrc);
 
         if (!expectedOrigin) {
-            setBridgeState(initialBridgeState(canvas.review.target.iframe.src));
+            setBridgeState(initialBridgeState(frameSrc));
             setDraftAnchor(null);
             return;
         }
@@ -131,10 +133,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         window.addEventListener('message', handleMessage);
 
         return () => window.removeEventListener('message', handleMessage);
-    }, [canvas.review.target.iframe.src]);
+    }, [frameSrc]);
 
     function captureDraftAnchor(event: React.MouseEvent<HTMLDivElement>) {
-        if (mode !== 'comment' || !canRenderFixtureIframe) {
+        if (mode !== 'comment' || !canRenderTargetFrame) {
             return;
         }
 
@@ -258,11 +260,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                 </div>
 
                                 <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
-                                    {canRenderFixtureIframe ? (
+                                    {canRenderTargetFrame ? (
                                         <iframe
-                                            title={`${canvas.title} fixture preview`}
-                                            src={canvas.review.target.iframe.src ?? undefined}
-                                            sandbox={canvas.review.target.iframe.sandbox.join(' ')}
+                                            title={`${canvas.title} review preview`}
+                                            src={frameSrc ?? undefined}
+                                            sandbox={frameSandbox.join(' ')}
                                             referrerPolicy="no-referrer"
                                             className="absolute inset-0 h-full w-full border-0 bg-white"
                                         />
@@ -277,6 +279,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                 fixtures inside the review frame. Public websites need iframe compatibility checks, a hardened proxy,
                                                 or the browser-extension fallback before they can appear here safely.
                                             </p>
+                                            {canvas.review.target.proxy.canAttempt && (
+                                                <p className="mt-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+                                                    Direct iframe is blocked. CanvasCue can attempt a controlled proxy preview for this target.
+                                                </p>
+                                            )}
                                             <Button asChild variant="outline" className="mt-4">
                                                 <a href={canvas.normalizedUrl} target="_blank" rel="noreferrer">
                                                     Open target site in new tab
@@ -476,9 +483,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         ) : (
                             <>
                                 <h3 className="font-medium">No draft anchor yet</h3>
-                                {canRenderFixtureIframe ? (
+                                {canRenderTargetFrame ? (
                                     <p className="text-muted-foreground mt-2 text-sm">
-                                        Switch to Comment mode and click the local fixture preview to capture a draft anchor.
+                                        Switch to Comment mode and click the preview to capture a draft anchor.
                                     </p>
                                 ) : (
                                     <p className="text-muted-foreground mt-2 text-sm">
@@ -786,7 +793,7 @@ function nextThreadStatuses(status: ReviewThreadStatus): ReviewThreadStatus[] {
 }
 
 function initialBridgeState(src: string | null): ReviewTargetBridgeState {
-    if (!src || !expectedFixtureOrigin(src)) {
+    if (!src || !expectedBridgeOrigin(src)) {
         return {
             status: 'unavailable',
             type: null,
@@ -809,13 +816,18 @@ function initialBridgeState(src: string | null): ReviewTargetBridgeState {
     };
 }
 
-function expectedFixtureOrigin(src: string | null) {
+function expectedBridgeOrigin(src: string | null) {
     if (!src) {
         return null;
     }
 
     try {
         const url = new URL(src);
+
+        if (url.origin === window.location.origin) {
+            return url.origin;
+        }
+
         const isFixtureHost = url.hostname === '127.0.0.1' || url.hostname === 'localhost';
         const isFixturePort = url.port === '8787' || url.port === '8788';
 
