@@ -208,6 +208,67 @@ test('review page accepts only same canvas thread deep links', function () {
         );
 });
 
+test('review page sorts persisted comment threads', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+        'title' => 'Low old',
+        'priority' => 'low',
+        'created_at' => now()->subHour(),
+    ]);
+    CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+        'title' => 'Urgent new',
+        'priority' => 'urgent',
+        'created_at' => now(),
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', [
+            'canvas' => $canvas->public_id,
+            'thread_sort' => 'oldest',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.threadSort', 'oldest')
+            ->where('canvas.review.threads.0.title', 'Low old')
+        );
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', [
+            'canvas' => $canvas->public_id,
+            'thread_sort' => 'priority',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.threadSort', 'priority')
+            ->where('canvas.review.threads.0.title', 'Urgent new')
+        );
+});
+
+test('review page ignores unsupported thread sorts', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', [
+            'canvas' => $canvas->public_id,
+            'thread_sort' => 'random',
+        ]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.threadSort', 'latest')
+        );
+});
+
 test('comment thread persistence validates body and anchor payload', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
 

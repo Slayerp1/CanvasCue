@@ -9,14 +9,20 @@ use App\Models\WorkspaceMember;
 
 class BuildReviewSurfaceState
 {
-    public function handle(Canvas $canvas, ?RenderJob $latestRenderJob, string $threadFilter = 'all', ?string $highlightedThreadId = null): array
-    {
+    public function handle(
+        Canvas $canvas,
+        ?RenderJob $latestRenderJob,
+        string $threadFilter = 'all',
+        ?string $highlightedThreadId = null,
+        string $threadSort = 'latest',
+    ): array {
         $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
+        $threadSort = in_array($threadSort, ['latest', 'oldest', 'priority'], true) ? $threadSort : 'latest';
         $highlightedThreadId = $this->highlightedThreadId($canvas, $highlightedThreadId);
         $iframeState = $this->iframeState($canvas);
         $proxyState = $this->proxyState($canvas, $iframeState);
         $counts = $this->threadCounts($canvas);
-        $threads = $this->threads($canvas, $threadFilter);
+        $threads = $this->threads($canvas, $threadFilter, $threadSort);
 
         return [
             'mode' => 'browse',
@@ -37,6 +43,7 @@ class BuildReviewSurfaceState
                 'resolved' => $counts['resolved'],
             ],
             'threadFilter' => $threadFilter,
+            'threadSort' => $threadSort,
             'highlightedThreadId' => $highlightedThreadId,
             'threads' => $threads,
             'assignees' => $this->assignees($canvas),
@@ -64,10 +71,17 @@ class BuildReviewSurfaceState
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function threads(Canvas $canvas, string $threadFilter): array
+    private function threads(Canvas $canvas, string $threadFilter, string $threadSort): array
     {
         return $canvas->commentThreads()
             ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
+            ->when(
+                $threadSort === 'priority',
+                fn ($query) => $query
+                    ->orderByRaw("CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'normal' THEN 2 WHEN 'low' THEN 3 ELSE 4 END")
+                    ->latest(),
+                fn ($query) => $threadSort === 'oldest' ? $query->oldest() : $query->latest(),
+            )
             ->with([
                 'creator:id,name',
                 'assignee:id,public_id,name',
@@ -77,7 +91,6 @@ class BuildReviewSurfaceState
                     ->oldest()
                     ->with('author:id,name'),
             ])
-            ->latest()
             ->limit(20)
             ->get()
             ->map(function (CommentThread $thread): array {

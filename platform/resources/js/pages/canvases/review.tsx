@@ -8,6 +8,7 @@ import {
     type ReviewThread,
     type ReviewThreadFilter,
     type ReviewThreadPriority,
+    type ReviewThreadSort,
     type ReviewThreadStatus,
     type ViewportPreset,
 } from '@/types';
@@ -521,7 +522,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             <h3 className="font-medium">Saved threads</h3>
                             <span className="text-muted-foreground text-xs">{canvas.review.threads.length} shown</span>
                         </div>
-                        <ThreadFilterBar canvasId={canvas.id} activeFilter={canvas.review.threadFilter} counts={canvas.review.counts} />
+                        <ThreadFilterBar
+                            canvasId={canvas.id}
+                            activeFilter={canvas.review.threadFilter}
+                            activeSort={canvas.review.threadSort}
+                            counts={canvas.review.counts}
+                        />
                         {canvas.review.threads.length === 0 ? (
                             <p className="text-muted-foreground mt-2 text-sm">
                                 Saved anchored comment threads will appear here after you create them.
@@ -646,10 +652,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 function ThreadFilterBar({
     canvasId,
     activeFilter,
+    activeSort,
     counts,
 }: {
     canvasId: string;
     activeFilter: ReviewThreadFilter;
+    activeSort: ReviewThreadSort;
     counts: CanvasReview['review']['counts'];
 }) {
     const filters: Array<{ id: ReviewThreadFilter; label: string; count: number }> = [
@@ -659,24 +667,55 @@ function ThreadFilterBar({
         { id: 'in_review', label: 'In review', count: counts.inReview },
         { id: 'resolved', label: 'Resolved', count: counts.resolved },
     ];
+    const sorts: Array<{ id: ReviewThreadSort; label: string }> = [
+        { id: 'latest', label: 'Latest' },
+        { id: 'oldest', label: 'Oldest' },
+        { id: 'priority', label: 'Priority' },
+    ];
 
     return (
-        <div className="mt-3 flex flex-wrap gap-2">
-            {filters.map((filter) => (
-                <Link
-                    key={filter.id}
-                    href={route('canvases.review', canvasId)}
-                    data={filter.id === 'all' ? {} : { thread_filter: filter.id }}
-                    preserveScroll
-                    className={`rounded-full border px-3 py-1 text-xs font-medium ${
-                        activeFilter === filter.id
-                            ? 'border-[#2563ff] bg-[#2563ff] text-white'
-                            : 'border-[#dedbd5] bg-white text-[#5f5a55] hover:border-[#2563ff]'
-                    }`}
-                >
-                    {filter.label} · {filter.count}
-                </Link>
-            ))}
+        <div className="mt-3 grid gap-3">
+            <div className="flex flex-wrap gap-2">
+                {filters.map((filter) => (
+                    <Link
+                        key={filter.id}
+                        href={route('canvases.review', canvasId)}
+                        data={{
+                            ...(filter.id === 'all' ? {} : { thread_filter: filter.id }),
+                            ...(activeSort === 'latest' ? {} : { thread_sort: activeSort }),
+                        }}
+                        preserveScroll
+                        className={`rounded-full border px-3 py-1 text-xs font-medium ${
+                            activeFilter === filter.id
+                                ? 'border-[#2563ff] bg-[#2563ff] text-white'
+                                : 'border-[#dedbd5] bg-white text-[#5f5a55] hover:border-[#2563ff]'
+                        }`}
+                    >
+                        {filter.label} · {filter.count}
+                    </Link>
+                ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-muted-foreground font-medium">Sort</span>
+                {sorts.map((sort) => (
+                    <Link
+                        key={sort.id}
+                        href={route('canvases.review', canvasId)}
+                        data={{
+                            ...(activeFilter === 'all' ? {} : { thread_filter: activeFilter }),
+                            ...(sort.id === 'latest' ? {} : { thread_sort: sort.id }),
+                        }}
+                        preserveScroll
+                        className={`rounded-full border px-3 py-1 font-medium ${
+                            activeSort === sort.id
+                                ? 'border-[#242424] bg-[#242424] text-white'
+                                : 'border-[#dedbd5] bg-white text-[#5f5a55] hover:border-[#242424]'
+                        }`}
+                    >
+                        {sort.label}
+                    </Link>
+                ))}
+            </div>
         </div>
     );
 }

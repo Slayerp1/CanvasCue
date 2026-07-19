@@ -146,6 +146,7 @@ export interface CanvasReview {
             resolved: number;
         };
         threadFilter: ReviewThreadFilter;
+        threadSort: ReviewThreadSort;
         highlightedThreadId: string | null;
         threads: ReviewThread[];
         assignees: ReviewAssignee[];
@@ -181,6 +182,7 @@ export interface ReviewThread {
 
 export type ReviewThreadStatus = 'open' | 'in_progress' | 'in_review' | 'resolved';
 export type ReviewThreadFilter = ReviewThreadStatus | 'all';
+export type ReviewThreadSort = 'latest' | 'oldest' | 'priority';
 export type ReviewThreadPriority = 'low' | 'normal' | 'high' | 'urgent';
 
 export interface ReviewAssignee {

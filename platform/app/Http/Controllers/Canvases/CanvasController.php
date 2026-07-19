@@ -101,6 +101,7 @@ class CanvasController extends Controller
             latestRenderJob: $latestRenderJob,
             threadFilter: (string) $request->query('thread_filter', 'all'),
             highlightedThreadId: $request->query('thread') !== null ? (string) $request->query('thread') : null,
+            threadSort: (string) $request->query('thread_sort', 'latest'),
         );
         $review['capabilities'] = [
             'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
