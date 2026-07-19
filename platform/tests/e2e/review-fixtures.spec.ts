@@ -30,3 +30,18 @@ test('local fixture server exposes deterministic iframe blocking headers', async
     expect(cspDenied.status()).toBe(200);
     expect(cspDenied.headers()['content-security-policy']).toBe("frame-ancestors 'none'");
 });
+
+test('local bridge fixture emits route viewport and scroll messages', async ({ page }) => {
+    await page.goto('/review-harness');
+
+    await page.getByTestId('bridge-target-button').click();
+
+    await expect(page.getByTestId('bridge-event')).toContainText('target:ready /bridge-target');
+    await expect(page.getByTestId('bridge-event')).toContainText('scroll:0,0');
+
+    const targetFrame = page.frameLocator('[data-testid="fixture-frame"]');
+    await targetFrame.getByTestId('scroll-button').click();
+
+    await expect(page.getByTestId('bridge-event')).toContainText('target:scroll /bridge-target');
+    await expect(page.getByTestId('bridge-event')).not.toContainText('scroll:0,0');
+});

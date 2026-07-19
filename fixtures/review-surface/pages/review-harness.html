@@ -82,8 +82,10 @@
             <div class="toolbar" aria-label="Review mode controls">
                 <button type="button" data-mode-button="browse" aria-pressed="true">Browse</button>
                 <button type="button" data-mode-button="comment" aria-pressed="false">Comment</button>
+                <button type="button" data-testid="bridge-target-button">Load bridge target</button>
                 <span class="last-click" data-testid="last-comment-click"></span>
             </div>
+            <output class="last-click" data-testid="bridge-event">No bridge event received</output>
 
             <section class="frame-stage" aria-label="Review target">
                 <iframe
@@ -101,7 +103,10 @@
         <script>
             const browseButton = document.querySelector('[data-mode-button="browse"]');
             const commentButton = document.querySelector('[data-mode-button="comment"]');
+            const bridgeTargetButton = document.querySelector('[data-testid="bridge-target-button"]');
+            const frame = document.querySelector('[data-testid="fixture-frame"]');
             const overlay = document.querySelector('[data-testid="comment-overlay"]');
+            const bridgeEvent = document.querySelector('[data-testid="bridge-event"]');
             const lastClick = document.querySelector('[data-testid="last-comment-click"]');
 
             function setMode(mode) {
@@ -114,12 +119,27 @@
 
             browseButton.addEventListener('click', () => setMode('browse'));
             commentButton.addEventListener('click', () => setMode('comment'));
+            bridgeTargetButton.addEventListener('click', () => {
+                frame.src = '/bridge-target';
+            });
             overlay.addEventListener('click', (event) => {
                 const rect = overlay.getBoundingClientRect();
                 const x = Math.round(event.clientX - rect.left);
                 const y = Math.round(event.clientY - rect.top);
 
                 lastClick.textContent = `Draft anchor at ${x}, ${y}`;
+            });
+
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin) {
+                    return;
+                }
+
+                if (!event.data || event.data.channel !== 'canvascue.target-bridge' || event.data.version !== 1) {
+                    return;
+                }
+
+                bridgeEvent.textContent = `${event.data.type} ${event.data.payload.path} ${event.data.payload.viewport.width}x${event.data.payload.viewport.height} scroll:${event.data.payload.scroll.x},${event.data.payload.scroll.y}`;
             });
         </script>
     </body>
