@@ -458,6 +458,54 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
                     <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
                         <div className="flex items-center justify-between gap-3">
+                            <h3 className="font-medium">Saved threads</h3>
+                            <span className="text-muted-foreground text-xs">{canvas.review.threads.length} shown</span>
+                        </div>
+                        {canvas.review.threads.length === 0 ? (
+                            <p className="text-muted-foreground mt-2 text-sm">
+                                Saved anchored comment threads will appear here after you create them.
+                            </p>
+                        ) : (
+                            <div className="mt-3 grid gap-3">
+                                {canvas.review.threads.map((thread) => (
+                                    <article key={thread.id} className="border-sidebar-border/70 rounded-lg border p-3">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div>
+                                                <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>
+                                                <p className="text-muted-foreground mt-1 text-xs">
+                                                    {thread.creator.name} · {thread.status.replace('_', ' ')}
+                                                </p>
+                                            </div>
+                                            <span className={threadStatusBadgeClass(thread.status)}>{thread.status.replace('_', ' ')}</span>
+                                        </div>
+                                        {thread.firstComment && (
+                                            <p className="text-muted-foreground mt-2 line-clamp-3 text-sm">{thread.firstComment.body}</p>
+                                        )}
+                                        <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                                            <div>
+                                                Anchor:{' '}
+                                                <span className="font-medium">
+                                                    {thread.anchor.normalized.x.toFixed(4)}, {thread.anchor.normalized.y.toFixed(4)}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                Route: <span className="font-medium">{thread.anchor.route.path ?? 'unknown'}</span>
+                                            </div>
+                                            <div>
+                                                Scroll:{' '}
+                                                <span className="font-medium">
+                                                    {thread.anchor.scroll ? `${thread.anchor.scroll.x}, ${thread.anchor.scroll.y}` : 'unknown'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
+                        <div className="flex items-center justify-between gap-3">
                             <h3 className="font-medium">Target bridge</h3>
                             <span className={bridgeBadgeClass(bridgeState.status)}>{bridgeState.status}</span>
                         </div>
@@ -512,6 +560,20 @@ function bridgeBadgeClass(status: ReviewTargetBridgeState['status']) {
 
     if (status === 'ignored') {
         return `${base} border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100`;
+    }
+
+    return `${base} text-muted-foreground`;
+}
+
+function threadStatusBadgeClass(status: string) {
+    const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
+
+    if (status === 'resolved') {
+        return `${base} border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100`;
+    }
+
+    if (status === 'in_progress' || status === 'in_review') {
+        return `${base} border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100`;
     }
 
     return `${base} text-muted-foreground`;

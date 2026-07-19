@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
 class CommentThread extends Model
@@ -91,5 +92,11 @@ class CommentThread extends Model
     public function comments(): HasMany
     {
         return $this->hasMany(Comment::class);
+    }
+
+    /** @return HasOne<Comment, CommentThread> */
+    public function firstComment(): HasOne
+    {
+        return $this->hasOne(Comment::class)->oldestOfMany();
     }
 }

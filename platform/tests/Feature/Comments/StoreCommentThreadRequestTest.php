@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Canvas;
+use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\User;
 use App\Models\WorkspaceMember;
@@ -68,6 +69,48 @@ test('review page counts persisted comment threads', function () {
             ->where('canvas.review.counts.totalThreads', 2)
             ->where('canvas.review.counts.active', 1)
             ->where('canvas.review.counts.inProgress', 1)
+        );
+});
+
+test('review page lists persisted comment threads with anchor and first comment preview', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+        'title' => 'Hero copy',
+        'status' => CommentThread::STATUS_OPEN,
+        'anchor' => [
+            'schemaVersion' => 1,
+            'strategy' => 'viewport_normalized',
+            'normalized' => ['x' => 0.42, 'y' => 0.37],
+            'viewport' => ['width' => 1440, 'height' => 900],
+            'route' => ['path' => '/bridge-target', 'title' => 'Bridge Target Fixture'],
+            'scroll' => ['x' => 0, 'y' => 240],
+        ],
+    ]);
+    Comment::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $owner->id,
+        'body' => 'Move this copy above the fold.',
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('canvas.review.threads.0.id', $thread->public_id)
+            ->where('canvas.review.threads.0.title', 'Hero copy')
+            ->where('canvas.review.threads.0.status', CommentThread::STATUS_OPEN)
+            ->where('canvas.review.threads.0.creator.name', $owner->name)
+            ->where('canvas.review.threads.0.anchor.normalized.x', 0.42)
+            ->where('canvas.review.threads.0.anchor.route.path', '/bridge-target')
+            ->where('canvas.review.threads.0.anchor.scroll.y', 240)
+            ->where('canvas.review.threads.0.firstComment.body', 'Move this copy above the fold.')
+            ->where('canvas.review.threads.0.firstComment.authorName', $owner->name)
         );
 });
 

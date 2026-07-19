@@ -12,6 +12,7 @@ class BuildReviewSurfaceState
     {
         $iframeState = $this->iframeState($canvas);
         $counts = $this->threadCounts($canvas);
+        $threads = $this->threads($canvas);
 
         return [
             'mode' => 'browse',
@@ -30,12 +31,68 @@ class BuildReviewSurfaceState
                 'inReview' => $counts['inReview'],
                 'resolved' => $counts['resolved'],
             ],
+            'threads' => $threads,
             'viewportPresets' => [
                 ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
                 ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
                 ['id' => 'mobile', 'label' => 'Mobile', 'width' => 390, 'height' => 844],
             ],
         ];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function threads(Canvas $canvas): array
+    {
+        return $canvas->commentThreads()
+            ->with([
+                'creator:id,name',
+                'firstComment',
+                'firstComment.author:id,name',
+            ])
+            ->latest()
+            ->limit(20)
+            ->get()
+            ->map(function (CommentThread $thread): array {
+                $firstComment = $thread->firstComment;
+
+                return [
+                    'id' => $thread->public_id,
+                    'title' => $thread->title,
+                    'status' => $thread->status,
+                    'createdAt' => $thread->created_at?->toISOString(),
+                    'creator' => [
+                        'name' => $thread->creator?->name ?? 'Unknown user',
+                    ],
+                    'anchor' => [
+                        'normalized' => [
+                            'x' => (float) data_get($thread->anchor, 'normalized.x', 0),
+                            'y' => (float) data_get($thread->anchor, 'normalized.y', 0),
+                        ],
+                        'viewport' => [
+                            'width' => (int) data_get($thread->anchor, 'viewport.width', 0),
+                            'height' => (int) data_get($thread->anchor, 'viewport.height', 0),
+                        ],
+                        'route' => [
+                            'path' => data_get($thread->anchor, 'route.path'),
+                            'title' => data_get($thread->anchor, 'route.title'),
+                        ],
+                        'scroll' => [
+                            'x' => (int) data_get($thread->anchor, 'scroll.x', 0),
+                            'y' => (int) data_get($thread->anchor, 'scroll.y', 0),
+                        ],
+                    ],
+                    'firstComment' => $firstComment
+                        ? [
+                            'body' => $firstComment->body,
+                            'authorName' => $firstComment->author?->name ?? 'Unknown user',
+                            'createdAt' => $firstComment->created_at?->toISOString(),
+                        ]
+                        : null,
+                ];
+            })
+            ->all();
     }
 
     /**

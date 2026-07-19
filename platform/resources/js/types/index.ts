@@ -137,11 +137,28 @@ export interface CanvasReview {
             inReview: number;
             resolved: number;
         };
+        threads: ReviewThread[];
         capabilities: {
             refreshFixtureIframe: boolean;
         };
         viewportPresets: ViewportPreset[];
     };
+}
+
+export interface ReviewThread {
+    id: string;
+    title: string | null;
+    status: string;
+    createdAt: string | null;
+    creator: {
+        name: string;
+    };
+    anchor: ReviewDraftAnchor;
+    firstComment: {
+        body: string;
+        authorName: string;
+        createdAt: string | null;
+    } | null;
 }
 
 export interface ReviewTargetBridgeState {
