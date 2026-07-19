@@ -16,7 +16,7 @@ import {
 } from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
 import { Head, Link, useForm } from '@inertiajs/react';
-import { CheckCircle2, FilePlus2, LoaderCircle, MessageSquare, MousePointer2, RefreshCw, Share2, Smartphone } from 'lucide-react';
+import { CheckCircle2, FilePlus2, LoaderCircle, MessageSquare, MousePointer2, RefreshCw, Share2, Smartphone, Type, Tag, Smile, Eye, Paperclip, Send } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 interface CanvasReviewProps {
@@ -62,8 +62,13 @@ type BridgePayload = {
     title?: unknown;
     viewport?: unknown;
     scroll?: unknown;
+    selection?: {
+        rect: { x: number; y: number; width: number; height: number };
+        text: string | null;
+        selector: string;
+    };
 };
-type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']>;
+type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click';
 
 export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
@@ -141,6 +146,41 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 return;
             }
 
+            if (parsed.type === 'target:click') {
+                if (mode !== 'comment' || !canRenderTargetFrame) {
+                    return;
+                }
+                const selection = parsed.selection;
+                if (!selection) return;
+
+                const iframeEl = document.querySelector('iframe');
+                const iframeRect = iframeEl ? iframeEl.getBoundingClientRect() : { width: 1, height: 1 };
+                
+                // If we didn't get a valid rect from bridge (fallback), use raw coords roughly, or just center of iframe
+                const rect = selection.rect;
+                let x = rect.width ? (rect.x + (rect.width / 2)) / iframeRect.width : 0.5;
+                let y = rect.height ? (rect.y + (rect.height / 2)) / iframeRect.height : 0.5;
+
+                const nextDraftAnchor = {
+                    normalized: { x: clamp(x, 0, 1), y: clamp(y, 0, 1) },
+                    viewport: {
+                        width: Math.round(iframeRect.width),
+                        height: Math.round(iframeRect.height),
+                    },
+                    route: {
+                        path: parsed.path ?? bridgeState.path,
+                        title: parsed.title ?? bridgeState.title,
+                    },
+                    scroll: parsed.scroll ?? bridgeState.scroll,
+                    selection: selection
+                };
+
+                setDraftAnchor(nextDraftAnchor);
+                setCommentsOpen(true);
+                commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
+                return; // don't update general bridge state for a click
+            }
+
             setBridgeState({
                 status: 'connected',
                 type: parsed.type,
@@ -155,13 +195,26 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         window.addEventListener('message', handleMessage);
 
         return () => window.removeEventListener('message', handleMessage);
-    }, [frameSrc]);
+    }, [frameSrc, mode, canRenderTargetFrame, bridgeState.path, bridgeState.title, bridgeState.scroll]);
+
+    // Sync mode with iframe
+    useEffect(() => {
+        const iframe = document.querySelector('iframe');
+        if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage({
+                channel: 'canvascue.parent',
+                type: 'mode:change',
+                payload: { mode }
+            }, '*');
+        }
+    }, [mode]);
 
     function captureDraftAnchor(event: React.MouseEvent<HTMLDivElement>) {
         if (mode !== 'comment' || !canRenderTargetFrame) {
             return;
         }
 
+        // Only used as a fallback if iframe doesn't intercept
         const rect = event.currentTarget.getBoundingClientRect();
         const rawX = (event.clientX - rect.left) / rect.width;
         const rawY = (event.clientY - rect.top) / rect.height;
@@ -182,6 +235,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         };
 
         setDraftAnchor(nextDraftAnchor);
+        setCommentsOpen(true);
         commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
     }
 
@@ -359,30 +413,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
                                     {mode === 'comment' && (
                                         <div
-                                            className="border-primary/50 bg-primary/5 absolute inset-0 cursor-crosshair rounded-b-xl border-2 border-dashed"
-                                            role="button"
-                                            tabIndex={0}
-                                            aria-label="Create draft comment anchor"
+                                            className="absolute inset-0 z-10"
                                             onClick={captureDraftAnchor}
-                                            onKeyDown={(event) => {
-                                                if (event.key === 'Enter' || event.key === ' ') {
-                                                    const rect = event.currentTarget.getBoundingClientRect();
-                                                    const nextDraftAnchor = {
-                                                        normalized: { x: 0.5, y: 0.5 },
-                                                        viewport: {
-                                                            width: Math.round(rect.width),
-                                                            height: Math.round(rect.height),
-                                                        },
-                                                        route: {
-                                                            path: bridgeState.path,
-                                                            title: bridgeState.title,
-                                                        },
-                                                        scroll: bridgeState.scroll,
-                                                    };
-
-                                                    setDraftAnchor(nextDraftAnchor);
-                                                    commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
-                                                }
+                                            style={{
+                                                cursor: mode === 'comment' && canRenderTargetFrame ? 'crosshair' : 'auto',
+                                                pointerEvents: 'none',
                                             }}
                                         >
                                             <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
@@ -390,12 +425,60 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             </div>
                                             {draftAnchor && (
                                                 <div
-                                                    className="bg-primary ring-background absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4"
+                                                    className="absolute z-40"
                                                     style={{
                                                         left: `${draftAnchor.normalized.x * 100}%`,
                                                         top: `${draftAnchor.normalized.y * 100}%`,
                                                     }}
-                                                />
+                                                    onClick={(e) => e.stopPropagation()}
+                                                >
+                                                    <div className="bg-primary ring-background absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4" />
+                                                    <div className="absolute left-6 top-[-20px] w-[340px] rounded-[16px] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)] overflow-hidden border border-[#eaeaea]">
+                                                        <form onSubmit={submitCommentThread}>
+                                                            <div className="p-1.5 border-b border-[#f1f1f1] bg-[#fdfdfd]">
+                                                                <Button type="submit" variant="default" className="w-full justify-start h-8 text-xs font-medium bg-[#2563ff] hover:bg-[#1a4bce] text-white rounded-xl">
+                                                                    <Type className="size-3.5 mr-2" />
+                                                                    Suggest text changes
+                                                                </Button>
+                                                            </div>
+                                                            <div className="p-3">
+                                                                <textarea
+                                                                    autoFocus
+                                                                    value={commentThreadForm.data.body}
+                                                                    onChange={(event) => commentThreadForm.setData('body', event.target.value)}
+                                                                    className="w-full min-h-[70px] resize-none border-0 p-1 focus:ring-0 text-[13px] text-gray-700 placeholder:text-gray-400 leading-relaxed"
+                                                                    placeholder="Or type your comment here..."
+                                                                    onKeyDown={(event) => {
+                                                                        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+                                                                            // Trigger manual form submission if needed, handled by onSubmit
+                                                                        }
+                                                                    }}
+                                                                />
+                                                                <MentionSuggestions
+                                                                    suggestions={canvas.review.mentionSuggestions}
+                                                                    onSelect={(token) => commentThreadForm.setData('body', appendMention(commentThreadForm.data.body, token))}
+                                                                />
+                                                                {commentThreadForm.errors.body && (
+                                                                    <p className="mt-1 mb-2 text-xs text-red-600">{commentThreadForm.errors.body}</p>
+                                                                )}
+                                                                <div className="flex items-center justify-between mt-2 pt-2 text-[#9ca3af]">
+                                                                    <div className="flex gap-4 px-2">
+                                                                        <Tag className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
+                                                                        <Smile className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
+                                                                        <Eye className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
+                                                                        <Paperclip className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
+                                                                    </div>
+                                                                    {commentThreadForm.data.body.trim().length > 0 && (
+                                                                        <Button type="submit" size="sm" className="h-7 px-3 bg-[#2563ff] hover:bg-[#1a4bce] text-white rounded-lg text-xs font-medium transition-all" disabled={commentThreadForm.processing}>
+                                                                            {commentThreadForm.processing ? <LoaderCircle className="size-3 animate-spin mr-1" /> : <Send className="size-3 mr-1" />}
+                                                                            Send
+                                                                        </Button>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                </div>
                                             )}
                                         </div>
                                     )}
@@ -432,100 +515,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         <CountCard label="Resolved" value={canvas.review.counts.resolved} />
                     </div>
 
-                    <div className="border-sidebar-border/70 mt-6 rounded-lg border border-dashed p-4">
-                        {draftAnchor ? (
-                            <>
-                                <h3 className="font-medium">Draft anchor captured</h3>
-                                <p className="text-muted-foreground mt-2 text-sm">Add a short note to save this anchor as a comment thread.</p>
-                                <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
-                                    <div>
-                                        Normalized x/y:{' '}
-                                        <span className="font-medium">
-                                            {draftAnchor.normalized.x.toFixed(4)}, {draftAnchor.normalized.y.toFixed(4)}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        Viewport:{' '}
-                                        <span className="font-medium">
-                                            {draftAnchor.viewport.width}×{draftAnchor.viewport.height}
-                                        </span>
-                                    </div>
-                                    <div>
-                                        Route: <span className="font-medium">{draftAnchor.route.path ?? 'unknown'}</span>
-                                    </div>
-                                    <div>
-                                        Scroll:{' '}
-                                        <span className="font-medium">
-                                            {draftAnchor.scroll ? `${draftAnchor.scroll.x}, ${draftAnchor.scroll.y}` : 'unknown'}
-                                        </span>
-                                    </div>
-                                </div>
-                                <form className="mt-4 grid gap-3" onSubmit={submitCommentThread}>
-                                    <div>
-                                        <label htmlFor="comment-thread-title" className="text-sm font-medium">
-                                            Optional title
-                                        </label>
-                                        <input
-                                            id="comment-thread-title"
-                                            type="text"
-                                            value={commentThreadForm.data.title}
-                                            onChange={(event) => commentThreadForm.setData('title', event.target.value)}
-                                            className="border-input bg-background mt-1 w-full rounded-md border px-3 py-2 text-sm"
-                                            placeholder="Example: Hero copy placement"
-                                        />
-                                        {commentThreadForm.errors.title && (
-                                            <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.title}</p>
-                                        )}
-                                    </div>
-                                    <div>
-                                        <label htmlFor="comment-thread-body" className="text-sm font-medium">
-                                            Comment
-                                        </label>
-                                        <textarea
-                                            id="comment-thread-body"
-                                            value={commentThreadForm.data.body}
-                                            onChange={(event) => commentThreadForm.setData('body', event.target.value)}
-                                            className="border-input bg-background mt-1 min-h-24 w-full rounded-md border px-3 py-2 text-sm"
-                                            placeholder="Describe what should change here."
-                                        />
-                                        <MentionSuggestions
-                                            suggestions={canvas.review.mentionSuggestions}
-                                            onSelect={(token) => commentThreadForm.setData('body', appendMention(commentThreadForm.data.body, token))}
-                                        />
-                                        {commentThreadForm.errors.body && (
-                                            <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.body}</p>
-                                        )}
-                                        {commentThreadForm.errors.anchor && (
-                                            <p className="mt-1 text-xs text-red-600">{commentThreadForm.errors.anchor}</p>
-                                        )}
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <Button type="submit" size="sm" disabled={commentThreadForm.processing}>
-                                            {commentThreadForm.processing && <LoaderCircle className="size-4 animate-spin" />}
-                                            Save thread
-                                        </Button>
-                                        <Button type="button" variant="outline" size="sm" onClick={clearDraftAnchor}>
-                                            Clear draft
-                                        </Button>
-                                    </div>
-                                </form>
-                            </>
-                        ) : (
-                            <>
-                                <h3 className="font-medium">No draft anchor yet</h3>
-                                {canRenderTargetFrame ? (
-                                    <p className="text-muted-foreground mt-2 text-sm">
-                                        Switch to Comment mode and click the preview to capture a draft anchor.
-                                    </p>
-                                ) : (
-                                    <p className="text-muted-foreground mt-2 text-sm">
-                                        Anchored comments need a renderable local fixture, hardened proxy, or browser extension. This external target
-                                        URL is saved, but it cannot be clicked inside CanvasCue yet.
-                                    </p>
-                                )}
-                            </>
-                        )}
-                    </div>
+
 
                     <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
                         <div className="flex items-center justify-between gap-3">
@@ -588,39 +578,39 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </aside>
             </main>
 
-            <footer className="fixed right-0 bottom-0 left-0 z-30 flex h-20 items-center justify-between border-t border-[#dfdcda] bg-white px-6 shadow-[0_-8px_30px_rgba(0,0,0,0.06)]">
-                <div className="flex items-center gap-3">
-                    <span className="grid size-10 place-items-center rounded-full">
-                        <AppLogoIcon className="size-8" />
+            <footer className="fixed right-0 bottom-0 left-0 z-30 flex h-[60px] items-center justify-between border-t border-[#dfdcda] bg-white px-4 shadow-sm">
+                <div className="flex items-center gap-2">
+                    <span className="grid size-8 place-items-center rounded-full mr-1">
+                        <AppLogoIcon className="size-6" />
                     </span>
                     <Button
                         type="button"
                         variant="outline"
-                        className="h-12 rounded-xl px-5 text-base"
+                        className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900"
                         onClick={() => setCommentsOpen((open) => !open)}
                     >
-                        <MessageSquare className="size-5" />
+                        <MessageSquare className="size-4 mr-2" />
                         {canvas.review.counts.totalThreads} comments
                     </Button>
-                    <Button type="button" variant="outline" className="h-12 rounded-xl px-4" aria-label="Mobile preview">
-                        <Smartphone className="size-5" />
+                    <Button type="button" variant="outline" className="h-9 w-9 p-0 rounded-md bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900 grid place-items-center" aria-label="Mobile preview">
+                        <Smartphone className="size-4" />
                     </Button>
-                    <Button type="button" variant="outline" className="h-12 rounded-xl px-5 text-base">
-                        <FilePlus2 className="size-5" />
+                    <Button type="button" variant="outline" className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900">
+                        <FilePlus2 className="size-4 mr-2" />
                         New version
                     </Button>
                 </div>
 
-                <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-3 text-base font-semibold">
+                <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-3 text-sm font-semibold">
                     <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#7b7671]'}>Browse</span>
                     <button
                         type="button"
                         onClick={() => setMode(mode === 'browse' ? 'comment' : 'browse')}
-                        className="relative h-12 w-[74px] rounded-full bg-[#2563ff] p-1 transition"
+                        className="relative h-8 w-14 rounded-full bg-[#2563ff] p-1 transition"
                         aria-label="Toggle browse and comment mode"
                     >
                         <span
-                            className={`block size-10 rounded-full bg-white shadow transition ${
+                            className={`block size-6 rounded-full bg-white shadow transition ${
                                 mode === 'comment' ? 'translate-x-6' : 'translate-x-0'
                             }`}
                         />
@@ -628,12 +618,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     <span className={mode === 'comment' ? 'text-[#2563ff]' : 'text-[#7b7671]'}>Comment</span>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                     {canvas.review.capabilities.refreshPublicIframe && (
                         <Button
                             type="button"
                             variant="outline"
-                            className="h-12 rounded-xl px-5 text-base"
+                            className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900"
                             disabled={publicIframeRefreshForm.processing}
                             onClick={() =>
                                 publicIframeRefreshForm.post(route('canvases.review.public-iframe.refresh', canvas.id), {
@@ -641,19 +631,19 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                 })
                             }
                         >
-                            {publicIframeRefreshForm.processing ? <LoaderCircle className="size-5 animate-spin" /> : <RefreshCw className="size-5" />}
+                            {publicIframeRefreshForm.processing ? <LoaderCircle className="size-4 animate-spin mr-2" /> : <RefreshCw className="size-4 mr-2" />}
                             Check preview
                         </Button>
                     )}
-                    <Button type="button" className="h-12 rounded-xl bg-[#16b980] px-5 text-base text-white hover:bg-[#10a773]">
-                        <CheckCircle2 className="size-5" />
+                    <Button type="button" className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773] hover:text-white">
+                        <CheckCircle2 className="size-4 mr-2" />
                         Finish review
                     </Button>
-                    <Button type="button" variant="outline" className="h-12 rounded-xl px-5 text-base">
-                        <Share2 className="size-5" />
+                    <Button type="button" variant="outline" className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900">
+                        <Share2 className="size-4 mr-2" />
                         Share
                     </Button>
-                    <div className="grid size-12 place-items-center rounded-full bg-[#4354c8] font-semibold text-white">CA</div>
+                    <div className="ml-1 grid size-8 place-items-center rounded-full bg-[#4354c8] text-xs font-semibold text-white">CA</div>
                 </div>
             </footer>
         </div>
@@ -1133,11 +1123,12 @@ function parseBridgeMessage(data: BridgeMessage) {
         title: payload.title,
         viewport: payload.viewport,
         scroll: payload.scroll,
+        selection: payload.selection,
     };
 }
 
 function isBridgeEventType(value: unknown): value is BridgeEventType {
-    return value === 'target:ready' || value === 'target:viewport' || value === 'target:scroll';
+    return value === 'target:ready' || value === 'target:viewport' || value === 'target:scroll' || value === 'target:click';
 }
 
 function isViewport(value: unknown): value is { width: number; height: number } {
@@ -1184,6 +1175,11 @@ function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertibl
             x: anchor.scroll?.x ?? 0,
             y: anchor.scroll?.y ?? 0,
         },
+        selection: anchor.selection ? {
+            rect: anchor.selection.rect,
+            text: anchor.selection.text,
+            selector: anchor.selection.selector
+        } : undefined
     };
 }
 

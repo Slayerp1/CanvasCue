@@ -16,7 +16,15 @@ class ProjectPolicy
 
     public function view(User $user, Project $project): bool
     {
-        return $user->belongsToWorkspace($project->workspace);
+        if (! $user->belongsToWorkspace($project->workspace)) {
+            return false;
+        }
+
+        if ($project->visibility === Project::VISIBILITY_RESTRICTED) {
+            return $project->members()->where('user_id', $user->id)->exists();
+        }
+
+        return true;
     }
 
     public function create(User $user, Workspace $workspace): bool
@@ -46,6 +54,10 @@ class ProjectPolicy
 
     private function canManageProject(User $user, Project $project): bool
     {
+        if ($project->visibility === Project::VISIBILITY_RESTRICTED && ! $project->members()->where('user_id', $user->id)->exists()) {
+            return false;
+        }
+
         $role = $user->workspaceRole($project->workspace);
 
         return in_array($role, [

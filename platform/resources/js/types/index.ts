@@ -275,6 +275,16 @@ export interface ReviewDraftAnchor {
         x: number;
         y: number;
     } | null;
+    selection?: {
+        rect: {
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        };
+        text: string | null;
+        selector: string;
+    };
 }
 
 export interface ViewportPreset {

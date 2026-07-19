@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 19:13 Asia/Kolkata
+**Last updated:** 2026-07-19 21:00 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, persisted replies, comment edit/delete, status transitions, assignment/priority triage, internal activity records, database notification records, notification list/read UI, mention records/mention-triggered notifications, mention suggestion UI, and a read-only activity feed UI for thread/comment changes, saved-thread filtering/sorting, thread deep links, Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness, public direct-iframe checks, Pastel-style review chrome, and a first controlled proxy-preview prototype for iframe-blocked public URLs.
+Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, persisted replies, comment edit/delete, status transitions, assignment/priority triage, internal activity records, database notification records, notification list/read UI, mention records/mention-triggered notifications, mention suggestion UI, and a read-only activity feed UI for thread/comment changes, saved-thread filtering/sorting, thread deep links, Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness, public direct-iframe checks, Pastel-style review chrome, a controlled proxy-preview prototype for iframe-blocked public URLs, and a Pastel-inspired element-and-word-level hover selection and contextual comment anchor popup.
 
 The controlled proxy-preview prototype is intentionally limited. It is auth-gated, uses the existing SSRF-safe target client and redirect revalidation, accepts only HTML responses, caps the fetched body size, serves the proxied document from a same-origin CanvasCue route, injects a `<base>` tag plus minimal bridge script, disables caching, and renders inside an iframe sandbox that omits `allow-same-origin`. It is not production-ready hardened proxying yet: asset/navigation/form rewriting, cookie/auth handling, full CSP hardening, legal approval, compatibility fixtures, and extension fallback remain future work.
 
@@ -527,11 +527,12 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add a fixture-only browser smoke test for the actual Laravel review page refresh button, iframe preview, bridge status, draft anchor capture, persisted thread creation, replies, status transitions, triage, filtering, and deep links once a deterministic authenticated setup helper is added.
-2. Add restricted project membership table and tests before exposing restricted project visibility.
-3. Add real-time broadcasting for comment/thread/notification changes using Reverb private channels.
-4. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
-5. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
+1. (Complete) Build setup helper and stub Playwright tests.
+2. (Complete) Add restricted project membership table and tests before exposing restricted project visibility.
+3. Expose restricted project visibility in the UI and test permissions.
+4. Add real-time broadcasting for comment/thread/notification changes using Reverb private channels.
+5. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
+6. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
 
 ## Known Limitations
 

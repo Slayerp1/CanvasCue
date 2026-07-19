@@ -138,3 +138,66 @@ test('outsider cannot access another workspace projects', function () {
         ->and(Gate::forUser($outsider)->allows('restore', $project))->toBeFalse()
         ->and(Gate::forUser($outsider)->allows('delete', $project))->toBeFalse();
 });
+
+test('workspace member cannot view restricted project if not a member', function () {
+    [$workspace, $owner] = createProjectWorkspace();
+    $member = User::factory()->create();
+    addProjectWorkspaceMember($workspace, $member, WorkspaceMember::ROLE_MEMBER);
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'visibility' => Project::VISIBILITY_RESTRICTED,
+    ]);
+
+    expect(Gate::forUser($member)->allows('view', $project))->toBeFalse()
+        ->and(Gate::forUser($member)->allows('update', $project))->toBeFalse();
+});
+
+test('workspace member can view restricted project if a member', function () {
+    [$workspace, $owner] = createProjectWorkspace();
+    $member = User::factory()->create();
+    addProjectWorkspaceMember($workspace, $member, WorkspaceMember::ROLE_MEMBER);
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'visibility' => Project::VISIBILITY_RESTRICTED,
+    ]);
+    $project->members()->attach($member->id);
+
+    expect(Gate::forUser($member)->allows('view', $project))->toBeTrue()
+        // Member can view, but still shouldn't be able to update if they didn't create it
+        ->and(Gate::forUser($member)->allows('update', $project))->toBeFalse();
+});
+
+test('owner cannot view or manage restricted project if not a member', function () {
+    [$workspace, $owner] = createProjectWorkspace();
+    $otherAdmin = User::factory()->create();
+    addProjectWorkspaceMember($workspace, $otherAdmin, WorkspaceMember::ROLE_ADMIN);
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $otherAdmin->id,
+        'visibility' => Project::VISIBILITY_RESTRICTED,
+    ]);
+
+    expect(Gate::forUser($owner)->allows('view', $project))->toBeFalse()
+        ->and(Gate::forUser($owner)->allows('update', $project))->toBeFalse();
+});
+
+test('owner can view and manage restricted project if a member', function () {
+    [$workspace, $owner] = createProjectWorkspace();
+    $otherAdmin = User::factory()->create();
+    addProjectWorkspaceMember($workspace, $otherAdmin, WorkspaceMember::ROLE_ADMIN);
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $otherAdmin->id,
+        'visibility' => Project::VISIBILITY_RESTRICTED,
+    ]);
+    $project->members()->attach($owner->id);
+
+    expect(Gate::forUser($owner)->allows('view', $project))->toBeTrue()
+        ->and(Gate::forUser($owner)->allows('update', $project))->toBeTrue();
+});

@@ -5,6 +5,13 @@ use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Projects\ProjectController;
+use App\Models\Canvas;
+use App\Models\Project;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceMember;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -44,6 +51,42 @@ Route::middleware(['auth'])->group(function () {
     Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
     Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
 });
+
+if (app()->environment('local', 'testing')) {
+    Route::post('/_testing/setup-canvas', function (Request $request) {
+        $user = User::factory()->create();
+
+        $workspace = Workspace::factory()->create([
+            'owner_user_id' => $user->id,
+        ]);
+
+        $workspace->members()->create([
+            'user_id' => $user->id,
+            'role' => WorkspaceMember::ROLE_OWNER,
+            'joined_at' => now(),
+        ]);
+
+        $project = Project::factory()->create([
+            'workspace_id' => $workspace->id,
+            'created_by_user_id' => $user->id,
+        ]);
+
+        $canvas = Canvas::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $project->id,
+            'created_by_user_id' => $user->id,
+            'title' => 'E2E Target Bridge Canvas',
+            'source_url' => 'http://127.0.0.1:8787/bridge-target',
+            'normalized_url' => 'http://127.0.0.1:8787/bridge-target',
+        ]);
+
+        Auth::login($user);
+
+        return response()->json([
+            'canvas_id' => $canvas->public_id,
+        ]);
+    });
+}
 
 require __DIR__.'/settings.php';
 require __DIR__.'/auth.php';
