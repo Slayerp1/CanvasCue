@@ -30,8 +30,15 @@ CanvasCue must prove review-surface behavior against deterministic local targets
 ## Acceptance criteria for enabling direct iframe attempt
 
 1. Fixture server starts locally through documented commands.
-2. Feature or browser tests cover allowed, X-Frame-Options blocked, and CSP blocked pages.
+2. Feature, unit, or browser tests cover allowed, X-Frame-Options blocked, and CSP blocked pages.
 3. Review shell displays loading, allowed, blocked, and unsupported states.
 4. Comment mode overlay can intercept clicks on fixture content without activating target links.
 5. Browse mode lets pointer events reach fixture content.
 6. No target body, cookies, credentials, or sensitive query parameters are stored in CanvasCue logs or database records.
+
+## Current implementation status
+
+- Local fixture server exists.
+- Pure direct iframe compatibility detector exists.
+- Safe header-probe wiring is still pending.
+- Browser-level iframe load verification is still pending.
