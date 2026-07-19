@@ -53,6 +53,49 @@ test('authorized user can update a project', function () {
     ]);
 });
 
+test('authorized user can restrict an existing project and sync members', function () {
+    [$workspace, $owner] = createProjectLifecycleWorkspace();
+    $member = User::factory()->create();
+    $workspace->members()->create([
+        'user_id' => $member->id,
+        'role' => WorkspaceMember::ROLE_MEMBER,
+        'joined_at' => now(),
+    ]);
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'name' => 'Open Project',
+        'visibility' => Project::VISIBILITY_WORKSPACE,
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->patch(route('projects.update', $project->public_id), [
+            'name' => 'Restricted Project',
+            'visibility' => Project::VISIBILITY_RESTRICTED,
+            'member_ids' => [$member->public_id],
+        ])
+        ->assertRedirect(route('dashboard'));
+
+    expect($project->refresh()->visibility)->toBe(Project::VISIBILITY_RESTRICTED);
+    expect($project->members()->count())->toBe(2);
+    expect($project->members()->where('user_id', $owner->id)->exists())->toBeTrue();
+    expect($project->members()->where('user_id', $member->id)->exists())->toBeTrue();
+
+    // Now switch it back to workspace
+    $this
+        ->actingAs($owner)
+        ->patch(route('projects.update', $project->public_id), [
+            'name' => 'Restricted Project',
+            'visibility' => Project::VISIBILITY_WORKSPACE,
+        ])
+        ->assertRedirect(route('dashboard'));
+
+    expect($project->refresh()->visibility)->toBe(Project::VISIBILITY_WORKSPACE);
+    expect($project->members()->count())->toBe(0);
+});
+
 test('authorized user can archive and restore a project', function () {
     [$workspace, $owner] = createProjectLifecycleWorkspace();
     $project = Project::factory()->create([

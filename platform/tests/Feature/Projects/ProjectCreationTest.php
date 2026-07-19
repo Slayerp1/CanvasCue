@@ -108,8 +108,34 @@ test('project creation validates required name and unsupported visibility', func
         ->from(route('dashboard'))
         ->post(route('workspaces.projects.store', $workspace->public_id), [
             'name' => '',
-            'visibility' => Project::VISIBILITY_RESTRICTED,
+            'visibility' => 'invalid-visibility',
         ])
         ->assertRedirect(route('dashboard'))
         ->assertSessionHasErrors(['name', 'visibility']);
+});
+
+test('workspace owner can create a restricted project and assign members', function () {
+    [$workspace, $owner] = createProjectCreationWorkspace();
+    $member = User::factory()->create();
+    $workspace->members()->create([
+        'user_id' => $member->id,
+        'role' => WorkspaceMember::ROLE_MEMBER,
+        'joined_at' => now(),
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->post(route('workspaces.projects.store', $workspace->public_id), [
+            'name' => 'Secret Project',
+            'visibility' => Project::VISIBILITY_RESTRICTED,
+            'member_ids' => [$member->public_id],
+        ])
+        ->assertRedirect(route('dashboard'));
+
+    $project = Project::where('name', 'Secret Project')->first();
+    
+    expect($project->visibility)->toBe(Project::VISIBILITY_RESTRICTED);
+    expect($project->members()->count())->toBe(2); // The owner (creator) and the member
+    expect($project->members()->where('user_id', $owner->id)->exists())->toBeTrue();
+    expect($project->members()->where('user_id', $member->id)->exists())->toBeTrue();
 });

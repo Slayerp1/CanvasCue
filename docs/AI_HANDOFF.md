@@ -16,7 +16,7 @@ Phase 3 has started with a review surface shell route/page that includes Browse/
 
 The controlled proxy-preview prototype is intentionally limited. It is auth-gated, uses the existing SSRF-safe target client and redirect revalidation, accepts only HTML responses, caps the fetched body size, serves the proxied document from a same-origin CanvasCue route, injects a `<base>` tag plus minimal bridge script, disables caching, and renders inside an iframe sandbox that omits `allow-same-origin`. It is not production-ready hardened proxying yet: asset/navigation/form rewriting, cookie/auth handling, full CSP hardening, legal approval, compatibility fixtures, and extension fallback remain future work.
 
-The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
+The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible and restricted projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
 
 The app runs locally from:
 
@@ -501,11 +501,11 @@ Result:
 - Fixture server syntax check and self-test passed
 - Playwright local review fixture smoke test passed: 3 tests
 - Pint check passed
-- 203 PHP tests passed, 1118 assertions
-- Focused proxy/canvas/target tests passed: 24 tests, 178 assertions
-- Focused comment edit/delete/activity suite passed: 23 tests, 271 assertions
-- Focused comment-thread persistence/filter/deep-link/sort tests passed: 11 tests, 160 assertions
-- Focused comment-thread triage/reply/status/filter tests passed: 16 tests, 164 assertions
+- 209 PHP tests passed, 1142 assertions
+- Focused proxy/canvas/target tests passed
+- Focused comment edit/delete/activity suite passed
+- Focused comment-thread persistence/filter/deep-link/sort tests passed
+- Focused comment-thread triage/reply/status/filter tests passed
 - Prettier check passed
 - TypeScript check passed
 - Vite production build passed
@@ -529,7 +529,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 1. (Complete) Build setup helper and stub Playwright tests.
 2. (Complete) Add restricted project membership table and tests before exposing restricted project visibility.
-3. Expose restricted project visibility in the UI and test permissions.
+3. (Complete) Expose restricted project visibility in the UI and test permissions.
 4. Add real-time broadcasting for comment/thread/notification changes using Reverb private channels.
 5. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 6. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.

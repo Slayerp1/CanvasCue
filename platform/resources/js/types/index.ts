@@ -35,6 +35,7 @@ export interface SharedData {
     activityCount?: number;
     notifications?: AppNotification[];
     unreadNotificationCount?: number;
+    workspaceMembers?: WorkspaceMember[];
     [key: string]: unknown;
 }
 
@@ -47,6 +48,13 @@ export interface User {
     created_at: string;
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
+}
+
+export interface WorkspaceMember {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
 }
 
 export interface Workspace {
@@ -62,6 +70,7 @@ export interface Project {
     description: string | null;
     color: string | null;
     visibility: string;
+    members?: { id: string; name: string }[];
     archivedAt: string | null;
     createdAt: string | null;
     canvasCount: number;

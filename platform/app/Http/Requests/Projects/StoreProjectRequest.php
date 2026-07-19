@@ -27,7 +27,9 @@ class StoreProjectRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'color' => ['nullable', 'string', 'max:32'],
-            'visibility' => ['nullable', Rule::in([Project::VISIBILITY_WORKSPACE])],
+            'visibility' => ['nullable', Rule::in([Project::VISIBILITY_WORKSPACE, Project::VISIBILITY_RESTRICTED])],
+            'member_ids' => ['nullable', 'array'],
+            'member_ids.*' => ['string'],
         ];
     }
 }

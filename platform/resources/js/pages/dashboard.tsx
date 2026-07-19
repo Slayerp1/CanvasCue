@@ -9,10 +9,12 @@ import { Archive, Bell, ChevronDown, Home, Inbox, LoaderCircle, Plus, RotateCcw,
 import { FormEventHandler, useMemo } from 'react';
 
 interface ProjectForm {
-    [key: string]: string;
+    [key: string]: string | string[];
     name: string;
     description: string;
     color: string;
+    visibility: string;
+    member_ids: string[];
 }
 
 interface CanvasForm {
@@ -302,10 +304,13 @@ function CanvasCard({
 }
 
 function ProjectPanel({ project }: { project: Project }) {
+    const { workspaceMembers = [] } = usePage<SharedData>().props;
     const { data, setData, patch, post, processing, errors } = useForm<ProjectForm>({
         name: project.name,
         description: project.description ?? '',
         color: project.color ?? '#2563ff',
+        visibility: project.visibility,
+        member_ids: project.members?.map((m) => m.id) ?? [],
     });
     const isArchived = project.archivedAt !== null;
 
@@ -388,8 +393,59 @@ function ProjectPanel({ project }: { project: Project }) {
                         disabled={processing || !project.canUpdate || isArchived}
                         className="h-10 w-20 p-1"
                     />
-                    <InputError message={errors.color} />
+                    <InputError message={errors.color as string} />
                 </div>
+                <div className="md:col-span-3">
+                    <Label>Visibility</Label>
+                    <div className="mt-2 flex gap-4">
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name={`project-${project.id}-visibility`}
+                                value="workspace"
+                                checked={data.visibility === 'workspace'}
+                                onChange={(e) => setData('visibility', e.target.value)}
+                                disabled={processing || !project.canUpdate || isArchived}
+                            />
+                            <span className="text-sm">Workspace (All members)</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name={`project-${project.id}-visibility`}
+                                value="restricted"
+                                checked={data.visibility === 'restricted'}
+                                onChange={(e) => setData('visibility', e.target.value)}
+                                disabled={processing || !project.canUpdate || isArchived}
+                            />
+                            <span className="text-sm">Restricted (Specific members)</span>
+                        </label>
+                    </div>
+                </div>
+                {data.visibility === 'restricted' && (
+                    <div className="md:col-span-3 mt-2">
+                        <Label>Select Members</Label>
+                        <div className="mt-2 grid grid-cols-2 gap-2 max-h-40 overflow-y-auto rounded-md border border-[#e4e0dc] p-2">
+                            {workspaceMembers.map((member) => (
+                                <label key={member.id} className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.member_ids.includes(member.id)}
+                                        onChange={(e) => {
+                                            if (e.target.checked) {
+                                                setData('member_ids', [...data.member_ids, member.id]);
+                                            } else {
+                                                setData('member_ids', data.member_ids.filter((id) => id !== member.id));
+                                            }
+                                        }}
+                                        disabled={processing || !project.canUpdate || isArchived}
+                                    />
+                                    <span>{member.name}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                )}
                 <div className="md:col-span-3">
                     <Button type="submit" variant="secondary" disabled={processing || !project.canUpdate || isArchived}>
                         {processing && <LoaderCircle className="size-4 animate-spin" />}
@@ -402,10 +458,13 @@ function ProjectPanel({ project }: { project: Project }) {
 }
 
 function NewProjectCard({ currentWorkspaceId, canCreateProjects }: { currentWorkspaceId?: string; canCreateProjects: boolean }) {
+    const { workspaceMembers = [] } = usePage<SharedData>().props;
     const { data, setData, post, processing, errors, reset } = useForm<ProjectForm>({
         name: '',
         description: '',
         color: '#2563ff',
+        visibility: 'workspace',
+        member_ids: [],
     });
 
     const submit: FormEventHandler = (event) => {
@@ -448,8 +507,59 @@ function NewProjectCard({ currentWorkspaceId, canCreateProjects }: { currentWork
                         disabled={processing || !canCreateProjects}
                         placeholder="Optional context"
                     />
-                    <InputError message={errors.description} />
+                    <InputError message={errors.description as string} />
                 </div>
+                <div>
+                    <Label>Visibility</Label>
+                    <div className="mt-2 flex flex-col gap-2">
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name="new-project-visibility"
+                                value="workspace"
+                                checked={data.visibility === 'workspace'}
+                                onChange={(e) => setData('visibility', e.target.value)}
+                                disabled={processing || !canCreateProjects}
+                            />
+                            <span className="text-sm">Workspace (All members)</span>
+                        </label>
+                        <label className="flex items-center gap-2">
+                            <input
+                                type="radio"
+                                name="new-project-visibility"
+                                value="restricted"
+                                checked={data.visibility === 'restricted'}
+                                onChange={(e) => setData('visibility', e.target.value)}
+                                disabled={processing || !canCreateProjects}
+                            />
+                            <span className="text-sm">Restricted (Specific members)</span>
+                        </label>
+                    </div>
+                </div>
+                {data.visibility === 'restricted' && (
+                    <div>
+                        <Label>Select Members</Label>
+                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto rounded-md border border-[#e4e0dc] p-2">
+                            {workspaceMembers.map((member) => (
+                                <label key={member.id} className="flex items-center gap-2 text-sm">
+                                    <input
+                                        type="checkbox"
+                                        checked={data.member_ids.includes(member.id)}
+                                        onChange={(e) => {
+                                            if (e.target.checked) {
+                                                setData('member_ids', [...data.member_ids, member.id]);
+                                            } else {
+                                                setData('member_ids', data.member_ids.filter((id) => id !== member.id));
+                                            }
+                                        }}
+                                        disabled={processing || !canCreateProjects}
+                                    />
+                                    <span className="truncate">{member.name}</span>
+                                </label>
+                            ))}
+                        </div>
+                    </div>
+                )}
                 <Button type="submit" disabled={processing || !canCreateProjects || !currentWorkspaceId}>
                     {processing ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
                     Create project

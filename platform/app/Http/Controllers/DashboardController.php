@@ -25,6 +25,7 @@ class DashboardController extends Controller
             'canCreateProjects' => fn () => $workspace
                 ? Gate::forUser($request->user())->allows('create', [Project::class, $workspace])
                 : false,
+            'workspaceMembers' => fn () => $workspace ? $this->workspaceMembers($workspace) : [],
         ]);
     }
 
@@ -37,6 +38,20 @@ class DashboardController extends Controller
             ->first();
 
         return $membership?->workspace;
+    }
+
+    private function workspaceMembers(Workspace $workspace): array
+    {
+        return $workspace->members()
+            ->with('user:id,public_id,name,email')
+            ->get()
+            ->map(fn ($membership) => [
+                'id' => $membership->user->public_id,
+                'name' => $membership->user->name,
+                'email' => $membership->user->email,
+                'role' => $membership->role,
+            ])
+            ->all();
     }
 
     private function canvasFilter(Request $request): string
@@ -58,7 +73,8 @@ class DashboardController extends Controller
             ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
                 ->latest()
                 ->limit(5)
-                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at'])])
+                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at']),
+                'members.user:id,public_id,name'])
             ->latest()
             ->limit(10)
             ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
@@ -68,6 +84,12 @@ class DashboardController extends Controller
                 'description' => $project->description,
                 'color' => $project->color,
                 'visibility' => $project->visibility,
+                'members' => $project->visibility === Project::VISIBILITY_RESTRICTED
+                    ? $project->members->map(fn ($member) => [
+                        'id' => $member->user->public_id,
+                        'name' => $member->user->name,
+                    ])->all()
+                    : [],
                 'archivedAt' => $project->archived_at?->toISOString(),
                 'createdAt' => $project->created_at?->toISOString(),
                 'canvasCount' => $project->canvases_count,
