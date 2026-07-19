@@ -87,3 +87,33 @@ test('it stops redirect loops', function () {
     (new TargetHttpClient(new WebsiteUrlSafety(fn (string $host): array => ['93.184.216.34']), maxRedirects: 2))
         ->fetch('https://example.com');
 })->throws(UnsafeWebsiteUrlException::class, 'too_many_redirects');
+
+test('it probes safe target headers without returning response body', function () {
+    Http::fake([
+        'https://example.com/' => Http::response('body must not be exposed by probe', 200, [
+            'X-Frame-Options' => 'DENY',
+        ]),
+    ]);
+
+    $result = targetClientWithIps(['example.com' => ['93.184.216.34']])->probeHeaders('https://example.com');
+
+    expect($result->status)->toBe(200)
+        ->and($result->finalUrl->normalized)->toBe('https://example.com/')
+        ->and($result->headers['X-Frame-Options'][0])->toBe('DENY')
+        ->and($result->visitedUrls)->toBe(['https://example.com/']);
+});
+
+test('it revalidates redirects while probing headers', function () {
+    Http::fake([
+        'https://example.com/' => Http::response('', 302, ['Location' => 'https://www.example.com/final']),
+        'https://www.example.com/final' => Http::response('', 200, ['Content-Security-Policy' => "frame-ancestors 'none'"]),
+    ]);
+
+    $result = targetClientWithIps([
+        'example.com' => ['93.184.216.34'],
+        'www.example.com' => ['93.184.216.34'],
+    ])->probeHeaders('https://example.com');
+
+    expect($result->finalUrl->normalized)->toBe('https://www.example.com/final')
+        ->and($result->headers['Content-Security-Policy'][0])->toBe("frame-ancestors 'none'");
+});

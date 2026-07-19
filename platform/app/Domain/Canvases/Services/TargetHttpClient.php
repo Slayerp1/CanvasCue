@@ -46,6 +46,40 @@ class TargetHttpClient
         throw new UnsafeWebsiteUrlException('too_many_redirects');
     }
 
+    public function probeHeaders(string $url): TargetHeaderProbeResult
+    {
+        $safeUrl = $this->urlSafety->validate($url);
+        $visitedUrls = [];
+
+        for ($redirects = 0; $redirects <= $this->maxRedirects; $redirects++) {
+            $visitedUrls[] = $safeUrl->normalized;
+            $response = $this->request($safeUrl);
+
+            if (! $this->isRedirect($response)) {
+                return new TargetHeaderProbeResult(
+                    finalUrl: $safeUrl,
+                    status: $response->status(),
+                    headers: $response->headers(),
+                    visitedUrls: $visitedUrls,
+                );
+            }
+
+            if ($redirects === $this->maxRedirects) {
+                throw new UnsafeWebsiteUrlException('too_many_redirects');
+            }
+
+            $location = $response->header('Location');
+
+            if (! is_string($location) || trim($location) === '') {
+                throw new UnsafeWebsiteUrlException('invalid_redirect');
+            }
+
+            $safeUrl = $this->urlSafety->validate($this->redirectUrl($safeUrl->normalized, $location));
+        }
+
+        throw new UnsafeWebsiteUrlException('too_many_redirects');
+    }
+
     private function request(SafeWebsiteUrl $url): Response
     {
         return Http::withOptions([
