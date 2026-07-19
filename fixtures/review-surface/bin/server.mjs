@@ -25,6 +25,10 @@ const routes = {
         file: 'static-frame-allowed.html',
         headers: {},
     },
+    '/review-harness': {
+        file: 'review-harness.html',
+        headers: {},
+    },
     '/x-frame-deny': {
         file: 'x-frame-deny.html',
         headers: {
@@ -121,6 +125,9 @@ async function selfTest() {
         const allowed = await fetch(`${baseUrl}/static-frame-allowed`);
         assertEqual(allowed.status, 200, 'allowed status');
         assertEqual(allowed.headers.get('x-frame-options'), null, 'allowed x-frame-options');
+
+        const harness = await fetch(`${baseUrl}/review-harness`);
+        assertEqual(harness.status, 200, 'review harness status');
 
         const denied = await fetch(`${baseUrl}/x-frame-deny`);
         assertEqual(denied.headers.get('x-frame-options'), 'DENY', 'deny header');
