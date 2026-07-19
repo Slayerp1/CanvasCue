@@ -3,13 +3,17 @@
 namespace App\Domain\Comments\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Models\CommentThread;
 use App\Models\User;
 use InvalidArgumentException;
 
 class UpdateCommentThreadTriage
 {
-    public function __construct(private readonly RecordActivity $recordActivity) {}
+    public function __construct(
+        private readonly RecordActivity $recordActivity,
+        private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
+    ) {}
 
     public const PRIORITY_LOW = 'low';
 
@@ -46,13 +50,16 @@ class UpdateCommentThreadTriage
             'priority' => $priority,
         ])->save();
 
-        $this->recordActivity->handle($thread->workspace_id, $actor, $thread, 'comment_thread.triage_updated', [
+        $properties = [
             'thread_public_id' => $thread->public_id,
             'previous_assignee_public_id' => $previousAssigneePublicId,
             'assignee_public_id' => $assignee?->public_id,
             'previous_priority' => $previousPriority,
             'priority' => $priority,
-        ]);
+        ];
+
+        $this->recordActivity->handle($thread->workspace_id, $actor, $thread, 'comment_thread.triage_updated', $properties);
+        $this->notifyCommentThreadParticipants->handle($thread, $actor, 'comment_thread.triage_updated', $properties);
 
         return $thread->refresh();
     }

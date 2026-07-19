@@ -35,6 +35,15 @@ test('authorized workspace user can reply to a comment thread', function () {
         'actor_user_id' => $reviewer->id,
         'event_type' => 'comment.created',
     ]);
+
+    $notification = $owner->notifications()->first();
+
+    expect($notification)->not->toBeNull()
+        ->and($notification->data['event_type'])->toBe('comment.created')
+        ->and($notification->data['thread_public_id'])->toBe($thread->public_id)
+        ->and($notification->data['actor_public_id'])->toBe($reviewer->public_id)
+        ->and($notification->data['properties']['comment_public_id'])->not->toBeEmpty()
+        ->and($notification->data)->not->toHaveKey('body');
 });
 
 test('comment author can edit and delete their own comment', function () {
@@ -203,11 +212,19 @@ test('review page serializes edited and deleted comment state safely', function 
 
 test('thread creator can move thread through supported statuses', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
+    $assignee = User::factory()->create(['name' => 'Status Watcher']);
+    WorkspaceMember::query()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'user_id' => $assignee->id,
+        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'joined_at' => now(),
+    ]);
     $thread = CommentThread::factory()->create([
         'workspace_id' => $canvas->workspace_id,
         'project_id' => $canvas->project_id,
         'canvas_id' => $canvas->id,
         'created_by_user_id' => $owner->id,
+        'assigned_to_user_id' => $assignee->id,
         'status' => CommentThread::STATUS_OPEN,
     ]);
 
@@ -227,6 +244,14 @@ test('thread creator can move thread through supported statuses', function () {
         'actor_user_id' => $owner->id,
         'event_type' => 'comment_thread.status_updated',
     ]);
+
+    $notification = $assignee->notifications()->first();
+
+    expect($notification)->not->toBeNull()
+        ->and($notification->data['event_type'])->toBe('comment_thread.status_updated')
+        ->and($notification->data['thread_public_id'])->toBe($thread->public_id)
+        ->and($notification->data['properties']['previous_status'])->toBe(CommentThread::STATUS_OPEN)
+        ->and($notification->data['properties']['status'])->toBe(CommentThread::STATUS_IN_PROGRESS);
 
     $this
         ->actingAs($owner)
@@ -295,6 +320,14 @@ test('authorized thread manager can assign and prioritize a thread', function ()
         'actor_user_id' => $owner->id,
         'event_type' => 'comment_thread.triage_updated',
     ]);
+
+    $notification = $assignee->notifications()->first();
+
+    expect($notification)->not->toBeNull()
+        ->and($notification->data['event_type'])->toBe('comment_thread.triage_updated')
+        ->and($notification->data['thread_public_id'])->toBe($thread->public_id)
+        ->and($notification->data['properties']['assignee_public_id'])->toBe($assignee->public_id)
+        ->and($notification->data['properties']['priority'])->toBe('urgent');
 
     $this
         ->actingAs($owner)

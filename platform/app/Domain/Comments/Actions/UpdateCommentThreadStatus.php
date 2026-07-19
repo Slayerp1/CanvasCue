@@ -3,13 +3,17 @@
 namespace App\Domain\Comments\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Models\CommentThread;
 use App\Models\User;
 use InvalidArgumentException;
 
 class UpdateCommentThreadStatus
 {
-    public function __construct(private readonly RecordActivity $recordActivity) {}
+    public function __construct(
+        private readonly RecordActivity $recordActivity,
+        private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
+    ) {}
 
     /**
      * @var array<string, array<int, string>>
@@ -52,11 +56,14 @@ class UpdateCommentThreadStatus
             'resolved_at' => $status === CommentThread::STATUS_RESOLVED ? now() : null,
         ])->save();
 
-        $this->recordActivity->handle($thread->workspace_id, $actor, $thread, 'comment_thread.status_updated', [
+        $properties = [
             'thread_public_id' => $thread->public_id,
             'previous_status' => $previousStatus,
             'status' => $status,
-        ]);
+        ];
+
+        $this->recordActivity->handle($thread->workspace_id, $actor, $thread, 'comment_thread.status_updated', $properties);
+        $this->notifyCommentThreadParticipants->handle($thread, $actor, 'comment_thread.status_updated', $properties);
 
         return $thread->refresh();
     }

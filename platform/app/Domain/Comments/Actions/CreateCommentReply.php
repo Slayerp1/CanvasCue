@@ -3,6 +3,7 @@
 namespace App\Domain\Comments\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\User;
@@ -10,7 +11,10 @@ use InvalidArgumentException;
 
 class CreateCommentReply
 {
-    public function __construct(private readonly RecordActivity $recordActivity) {}
+    public function __construct(
+        private readonly RecordActivity $recordActivity,
+        private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
+    ) {}
 
     public function handle(CommentThread $thread, User $author, string $body): Comment
     {
@@ -30,10 +34,13 @@ class CreateCommentReply
             ],
         ]);
 
-        $this->recordActivity->handle($thread->workspace_id, $author, $comment, 'comment.created', [
+        $properties = [
             'thread_public_id' => $thread->public_id,
             'comment_public_id' => $comment->public_id,
-        ]);
+        ];
+
+        $this->recordActivity->handle($thread->workspace_id, $author, $comment, 'comment.created', $properties);
+        $this->notifyCommentThreadParticipants->handle($thread, $author, 'comment.created', $properties);
 
         return $comment;
     }
