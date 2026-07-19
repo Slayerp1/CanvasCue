@@ -1,19 +1,12 @@
+import AppLogoIcon from '@/components/app-logo-icon';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import AppLayout from '@/layouts/app-layout';
-import { type BreadcrumbItem, type Canvas, type Project, type SharedData } from '@/types';
+import { type Canvas, type Project, type SharedData } from '@/types';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Archive, LoaderCircle, Plus, RotateCcw, Save } from 'lucide-react';
-import { FormEventHandler } from 'react';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Dashboard',
-        href: '/dashboard',
-    },
-];
+import { Archive, Bell, ChevronDown, Home, Inbox, LoaderCircle, Plus, RotateCcw, Search } from 'lucide-react';
+import { FormEventHandler, useMemo } from 'react';
 
 interface ProjectForm {
     [key: string]: string;
@@ -30,6 +23,7 @@ interface CanvasForm {
 
 export default function Dashboard() {
     const {
+        auth,
         currentWorkspace,
         projects = [],
         projectCount = 0,
@@ -37,276 +31,203 @@ export default function Dashboard() {
         canvasFilter = 'active',
         canCreateProjects = false,
     } = usePage<SharedData>().props;
-    const { data, setData, post, processing, errors, reset } = useForm<ProjectForm>({
-        name: '',
-        description: '',
-        color: '#4f46e5',
-    });
-
-    const submit: FormEventHandler = (event) => {
-        event.preventDefault();
-
-        if (!currentWorkspace) {
-            return;
-        }
-
-        post(route('workspaces.projects.store', currentWorkspace.id), {
-            preserveScroll: true,
-            onSuccess: () => reset('name', 'description'),
-        });
-    };
+    const allCanvases = useMemo(
+        () =>
+            projects.flatMap((project) =>
+                project.canvases.map((canvas) => ({
+                    ...canvas,
+                    projectName: project.name,
+                    projectColor: project.color,
+                    canCreateCanvas: project.canCreateCanvas,
+                    projectId: project.id,
+                    projectArchived: project.archivedAt !== null,
+                })),
+            ),
+        [projects],
+    );
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
-            <Head title="Dashboard" />
-            <div className="flex h-full flex-1 flex-col gap-6 p-4">
-                <div className="space-y-1">
-                    <p className="text-muted-foreground text-sm font-medium">CanvasCue</p>
-                    <h1 className="text-2xl font-semibold tracking-normal">Review workspace</h1>
-                    <p className="text-muted-foreground max-w-2xl text-sm">
-                        Organize projects, create website canvases, and collect visual feedback with clients and teammates.
-                    </p>
-                </div>
+        <div className="min-h-screen bg-white text-[#262626]">
+            <Head title="Home" />
 
-                <div className="grid auto-rows-min gap-4 md:grid-cols-3">
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border rounded-lg border p-4">
-                        <div className="text-muted-foreground text-sm font-medium">Current workspace</div>
-                        <div className="mt-2 truncate text-lg font-semibold">{currentWorkspace?.name ?? 'No workspace selected'}</div>
-                        <div className="text-muted-foreground mt-1 text-sm capitalize">
-                            {currentWorkspace?.role ?? 'Register again to create a workspace'}
-                        </div>
+            <div className="grid min-h-screen lg:grid-cols-[300px_minmax(0,1fr)]">
+                <aside className="flex min-h-screen flex-col border-r border-[#dedbd8] bg-[#f7f6f5] px-5 py-6">
+                    <div className="flex items-center justify-between">
+                        <Link href={route('dashboard')} className="flex items-center gap-3">
+                            <span className="grid size-9 place-items-center rounded-xl bg-white shadow-sm">
+                                <AppLogoIcon className="size-6" />
+                            </span>
+                            <span className="text-xl font-semibold">CanvasCue</span>
+                        </Link>
+                        <button
+                            type="button"
+                            className="grid size-8 place-items-center rounded-md border border-[#d7d2ce] bg-white text-[#6f6964]"
+                            aria-label="Collapse sidebar"
+                        >
+                            ‹
+                        </button>
                     </div>
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border rounded-lg border p-4">
-                        <div className="text-muted-foreground text-sm font-medium">Projects</div>
-                        <div className="mt-2 text-lg font-semibold">{projectCount === 0 ? 'Not created yet' : projectCount}</div>
-                        <div className="text-muted-foreground mt-1 text-sm">
-                            {projectCount === 1 ? '1 project in this workspace.' : `${projectCount} projects in this workspace.`}
-                        </div>
-                    </div>
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border rounded-lg border p-4">
-                        <div className="text-muted-foreground text-sm font-medium">Canvases</div>
-                        <div className="mt-2 text-lg font-semibold">{canvasCount === 0 ? 'Not created yet' : canvasCount}</div>
-                        <div className="text-muted-foreground mt-1 text-sm">
-                            {canvasCount === 1 ? '1 website canvas in this workspace.' : `${canvasCount} website canvases in this workspace.`}
-                        </div>
-                    </div>
-                </div>
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-                    <div className="border-sidebar-border/70 dark:border-sidebar-border min-h-64 rounded-lg border p-6">
-                        <div className="flex items-start justify-between gap-4">
-                            <div>
-                                <h2 className="text-lg font-semibold">Projects</h2>
-                                <p className="text-muted-foreground mt-1 text-sm">Create client or internal website review areas.</p>
-                            </div>
-                            <div className="flex gap-2 text-sm">
-                                {(['active', 'archived', 'all'] as const).map((filter) => (
-                                    <Button key={filter} asChild variant={canvasFilter === filter ? 'secondary' : 'outline'} size="sm">
-                                        <Link href={route('dashboard', { canvas_filter: filter })} preserveScroll>
-                                            {filter}
-                                        </Link>
-                                    </Button>
-                                ))}
-                            </div>
+                    <nav className="mt-9 grid gap-2 text-[15px]">
+                        <SidebarItem icon={Home} label="Home" active />
+                        <SidebarItem icon={Bell} label="New activity" />
+                        <SidebarItem icon={Archive} label="Archive" />
+                        <SidebarItem icon={Search} label="Search" />
+                    </nav>
+
+                    <div className="mt-8">
+                        <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-[#6f6964] uppercase">
+                            <span>Projects</span>
+                            <a href="#new-project" className="grid size-7 place-items-center rounded-md hover:bg-white" aria-label="Create project">
+                                +
+                            </a>
                         </div>
 
                         {projects.length === 0 ? (
-                            <div className="border-sidebar-border/70 mt-6 rounded-md border border-dashed p-6 text-sm">
-                                <div className="font-medium">No projects yet</div>
-                                <p className="text-muted-foreground mt-1">Create the first project before adding website canvases in Phase 2.</p>
+                            <div className="mt-16 text-center text-[#6f6964]">
+                                <div className="mx-auto grid size-10 place-items-center rounded-lg border-2 border-dashed border-[#b8b2ac]">
+                                    <Inbox className="size-5" />
+                                </div>
+                                <p className="mt-4 text-sm leading-6">
+                                    No projects found.
+                                    <br />
+                                    Click the + button above to create one.
+                                </p>
                             </div>
                         ) : (
-                            <div className="mt-6 grid gap-3">
+                            <div className="mt-4 grid gap-1">
                                 {projects.map((project) => (
-                                    <ProjectCard key={project.id} project={project} />
+                                    <a
+                                        key={project.id}
+                                        href={`#project-${project.id}`}
+                                        className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#4b4642] hover:bg-white"
+                                    >
+                                        <span className="size-2 rounded-full" style={{ backgroundColor: project.color ?? '#2563ff' }} />
+                                        <span className="truncate">{project.name}</span>
+                                        <span className="ml-auto text-xs text-[#8c8782]">{project.canvasCount}</span>
+                                    </a>
                                 ))}
                             </div>
                         )}
                     </div>
 
-                    <form className="border-sidebar-border/70 dark:border-sidebar-border rounded-lg border p-6" onSubmit={submit}>
-                        <div className="space-y-1">
-                            <h2 className="text-lg font-semibold">New project</h2>
-                            <p className="text-muted-foreground text-sm">Projects group canvases, reviewers, and approval work.</p>
+                    <div className="mt-auto pt-8">
+                        <div className="flex items-center justify-between text-sm">
+                            <span>Local alpha</span>
+                            <Link href="/docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md" className="text-[#2563ff]">
+                                Plan
+                            </Link>
+                        </div>
+                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#dedbd8]">
+                            <div className="h-full w-2/5 rounded-full bg-[#2563ff]" />
                         </div>
 
-                        <div className="mt-5 grid gap-4">
-                            <div className="grid gap-2">
-                                <Label htmlFor="project-name">Project name</Label>
-                                <Input
-                                    id="project-name"
-                                    value={data.name}
-                                    onChange={(event) => setData('name', event.target.value)}
-                                    disabled={processing || !canCreateProjects}
-                                    required
-                                    placeholder="Client website redesign"
-                                />
-                                <InputError message={errors.name} />
+                        <div className="mt-8 flex items-center gap-3">
+                            <div className="grid size-10 place-items-center rounded-full bg-[#2563ff] text-sm font-semibold text-white">
+                                {initials(auth.user.name)}
+                            </div>
+                            <div className="min-w-0">
+                                <div className="truncate text-sm font-medium">{auth.user.name}</div>
+                                <div className="truncate text-xs text-[#6f6964]">{auth.user.email}</div>
+                            </div>
+                            <ChevronDown className="ml-auto size-4 text-[#6f6964]" />
+                        </div>
+                    </div>
+                </aside>
+
+                <main className="min-w-0 bg-white">
+                    <div className="mx-auto max-w-7xl px-10 py-8">
+                        <div className="flex items-center justify-between gap-6">
+                            <div>
+                                <h1 className="text-2xl font-medium">Home</h1>
+                                <p className="mt-1 text-sm text-[#7a746f]">
+                                    {currentWorkspace?.name ?? 'No workspace selected'} · {projectCount} projects · {canvasCount} canvases
+                                </p>
+                            </div>
+                            <a
+                                href="#new-canvas"
+                                className="inline-flex items-center gap-2 rounded-xl bg-[#2563ff] px-5 py-3 text-sm font-medium text-white shadow-sm transition hover:bg-[#164ff0]"
+                            >
+                                <Plus className="size-5" />
+                                New canvas
+                            </a>
+                        </div>
+
+                        <section className="mt-14">
+                            <div className="flex items-center gap-2 text-sm font-semibold tracking-wide text-[#6f6964] uppercase">
+                                <span className="text-[#9a948e]">▾</span>
+                                Canvases ({allCanvases.length})
                             </div>
 
-                            <div className="grid gap-2">
-                                <Label htmlFor="project-description">Description</Label>
-                                <Input
-                                    id="project-description"
-                                    value={data.description}
-                                    onChange={(event) => setData('description', event.target.value)}
-                                    disabled={processing || !canCreateProjects}
-                                    placeholder="Optional context for this project"
-                                />
-                                <InputError message={errors.description} />
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor="project-color">Color</Label>
-                                <Input
-                                    id="project-color"
-                                    type="color"
-                                    value={data.color}
-                                    onChange={(event) => setData('color', event.target.value)}
-                                    disabled={processing || !canCreateProjects}
-                                    className="h-10 w-20 p-1"
-                                />
-                                <InputError message={errors.color} />
-                            </div>
-
-                            {!canCreateProjects && (
-                                <p className="text-muted-foreground text-sm">Your current role cannot create projects in this workspace.</p>
+                            {allCanvases.length === 0 ? (
+                                <div className="mt-8 rounded-3xl border border-dashed border-[#d7d2ce] bg-[#fbfaf9] p-12 text-center">
+                                    <div className="mx-auto grid size-12 place-items-center rounded-xl border-2 border-dashed border-[#b8b2ac] text-[#8c8782]">
+                                        <Inbox className="size-6" />
+                                    </div>
+                                    <h2 className="mt-5 text-lg font-medium">No canvases yet</h2>
+                                    <p className="mt-2 text-sm text-[#6f6964]">Create a website canvas from any safe public URL.</p>
+                                </div>
+                            ) : (
+                                <div className="mt-7 grid gap-x-8 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
+                                    {allCanvases.map((canvas) => (
+                                        <CanvasCard key={canvas.id} canvas={canvas} />
+                                    ))}
+                                </div>
                             )}
+                        </section>
 
-                            <Button type="submit" disabled={processing || !canCreateProjects || !currentWorkspace}>
-                                {processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                                Create project
-                            </Button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </AppLayout>
-    );
-}
+                        <section className="mt-16 grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+                            <div>
+                                <div className="flex items-center justify-between gap-4">
+                                    <h2 className="text-xl font-medium">Projects</h2>
+                                    <div className="flex gap-2 text-sm">
+                                        {(['active', 'archived', 'all'] as const).map((filter) => (
+                                            <Button key={filter} asChild variant={canvasFilter === filter ? 'secondary' : 'outline'} size="sm">
+                                                <Link href={route('dashboard', { canvas_filter: filter })} preserveScroll>
+                                                    {filter}
+                                                </Link>
+                                            </Button>
+                                        ))}
+                                    </div>
+                                </div>
 
-function ProjectCard({ project }: { project: Project }) {
-    const { data, setData, patch, post, processing, errors } = useForm<ProjectForm>({
-        name: project.name,
-        description: project.description ?? '',
-        color: project.color ?? '#4f46e5',
-    });
+                                <div className="mt-5 grid gap-5">
+                                    {projects.map((project) => (
+                                        <ProjectPanel key={project.id} project={project} />
+                                    ))}
+                                </div>
+                            </div>
 
-    const updateProject: FormEventHandler = (event) => {
-        event.preventDefault();
-
-        patch(route('projects.update', project.id), {
-            preserveScroll: true,
-        });
-    };
-
-    const archiveProject = () => {
-        post(route('projects.archive', project.id), {
-            preserveScroll: true,
-        });
-    };
-
-    const restoreProject = () => {
-        post(route('projects.restore', project.id), {
-            preserveScroll: true,
-        });
-    };
-
-    const isArchived = project.archivedAt !== null;
-
-    return (
-        <div className="border-sidebar-border/70 rounded-md border p-4">
-            <div className="mb-4 flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                    <span className="h-3 w-3 rounded-full" style={{ backgroundColor: project.color ?? '#4f46e5' }} aria-hidden="true" />
-                    <div className="min-w-0">
-                        <div className="truncate font-medium">{project.name}</div>
-                        <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
-                            {project.visibility}
-                            {isArchived ? ' · archived' : ''}
-                            {` · ${project.canvasCount} ${project.canvasCount === 1 ? 'canvas' : 'canvases'}`}
-                        </div>
+                            <div className="grid content-start gap-6">
+                                <NewProjectCard currentWorkspaceId={currentWorkspace?.id} canCreateProjects={canCreateProjects} />
+                                {projects[0] && <NewCanvasCard project={projects[0]} />}
+                            </div>
+                        </section>
                     </div>
-                </div>
-
-                {isArchived ? (
-                    <Button type="button" variant="outline" size="sm" onClick={restoreProject} disabled={processing || !project.canRestore}>
-                        <RotateCcw className="h-4 w-4" />
-                        Restore
-                    </Button>
-                ) : (
-                    <Button type="button" variant="outline" size="sm" onClick={archiveProject} disabled={processing || !project.canArchive}>
-                        <Archive className="h-4 w-4" />
-                        Archive
-                    </Button>
-                )}
-            </div>
-
-            <form className="grid gap-3" onSubmit={updateProject}>
-                <div className="grid gap-2">
-                    <Label htmlFor={`project-${project.id}-name`}>Name</Label>
-                    <Input
-                        id={`project-${project.id}-name`}
-                        value={data.name}
-                        onChange={(event) => setData('name', event.target.value)}
-                        disabled={processing || !project.canUpdate || isArchived}
-                        required
-                    />
-                    <InputError message={errors.name} />
-                </div>
-
-                <div className="grid gap-2">
-                    <Label htmlFor={`project-${project.id}-description`}>Description</Label>
-                    <Input
-                        id={`project-${project.id}-description`}
-                        value={data.description}
-                        onChange={(event) => setData('description', event.target.value)}
-                        disabled={processing || !project.canUpdate || isArchived}
-                        placeholder="Optional context"
-                    />
-                    <InputError message={errors.description} />
-                </div>
-
-                <div className="flex items-end justify-between gap-3">
-                    <div className="grid gap-2">
-                        <Label htmlFor={`project-${project.id}-color`}>Color</Label>
-                        <Input
-                            id={`project-${project.id}-color`}
-                            type="color"
-                            value={data.color}
-                            onChange={(event) => setData('color', event.target.value)}
-                            disabled={processing || !project.canUpdate || isArchived}
-                            className="h-10 w-20 p-1"
-                        />
-                        <InputError message={errors.color} />
-                    </div>
-
-                    <Button type="submit" variant="secondary" disabled={processing || !project.canUpdate || isArchived}>
-                        {processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                        Save
-                    </Button>
-                </div>
-            </form>
-
-            <div className="border-sidebar-border/70 mt-5 border-t pt-5">
-                <h3 className="text-sm font-medium">Website canvases</h3>
-                {project.canvases.length === 0 ? (
-                    <p className="text-muted-foreground mt-2 text-sm">No canvases in this project yet.</p>
-                ) : (
-                    <div className="mt-3 grid gap-2">
-                        {project.canvases.map((canvas) => (
-                            <CanvasRow key={canvas.id} canvas={canvas} />
-                        ))}
-                    </div>
-                )}
-
-                <CanvasFormCard project={project} isArchived={isArchived} />
+                </main>
             </div>
         </div>
     );
 }
 
-function CanvasRow({ canvas }: { canvas: Canvas }) {
+function SidebarItem({ icon: Icon, label, active = false }: { icon: typeof Home; label: string; active?: boolean }) {
+    return (
+        <div className={`flex items-center gap-3 rounded-lg px-4 py-3 ${active ? 'bg-[#e9e7e5]' : 'text-[#4b4642] hover:bg-white'}`}>
+            <Icon className="size-5" />
+            <span>{label}</span>
+        </div>
+    );
+}
+
+function CanvasCard({
+    canvas,
+}: {
+    canvas: Canvas & {
+        projectName: string;
+        projectColor: string | null;
+        projectArchived: boolean;
+    };
+}) {
     const { post, processing } = useForm({});
     const isArchived = canvas.archivedAt !== null;
 
@@ -323,40 +244,213 @@ function CanvasRow({ canvas }: { canvas: Canvas }) {
     };
 
     return (
-        <div className="bg-muted/40 rounded-md p-3 text-sm">
-            <div className="flex items-start justify-between gap-3">
+        <article className="group max-w-[360px]">
+            <Link href={route('canvases.review', canvas.id)} className="block overflow-hidden rounded-sm bg-[#eeecea] p-4 transition hover:shadow-lg">
+                <div className="overflow-hidden rounded-sm bg-white shadow-sm">
+                    <div className="h-44 bg-gradient-to-br from-[#e7f0ff] via-white to-[#f5efe8] p-5">
+                        <div className="flex items-center justify-between text-[10px] font-semibold tracking-wide text-[#8c8782] uppercase">
+                            <span>{hostFromUrl(canvas.normalizedUrl)}</span>
+                            <span className="rounded-full bg-[#ff4b55] px-2 py-1 text-white">Review</span>
+                        </div>
+                        <div className="mt-8 rounded-2xl bg-[#2563ff] p-5 text-white shadow-md">
+                            <div className="text-xs opacity-80">Website canvas</div>
+                            <div className="mt-2 line-clamp-2 text-xl font-semibold">{canvas.title}</div>
+                        </div>
+                        <div className="mt-5 h-10 rounded-xl bg-white/80 shadow-sm" />
+                    </div>
+                </div>
+            </Link>
+            <div className="mt-4 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <Link href={route('canvases.show', canvas.id)} className="font-medium underline-offset-4 hover:underline">
+                    <Link href={route('canvases.review', canvas.id)} className="line-clamp-1 text-[15px] font-medium hover:underline">
                         {canvas.title}
                     </Link>
-                    <div className="text-muted-foreground mt-1 truncate">{canvas.normalizedUrl}</div>
-                    <div className="text-muted-foreground mt-1 text-xs tracking-wide uppercase">
-                        {canvas.status}
-                        {isArchived ? ' · archived' : ''}
+                    <div className="mt-1 flex items-center gap-2 text-sm text-[#7a746f]">
+                        <span>{canvas.projectName}</span>
+                        <span>·</span>
+                        <span>Website</span>
+                        <span>·</span>
+                        <span>0</span>
+                    </div>
+                </div>
+                {isArchived ? (
+                    <Button type="button" variant="outline" size="sm" onClick={restoreCanvas} disabled={processing || !canvas.canRestore}>
+                        <RotateCcw className="size-4" />
+                    </Button>
+                ) : (
+                    <Button type="button" variant="ghost" size="sm" onClick={archiveCanvas} disabled={processing || !canvas.canArchive}>
+                        <Archive className="size-4" />
+                    </Button>
+                )}
+            </div>
+        </article>
+    );
+}
+
+function ProjectPanel({ project }: { project: Project }) {
+    const { data, setData, patch, post, processing, errors } = useForm<ProjectForm>({
+        name: project.name,
+        description: project.description ?? '',
+        color: project.color ?? '#2563ff',
+    });
+    const isArchived = project.archivedAt !== null;
+
+    const updateProject: FormEventHandler = (event) => {
+        event.preventDefault();
+
+        patch(route('projects.update', project.id), {
+            preserveScroll: true,
+        });
+    };
+
+    return (
+        <section id={`project-${project.id}`} className="rounded-2xl border border-[#e4e0dc] bg-white p-5">
+            <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <span className="size-3 rounded-full" style={{ backgroundColor: project.color ?? '#2563ff' }} />
+                    <div>
+                        <h3 className="font-medium">{project.name}</h3>
+                        <p className="text-xs tracking-wide text-[#7a746f] uppercase">
+                            {project.visibility} · {project.canvasCount} {project.canvasCount === 1 ? 'canvas' : 'canvases'}
+                        </p>
                     </div>
                 </div>
 
                 {isArchived ? (
-                    <Button type="button" variant="outline" size="sm" onClick={restoreCanvas} disabled={processing || !canvas.canRestore}>
-                        <RotateCcw className="h-4 w-4" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => post(route('projects.restore', project.id), { preserveScroll: true })}
+                        disabled={processing || !project.canRestore}
+                    >
+                        <RotateCcw className="size-4" />
                         Restore
                     </Button>
                 ) : (
-                    <Button type="button" variant="outline" size="sm" onClick={archiveCanvas} disabled={processing || !canvas.canArchive}>
-                        <Archive className="h-4 w-4" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => post(route('projects.archive', project.id), { preserveScroll: true })}
+                        disabled={processing || !project.canArchive}
+                    >
+                        <Archive className="size-4" />
                         Archive
                     </Button>
                 )}
             </div>
-        </div>
+
+            <form className="mt-5 grid gap-3 md:grid-cols-[1fr_1fr_auto]" onSubmit={updateProject}>
+                <div>
+                    <Label htmlFor={`project-${project.id}-name`}>Name</Label>
+                    <Input
+                        id={`project-${project.id}-name`}
+                        value={data.name}
+                        onChange={(event) => setData('name', event.target.value)}
+                        disabled={processing || !project.canUpdate || isArchived}
+                        required
+                    />
+                    <InputError message={errors.name} />
+                </div>
+                <div>
+                    <Label htmlFor={`project-${project.id}-description`}>Description</Label>
+                    <Input
+                        id={`project-${project.id}-description`}
+                        value={data.description}
+                        onChange={(event) => setData('description', event.target.value)}
+                        disabled={processing || !project.canUpdate || isArchived}
+                        placeholder="Optional context"
+                    />
+                    <InputError message={errors.description} />
+                </div>
+                <div>
+                    <Label htmlFor={`project-${project.id}-color`}>Color</Label>
+                    <Input
+                        id={`project-${project.id}-color`}
+                        type="color"
+                        value={data.color}
+                        onChange={(event) => setData('color', event.target.value)}
+                        disabled={processing || !project.canUpdate || isArchived}
+                        className="h-10 w-20 p-1"
+                    />
+                    <InputError message={errors.color} />
+                </div>
+                <div className="md:col-span-3">
+                    <Button type="submit" variant="secondary" disabled={processing || !project.canUpdate || isArchived}>
+                        {processing && <LoaderCircle className="size-4 animate-spin" />}
+                        Save project
+                    </Button>
+                </div>
+            </form>
+        </section>
     );
 }
 
-function CanvasFormCard({ project, isArchived }: { project: Project; isArchived: boolean }) {
+function NewProjectCard({ currentWorkspaceId, canCreateProjects }: { currentWorkspaceId?: string; canCreateProjects: boolean }) {
+    const { data, setData, post, processing, errors, reset } = useForm<ProjectForm>({
+        name: '',
+        description: '',
+        color: '#2563ff',
+    });
+
+    const submit: FormEventHandler = (event) => {
+        event.preventDefault();
+
+        if (!currentWorkspaceId) {
+            return;
+        }
+
+        post(route('workspaces.projects.store', currentWorkspaceId), {
+            preserveScroll: true,
+            onSuccess: () => reset('name', 'description'),
+        });
+    };
+
+    return (
+        <form id="new-project" className="rounded-2xl border border-[#e4e0dc] bg-[#fbfaf9] p-5" onSubmit={submit}>
+            <h2 className="text-lg font-medium">New project</h2>
+            <p className="mt-1 text-sm text-[#7a746f]">Group canvases by client, campaign, or product.</p>
+
+            <div className="mt-5 grid gap-4">
+                <div>
+                    <Label htmlFor="project-name">Project name</Label>
+                    <Input
+                        id="project-name"
+                        value={data.name}
+                        onChange={(event) => setData('name', event.target.value)}
+                        disabled={processing || !canCreateProjects}
+                        required
+                        placeholder="Client website redesign"
+                    />
+                    <InputError message={errors.name} />
+                </div>
+                <div>
+                    <Label htmlFor="project-description">Description</Label>
+                    <Input
+                        id="project-description"
+                        value={data.description}
+                        onChange={(event) => setData('description', event.target.value)}
+                        disabled={processing || !canCreateProjects}
+                        placeholder="Optional context"
+                    />
+                    <InputError message={errors.description} />
+                </div>
+                <Button type="submit" disabled={processing || !canCreateProjects || !currentWorkspaceId}>
+                    {processing ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                    Create project
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+function NewCanvasCard({ project }: { project: Project }) {
     const { data, setData, post, processing, errors, reset } = useForm<CanvasForm>({
         title: '',
         source_url: '',
     });
+    const disabled = processing || !project.canCreateCanvas || project.archivedAt !== null;
 
     const createCanvas: FormEventHandler = (event) => {
         event.preventDefault();
@@ -367,41 +461,57 @@ function CanvasFormCard({ project, isArchived }: { project: Project; isArchived:
         });
     };
 
-    const disabled = processing || !project.canCreateCanvas || isArchived;
-
     return (
-        <form className="mt-4 grid gap-3" onSubmit={createCanvas}>
-            <div className="grid gap-2">
-                <Label htmlFor={`canvas-${project.id}-source-url`}>Website URL</Label>
-                <Input
-                    id={`canvas-${project.id}-source-url`}
-                    value={data.source_url}
-                    onChange={(event) => setData('source_url', event.target.value)}
-                    disabled={disabled}
-                    required
-                    placeholder="https://example.com"
-                />
-                <InputError message={errors.source_url} />
+        <form id="new-canvas" className="rounded-2xl border border-[#e4e0dc] bg-white p-5 shadow-sm" onSubmit={createCanvas}>
+            <h2 className="text-lg font-medium">New canvas</h2>
+            <p className="mt-1 text-sm text-[#7a746f]">Create the next website review in {project.name}.</p>
+
+            <div className="mt-5 grid gap-4">
+                <div>
+                    <Label htmlFor={`canvas-${project.id}-source-url`}>Website URL</Label>
+                    <Input
+                        id={`canvas-${project.id}-source-url`}
+                        value={data.source_url}
+                        onChange={(event) => setData('source_url', event.target.value)}
+                        disabled={disabled}
+                        required
+                        placeholder="https://example.com"
+                    />
+                    <InputError message={errors.source_url} />
+                </div>
+                <div>
+                    <Label htmlFor={`canvas-${project.id}-title`}>Canvas title</Label>
+                    <Input
+                        id={`canvas-${project.id}-title`}
+                        value={data.title}
+                        onChange={(event) => setData('title', event.target.value)}
+                        disabled={disabled}
+                        placeholder="Optional; defaults to website host"
+                    />
+                    <InputError message={errors.title} />
+                </div>
+                <Button type="submit" disabled={disabled}>
+                    {processing ? <LoaderCircle className="size-4 animate-spin" /> : <Plus className="size-4" />}
+                    Create canvas
+                </Button>
             </div>
-
-            <div className="grid gap-2">
-                <Label htmlFor={`canvas-${project.id}-title`}>Canvas title</Label>
-                <Input
-                    id={`canvas-${project.id}-title`}
-                    value={data.title}
-                    onChange={(event) => setData('title', event.target.value)}
-                    disabled={disabled}
-                    placeholder="Optional; defaults to website host"
-                />
-                <InputError message={errors.title} />
-            </div>
-
-            {!project.canCreateCanvas && <p className="text-muted-foreground text-sm">Your current role cannot create canvases in this project.</p>}
-
-            <Button type="submit" variant="outline" disabled={disabled}>
-                {processing ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                Create canvas
-            </Button>
         </form>
     );
+}
+
+function hostFromUrl(url: string) {
+    try {
+        return new URL(url).host;
+    } catch {
+        return url;
+    }
+}
+
+function initials(name: string) {
+    return name
+        .split(' ')
+        .map((part) => part[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
 }

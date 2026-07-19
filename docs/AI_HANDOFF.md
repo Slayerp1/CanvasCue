@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-19 13:58 Asia/Kolkata
+**Last updated:** 2026-07-19 14:15 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -353,6 +353,12 @@ Open the Laravel URL, not the Vite URL.
   - review shell now explicitly says external website preview is not enabled yet when the target cannot render in the local fixture iframe path
   - added an “Open target site in new tab” fallback button using the saved normalized URL
   - empty draft-anchor copy now explains that anchored comments require a renderable local fixture, hardened proxy, or browser extension
+- Added a Pastel-inspired dashboard home UI:
+  - replaced the dark starter dashboard shell with an original light workspace home layout
+  - left navigation includes Home, New activity, Archive, Search, Projects, local alpha progress, and user identity
+  - main area prioritizes a canvas card grid and a prominent “New canvas” action
+  - project editing and project/canvas creation remain available lower on the page
+  - no Pastel assets, branding, private APIs, source code, screenshots, or product text were copied
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
