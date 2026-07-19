@@ -5,9 +5,11 @@ namespace App\Notifications;
 use App\Models\CommentThread;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
-class CommentThreadActivityNotification extends Notification
+class CommentThreadActivityNotification extends Notification implements ShouldBroadcastNow
 {
     use Queueable;
 
@@ -26,7 +28,7 @@ class CommentThreadActivityNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['database', 'broadcast'];
     }
 
     /**
@@ -45,6 +47,11 @@ class CommentThreadActivityNotification extends Notification
             'label' => $this->labelFor($this->eventType),
             'properties' => $this->safeProperties(),
         ];
+    }
+
+    public function toBroadcast(object $notifiable): BroadcastMessage
+    {
+        return new BroadcastMessage($this->toArray($notifiable));
     }
 
     private function labelFor(string $eventType): string

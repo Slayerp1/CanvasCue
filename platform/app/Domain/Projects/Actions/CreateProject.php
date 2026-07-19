@@ -26,12 +26,12 @@ class CreateProject
 
         if ($visibility === Project::VISIBILITY_RESTRICTED) {
             $memberIds = $data['member_ids'] ?? [];
-            
+
             // Convert public IDs to internal user IDs
             $userIds = empty($memberIds) ? [] : User::whereIn('public_id', $memberIds)->pluck('id')->toArray();
-            
+
             // Ensure the creator always has access to their own restricted project
-            if (!in_array($creator->id, $userIds, true)) {
+            if (! in_array($creator->id, $userIds, true)) {
                 $userIds[] = $creator->id;
             }
 

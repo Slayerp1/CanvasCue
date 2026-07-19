@@ -530,7 +530,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 1. (Complete) Build setup helper and stub Playwright tests.
 2. (Complete) Add restricted project membership table and tests before exposing restricted project visibility.
 3. (Complete) Expose restricted project visibility in the UI and test permissions.
-4. Add real-time broadcasting for comment/thread/notification changes using Reverb private channels.
+4. (Complete) Add real-time broadcasting for comment/thread/notification changes using Reverb private channels.
 5. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 6. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
 

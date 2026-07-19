@@ -15,8 +15,23 @@ import {
     type ViewportPreset,
 } from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
-import { Head, Link, useForm } from '@inertiajs/react';
-import { CheckCircle2, FilePlus2, LoaderCircle, MessageSquare, MousePointer2, RefreshCw, Share2, Smartphone, Type, Tag, Smile, Eye, Paperclip, Send } from 'lucide-react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import {
+    CheckCircle2,
+    Eye,
+    FilePlus2,
+    LoaderCircle,
+    MessageSquare,
+    MousePointer2,
+    Paperclip,
+    RefreshCw,
+    Send,
+    Share2,
+    Smartphone,
+    Smile,
+    Tag,
+    Type,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 interface CanvasReviewProps {
@@ -100,6 +115,27 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const canRenderTargetFrame = frameSrc !== null;
 
     useEffect(() => {
+        if (typeof window === 'undefined' || !window.Echo) return;
+
+        const channel = window.Echo.private(`canvas.${canvas.id}`);
+
+        const reloadData = () => {
+            router.reload({ only: ['canvas'] });
+        };
+
+        channel
+            .listen('CommentThreadCreated', reloadData)
+            .listen('CommentThreadUpdated', reloadData)
+            .listen('CommentCreated', reloadData)
+            .listen('CommentUpdated', reloadData)
+            .listen('CommentDeleted', reloadData);
+
+        return () => {
+            window.Echo.leave(`canvas.${canvas.id}`);
+        };
+    }, [canvas.id]);
+
+    useEffect(() => {
         if (canvas.review.highlightedThreadId) {
             setCommentsOpen(true);
         }
@@ -155,11 +191,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
                 const iframeEl = document.querySelector('iframe');
                 const iframeRect = iframeEl ? iframeEl.getBoundingClientRect() : { width: 1, height: 1 };
-                
+
                 // If we didn't get a valid rect from bridge (fallback), use raw coords roughly, or just center of iframe
                 const rect = selection.rect;
-                let x = rect.width ? (rect.x + (rect.width / 2)) / iframeRect.width : 0.5;
-                let y = rect.height ? (rect.y + (rect.height / 2)) / iframeRect.height : 0.5;
+                let x = rect.width ? (rect.x + rect.width / 2) / iframeRect.width : 0.5;
+                let y = rect.height ? (rect.y + rect.height / 2) / iframeRect.height : 0.5;
 
                 const nextDraftAnchor = {
                     normalized: { x: clamp(x, 0, 1), y: clamp(y, 0, 1) },
@@ -172,7 +208,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         title: parsed.title ?? bridgeState.title,
                     },
                     scroll: parsed.scroll ?? bridgeState.scroll,
-                    selection: selection
+                    selection: selection,
                 };
 
                 setDraftAnchor(nextDraftAnchor);
@@ -201,11 +237,14 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     useEffect(() => {
         const iframe = document.querySelector('iframe');
         if (iframe && iframe.contentWindow) {
-            iframe.contentWindow.postMessage({
-                channel: 'canvascue.parent',
-                type: 'mode:change',
-                payload: { mode }
-            }, '*');
+            iframe.contentWindow.postMessage(
+                {
+                    channel: 'canvascue.parent',
+                    type: 'mode:change',
+                    payload: { mode },
+                },
+                '*',
+            );
         }
     }, [mode]);
 
@@ -433,11 +472,15 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     onClick={(e) => e.stopPropagation()}
                                                 >
                                                     <div className="bg-primary ring-background absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4" />
-                                                    <div className="absolute left-6 top-[-20px] w-[340px] rounded-[16px] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)] overflow-hidden border border-[#eaeaea]">
+                                                    <div className="absolute top-[-20px] left-6 w-[340px] overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
                                                         <form onSubmit={submitCommentThread}>
-                                                            <div className="p-1.5 border-b border-[#f1f1f1] bg-[#fdfdfd]">
-                                                                <Button type="submit" variant="default" className="w-full justify-start h-8 text-xs font-medium bg-[#2563ff] hover:bg-[#1a4bce] text-white rounded-xl">
-                                                                    <Type className="size-3.5 mr-2" />
+                                                            <div className="border-b border-[#f1f1f1] bg-[#fdfdfd] p-1.5">
+                                                                <Button
+                                                                    type="submit"
+                                                                    variant="default"
+                                                                    className="h-8 w-full justify-start rounded-xl bg-[#2563ff] text-xs font-medium text-white hover:bg-[#1a4bce]"
+                                                                >
+                                                                    <Type className="mr-2 size-3.5" />
                                                                     Suggest text changes
                                                                 </Button>
                                                             </div>
@@ -446,7 +489,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                     autoFocus
                                                                     value={commentThreadForm.data.body}
                                                                     onChange={(event) => commentThreadForm.setData('body', event.target.value)}
-                                                                    className="w-full min-h-[70px] resize-none border-0 p-1 focus:ring-0 text-[13px] text-gray-700 placeholder:text-gray-400 leading-relaxed"
+                                                                    className="min-h-[70px] w-full resize-none border-0 p-1 text-[13px] leading-relaxed text-gray-700 placeholder:text-gray-400 focus:ring-0"
                                                                     placeholder="Or type your comment here..."
                                                                     onKeyDown={(event) => {
                                                                         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -456,21 +499,35 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                 />
                                                                 <MentionSuggestions
                                                                     suggestions={canvas.review.mentionSuggestions}
-                                                                    onSelect={(token) => commentThreadForm.setData('body', appendMention(commentThreadForm.data.body, token))}
+                                                                    onSelect={(token) =>
+                                                                        commentThreadForm.setData(
+                                                                            'body',
+                                                                            appendMention(commentThreadForm.data.body, token),
+                                                                        )
+                                                                    }
                                                                 />
                                                                 {commentThreadForm.errors.body && (
                                                                     <p className="mt-1 mb-2 text-xs text-red-600">{commentThreadForm.errors.body}</p>
                                                                 )}
-                                                                <div className="flex items-center justify-between mt-2 pt-2 text-[#9ca3af]">
+                                                                <div className="mt-2 flex items-center justify-between pt-2 text-[#9ca3af]">
                                                                     <div className="flex gap-4 px-2">
-                                                                        <Tag className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
-                                                                        <Smile className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
-                                                                        <Eye className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
-                                                                        <Paperclip className="size-4 hover:text-gray-600 cursor-pointer transition-colors" />
+                                                                        <Tag className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
+                                                                        <Smile className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
+                                                                        <Eye className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
+                                                                        <Paperclip className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
                                                                     </div>
                                                                     {commentThreadForm.data.body.trim().length > 0 && (
-                                                                        <Button type="submit" size="sm" className="h-7 px-3 bg-[#2563ff] hover:bg-[#1a4bce] text-white rounded-lg text-xs font-medium transition-all" disabled={commentThreadForm.processing}>
-                                                                            {commentThreadForm.processing ? <LoaderCircle className="size-3 animate-spin mr-1" /> : <Send className="size-3 mr-1" />}
+                                                                        <Button
+                                                                            type="submit"
+                                                                            size="sm"
+                                                                            className="h-7 rounded-lg bg-[#2563ff] px-3 text-xs font-medium text-white transition-all hover:bg-[#1a4bce]"
+                                                                            disabled={commentThreadForm.processing}
+                                                                        >
+                                                                            {commentThreadForm.processing ? (
+                                                                                <LoaderCircle className="mr-1 size-3 animate-spin" />
+                                                                            ) : (
+                                                                                <Send className="mr-1 size-3" />
+                                                                            )}
                                                                             Send
                                                                         </Button>
                                                                     )}
@@ -514,8 +571,6 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         <CountCard label="In review" value={canvas.review.counts.inReview} />
                         <CountCard label="Resolved" value={canvas.review.counts.resolved} />
                     </div>
-
-
 
                     <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
                         <div className="flex items-center justify-between gap-3">
@@ -580,23 +635,32 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
             <footer className="fixed right-0 bottom-0 left-0 z-30 flex h-[60px] items-center justify-between border-t border-[#dfdcda] bg-white px-4 shadow-sm">
                 <div className="flex items-center gap-2">
-                    <span className="grid size-8 place-items-center rounded-full mr-1">
+                    <span className="mr-1 grid size-8 place-items-center rounded-full">
                         <AppLogoIcon className="size-6" />
                     </span>
                     <Button
                         type="button"
                         variant="outline"
-                        className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900"
+                        className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
                         onClick={() => setCommentsOpen((open) => !open)}
                     >
-                        <MessageSquare className="size-4 mr-2" />
+                        <MessageSquare className="mr-2 size-4" />
                         {canvas.review.counts.totalThreads} comments
                     </Button>
-                    <Button type="button" variant="outline" className="h-9 w-9 p-0 rounded-md bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900 grid place-items-center" aria-label="Mobile preview">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="grid h-9 w-9 place-items-center rounded-md border-gray-200 bg-white p-0 text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                        aria-label="Mobile preview"
+                    >
                         <Smartphone className="size-4" />
                     </Button>
-                    <Button type="button" variant="outline" className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900">
-                        <FilePlus2 className="size-4 mr-2" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                    >
+                        <FilePlus2 className="mr-2 size-4" />
                         New version
                     </Button>
                 </div>
@@ -623,7 +687,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         <Button
                             type="button"
                             variant="outline"
-                            className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900"
+                            className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
                             disabled={publicIframeRefreshForm.processing}
                             onClick={() =>
                                 publicIframeRefreshForm.post(route('canvases.review.public-iframe.refresh', canvas.id), {
@@ -631,16 +695,27 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                 })
                             }
                         >
-                            {publicIframeRefreshForm.processing ? <LoaderCircle className="size-4 animate-spin mr-2" /> : <RefreshCw className="size-4 mr-2" />}
+                            {publicIframeRefreshForm.processing ? (
+                                <LoaderCircle className="mr-2 size-4 animate-spin" />
+                            ) : (
+                                <RefreshCw className="mr-2 size-4" />
+                            )}
                             Check preview
                         </Button>
                     )}
-                    <Button type="button" className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773] hover:text-white">
-                        <CheckCircle2 className="size-4 mr-2" />
+                    <Button
+                        type="button"
+                        className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773] hover:text-white"
+                    >
+                        <CheckCircle2 className="mr-2 size-4" />
                         Finish review
                     </Button>
-                    <Button type="button" variant="outline" className="h-9 rounded-md px-3 text-sm bg-white text-gray-700 border-gray-200 hover:bg-gray-50 hover:text-gray-900">
-                        <Share2 className="size-4 mr-2" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                    >
+                        <Share2 className="mr-2 size-4" />
                         Share
                     </Button>
                     <div className="ml-1 grid size-8 place-items-center rounded-full bg-[#4354c8] text-xs font-semibold text-white">CA</div>
@@ -1175,11 +1250,13 @@ function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertibl
             x: anchor.scroll?.x ?? 0,
             y: anchor.scroll?.y ?? 0,
         },
-        selection: anchor.selection ? {
-            rect: anchor.selection.rect,
-            text: anchor.selection.text,
-            selector: anchor.selection.selector
-        } : undefined
+        selection: anchor.selection
+            ? {
+                  rect: anchor.selection.rect,
+                  text: anchor.selection.text,
+                  selector: anchor.selection.selector,
+              }
+            : undefined,
     };
 }
 

@@ -3,6 +3,7 @@
 namespace App\Domain\Projects\Actions;
 
 use App\Models\Project;
+use App\Models\User;
 
 class UpdateProject
 {
@@ -26,12 +27,12 @@ class UpdateProject
         if (isset($data['visibility'])) {
             if ($data['visibility'] === Project::VISIBILITY_RESTRICTED) {
                 $memberIds = $data['member_ids'] ?? [];
-                
+
                 // Convert public IDs to internal user IDs
-                $userIds = empty($memberIds) ? [] : \App\Models\User::whereIn('public_id', $memberIds)->pluck('id')->toArray();
-                
+                $userIds = empty($memberIds) ? [] : User::whereIn('public_id', $memberIds)->pluck('id')->toArray();
+
                 // Always ensure the creator maintains access
-                if (!in_array($project->created_by_user_id, $userIds, true)) {
+                if (! in_array($project->created_by_user_id, $userIds, true)) {
                     $userIds[] = $project->created_by_user_id;
                 }
 

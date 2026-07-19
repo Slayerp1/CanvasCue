@@ -3,7 +3,9 @@
 namespace App\Domain\Comments\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
+use App\Events\CommentCreated;
 use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\User;
@@ -44,6 +46,16 @@ class CreateCommentReply
 
         $this->recordActivity->handle($thread->workspace_id, $author, $comment, 'comment.created', $properties);
         $this->notifyCommentThreadParticipants->handle($thread, $author, 'comment.created', $properties, $mentionedUsers);
+
+        $payload = app(BuildReviewSurfaceState::class)
+            ->commentPayload($comment, null);
+
+        CommentCreated::dispatch(
+            $comment,
+            $thread->public_id,
+            $thread->canvas->public_id,
+            $payload
+        );
 
         return $comment;
     }

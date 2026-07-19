@@ -133,7 +133,7 @@ test('workspace owner can create a restricted project and assign members', funct
         ->assertRedirect(route('dashboard'));
 
     $project = Project::where('name', 'Secret Project')->first();
-    
+
     expect($project->visibility)->toBe(Project::VISIBILITY_RESTRICTED);
     expect($project->members()->count())->toBe(2); // The owner (creator) and the member
     expect($project->members()->where('user_id', $owner->id)->exists())->toBeTrue();

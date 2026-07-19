@@ -423,9 +423,9 @@ function ProjectPanel({ project }: { project: Project }) {
                     </div>
                 </div>
                 {data.visibility === 'restricted' && (
-                    <div className="md:col-span-3 mt-2">
+                    <div className="mt-2 md:col-span-3">
                         <Label>Select Members</Label>
-                        <div className="mt-2 grid grid-cols-2 gap-2 max-h-40 overflow-y-auto rounded-md border border-[#e4e0dc] p-2">
+                        <div className="mt-2 grid max-h-40 grid-cols-2 gap-2 overflow-y-auto rounded-md border border-[#e4e0dc] p-2">
                             {workspaceMembers.map((member) => (
                                 <label key={member.id} className="flex items-center gap-2 text-sm">
                                     <input
@@ -435,7 +435,10 @@ function ProjectPanel({ project }: { project: Project }) {
                                             if (e.target.checked) {
                                                 setData('member_ids', [...data.member_ids, member.id]);
                                             } else {
-                                                setData('member_ids', data.member_ids.filter((id) => id !== member.id));
+                                                setData(
+                                                    'member_ids',
+                                                    data.member_ids.filter((id) => id !== member.id),
+                                                );
                                             }
                                         }}
                                         disabled={processing || !project.canUpdate || isArchived}
@@ -539,7 +542,7 @@ function NewProjectCard({ currentWorkspaceId, canCreateProjects }: { currentWork
                 {data.visibility === 'restricted' && (
                     <div>
                         <Label>Select Members</Label>
-                        <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto rounded-md border border-[#e4e0dc] p-2">
+                        <div className="mt-2 grid max-h-40 grid-cols-1 gap-2 overflow-y-auto rounded-md border border-[#e4e0dc] p-2 sm:grid-cols-2">
                             {workspaceMembers.map((member) => (
                                 <label key={member.id} className="flex items-center gap-2 text-sm">
                                     <input
@@ -549,7 +552,10 @@ function NewProjectCard({ currentWorkspaceId, canCreateProjects }: { currentWork
                                             if (e.target.checked) {
                                                 setData('member_ids', [...data.member_ids, member.id]);
                                             } else {
-                                                setData('member_ids', data.member_ids.filter((id) => id !== member.id));
+                                                setData(
+                                                    'member_ids',
+                                                    data.member_ids.filter((id) => id !== member.id),
+                                                );
                                             }
                                         }}
                                         disabled={processing || !canCreateProjects}

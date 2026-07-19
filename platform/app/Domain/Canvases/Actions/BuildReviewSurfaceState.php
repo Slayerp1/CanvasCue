@@ -99,58 +99,63 @@ class BuildReviewSurfaceState
             ->limit(20)
             ->get()
             ->map(function (CommentThread $thread) use ($viewer): array {
-                $firstComment = $thread->firstComment;
-
-                return [
-                    'id' => $thread->public_id,
-                    'title' => $thread->title,
-                    'status' => $thread->status,
-                    'priority' => $thread->priority ?? 'normal',
-                    'createdAt' => $thread->created_at?->toISOString(),
-                    'creator' => [
-                        'name' => $thread->creator?->name ?? 'Unknown user',
-                    ],
-                    'assignee' => $thread->assignee
-                        ? [
-                            'id' => $thread->assignee->public_id,
-                            'name' => $thread->assignee->name,
-                        ]
-                        : null,
-                    'anchor' => [
-                        'normalized' => [
-                            'x' => (float) data_get($thread->anchor, 'normalized.x', 0),
-                            'y' => (float) data_get($thread->anchor, 'normalized.y', 0),
-                        ],
-                        'viewport' => [
-                            'width' => (int) data_get($thread->anchor, 'viewport.width', 0),
-                            'height' => (int) data_get($thread->anchor, 'viewport.height', 0),
-                        ],
-                        'route' => [
-                            'path' => data_get($thread->anchor, 'route.path'),
-                            'title' => data_get($thread->anchor, 'route.title'),
-                        ],
-                        'scroll' => [
-                            'x' => (int) data_get($thread->anchor, 'scroll.x', 0),
-                            'y' => (int) data_get($thread->anchor, 'scroll.y', 0),
-                        ],
-                    ],
-                    'firstComment' => $firstComment
-                        ? [
-                            'body' => $firstComment->deleted_at !== null ? 'This comment was deleted.' : $firstComment->body,
-                            'authorName' => $firstComment->author?->name ?? 'Unknown user',
-                            'createdAt' => $firstComment->created_at?->toISOString(),
-                            'isDeleted' => $firstComment->deleted_at !== null,
-                        ]
-                        : null,
-                    'comments' => $thread->comments
-                        ->map(fn (Comment $comment): array => $this->commentPayload($comment, $viewer))
-                        ->all(),
-                ];
+                return $this->threadPayload($thread, $viewer);
             })
             ->all();
     }
 
-    private function commentPayload(Comment $comment, ?User $viewer): array
+    public function threadPayload(CommentThread $thread, ?User $viewer): array
+    {
+        $firstComment = $thread->firstComment;
+
+        return [
+            'id' => $thread->public_id,
+            'title' => $thread->title,
+            'status' => $thread->status,
+            'priority' => $thread->priority ?? 'normal',
+            'createdAt' => $thread->created_at?->toISOString(),
+            'creator' => [
+                'name' => $thread->creator?->name ?? 'Unknown user',
+            ],
+            'assignee' => $thread->assignee
+                ? [
+                    'id' => $thread->assignee->public_id,
+                    'name' => $thread->assignee->name,
+                ]
+                : null,
+            'anchor' => [
+                'normalized' => [
+                    'x' => (float) data_get($thread->anchor, 'normalized.x', 0),
+                    'y' => (float) data_get($thread->anchor, 'normalized.y', 0),
+                ],
+                'viewport' => [
+                    'width' => (int) data_get($thread->anchor, 'viewport.width', 0),
+                    'height' => (int) data_get($thread->anchor, 'viewport.height', 0),
+                ],
+                'route' => [
+                    'path' => data_get($thread->anchor, 'route.path'),
+                    'title' => data_get($thread->anchor, 'route.title'),
+                ],
+                'scroll' => [
+                    'x' => (int) data_get($thread->anchor, 'scroll.x', 0),
+                    'y' => (int) data_get($thread->anchor, 'scroll.y', 0),
+                ],
+            ],
+            'firstComment' => $firstComment
+                ? [
+                    'body' => $firstComment->deleted_at !== null ? 'This comment was deleted.' : $firstComment->body,
+                    'authorName' => $firstComment->author?->name ?? 'Unknown user',
+                    'createdAt' => $firstComment->created_at?->toISOString(),
+                    'isDeleted' => $firstComment->deleted_at !== null,
+                ]
+                : null,
+            'comments' => $thread->comments
+                ->map(fn (Comment $comment): array => $this->commentPayload($comment, $viewer))
+                ->all(),
+        ];
+    }
+
+    public function commentPayload(Comment $comment, ?User $viewer): array
     {
         $deleted = $comment->deleted_at !== null;
 

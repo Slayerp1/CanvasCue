@@ -3,7 +3,9 @@
 namespace App\Domain\Comments\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
+use App\Events\CommentThreadCreated;
 use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\User;
@@ -62,7 +64,12 @@ class CreateCommentThread
                 $this->notifyCommentThreadParticipants->handle($thread, $author, 'comment.mentioned', $properties, $mentionedUsers);
             }
 
-            return $thread->load('comments');
+            $payload = app(BuildReviewSurfaceState::class)
+                ->threadPayload($thread->load('comments'), null);
+
+            CommentThreadCreated::dispatch($thread, $canvas->public_id, $payload);
+
+            return $thread;
         });
     }
 
