@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Static Basic Fixture</title>
+        <style>
+            body {
+                margin: 0;
+                font-family: system-ui, sans-serif;
+                line-height: 1.5;
+            }
+            header,
+            section,
+            footer {
+                padding: 32px;
+            }
+            header {
+                background: #111827;
+                color: white;
+            }
+            .hero {
+                min-height: 520px;
+                background: linear-gradient(135deg, #fef3c7, #dbeafe);
+            }
+            .cards {
+                display: grid;
+                gap: 16px;
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            }
+            .card {
+                border: 1px solid #d1d5db;
+                border-radius: 12px;
+                padding: 16px;
+            }
+            a,
+            button,
+            input {
+                font: inherit;
+            }
+        </style>
+    </head>
+    <body>
+        <header>
+            <h1>Static Basic Fixture</h1>
+            <p>Used to verify Browse mode navigation, scrolling, forms, and Comment mode click interception.</p>
+            <nav>
+                <a href="#content">Jump to content</a>
+            </nav>
+        </header>
+        <section class="hero">
+            <h2>Hero area</h2>
+            <p>This large section creates scrollable content for viewport and anchor tests.</p>
+            <button type="button" data-fixture-action="primary">Synthetic button</button>
+        </section>
+        <section id="content">
+            <h2>Content cards</h2>
+            <div class="cards">
+                <article class="card">
+                    <h3>Design</h3>
+                    <p>Comment targets should include headings, paragraphs, and cards.</p>
+                </article>
+                <article class="card">
+                    <h3>Development</h3>
+                    <p>Links and buttons should work in Browse mode only.</p>
+                </article>
+                <article class="card">
+                    <h3>Review</h3>
+                    <p>Comment mode should place overlay pins without activating elements.</p>
+                </article>
+            </div>
+        </section>
+        <section>
+            <h2>Form controls</h2>
+            <label>
+                Synthetic email
+                <input type="email" value="fixture@example.test" />
+            </label>
+        </section>
+        <footer>End of static fixture.</footer>
+    </body>
+</html>

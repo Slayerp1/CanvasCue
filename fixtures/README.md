@@ -17,3 +17,5 @@ Planned fixture coverage:
 - authenticated-site fallback for the browser extension
 
 See `REVIEW_SURFACE_FIXTURES.md` for the Phase 3 fixture contract required before direct iframe loading is enabled.
+
+The first runnable fixture server lives in `review-surface/`.

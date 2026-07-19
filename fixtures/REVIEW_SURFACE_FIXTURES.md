@@ -1,6 +1,6 @@
 # Review Surface Fixture Plan
 
-**Status:** Phase 3 planning contract; fixture servers not implemented yet.
+**Status:** Phase 3 planning contract; first local fixture server implemented in `fixtures/review-surface/`.
 
 CanvasCue must prove review-surface behavior against deterministic local targets before embedding arbitrary user websites. These fixtures must contain synthetic content only.
 
