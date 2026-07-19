@@ -31,6 +31,8 @@ export interface SharedData {
     canvasCount?: number;
     canvasFilter?: 'active' | 'archived' | 'all';
     canCreateProjects?: boolean;
+    activities?: Activity[];
+    activityCount?: number;
     [key: string]: unknown;
 }
 
@@ -77,6 +79,18 @@ export interface Canvas {
     createdAt: string | null;
     canArchive: boolean;
     canRestore: boolean;
+}
+
+export interface Activity {
+    id: string;
+    eventType: string;
+    label: string;
+    createdAt: string | null;
+    actor: {
+        name: string;
+        email: string;
+    } | null;
+    properties: Record<string, string | number | boolean | null>;
 }
 
 export interface CanvasDetail {

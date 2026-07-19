@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Projects\ProjectController;
@@ -12,6 +13,7 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('activity', ActivityController::class)->name('activity');
     Route::get('canvases/{canvas:public_id}', [CanvasController::class, 'show'])->name('canvases.show');
     Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
     Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');

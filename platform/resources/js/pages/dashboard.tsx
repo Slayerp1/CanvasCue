@@ -69,10 +69,10 @@ export default function Dashboard() {
                     </div>
 
                     <nav className="mt-9 grid gap-2 text-[15px]">
-                        <SidebarItem icon={Home} label="Home" active />
-                        <SidebarItem icon={Bell} label="New activity" />
-                        <SidebarItem icon={Archive} label="Archive" />
-                        <SidebarItem icon={Search} label="Search" />
+                        <SidebarItem icon={Home} label="Home" href={route('dashboard')} active />
+                        <SidebarItem icon={Bell} label="New activity" href={route('activity')} />
+                        <SidebarItem icon={Archive} label="Archive" href={route('dashboard', { canvas_filter: 'archived' })} />
+                        <SidebarItem icon={Search} label="Search" href={route('dashboard')} />
                     </nav>
 
                     <div className="mt-8">
@@ -210,12 +210,12 @@ export default function Dashboard() {
     );
 }
 
-function SidebarItem({ icon: Icon, label, active = false }: { icon: typeof Home; label: string; active?: boolean }) {
+function SidebarItem({ icon: Icon, label, href, active = false }: { icon: typeof Home; label: string; href: string; active?: boolean }) {
     return (
-        <div className={`flex items-center gap-3 rounded-lg px-4 py-3 ${active ? 'bg-[#e9e7e5]' : 'text-[#4b4642] hover:bg-white'}`}>
+        <Link href={href} className={`flex items-center gap-3 rounded-lg px-4 py-3 ${active ? 'bg-[#e9e7e5]' : 'text-[#4b4642] hover:bg-white'}`}>
             <Icon className="size-5" />
             <span>{label}</span>
-        </div>
+        </Link>
     );
 }
 
