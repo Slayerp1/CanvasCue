@@ -99,6 +99,47 @@ export interface CanvasDetail {
     renderJobs: RenderJob[];
 }
 
+export interface CanvasReview {
+    id: string;
+    title: string;
+    status: string;
+    sourceUrl: string;
+    normalizedUrl: string;
+    project: {
+        id: string;
+        name: string;
+    };
+    workspace: {
+        id: string;
+        name: string;
+    };
+    review: {
+        mode: 'browse' | 'comment';
+        viewport: 'desktop' | 'tablet' | 'mobile';
+        target: {
+            strategy: string;
+            status: string;
+            message: string | null;
+            finalUrl: string | null;
+        };
+        counts: {
+            totalThreads: number;
+            active: number;
+            inProgress: number;
+            inReview: number;
+            resolved: number;
+        };
+        viewportPresets: ViewportPreset[];
+    };
+}
+
+export interface ViewportPreset {
+    id: 'desktop' | 'tablet' | 'mobile';
+    label: string;
+    width: number;
+    height: number;
+}
+
 export interface RenderJob {
     id: string;
     type: string;

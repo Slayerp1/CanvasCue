@@ -1,0 +1,155 @@
+import { Button } from '@/components/ui/button';
+import { type CanvasReview, type ViewportPreset } from '@/types';
+import { Head, Link } from '@inertiajs/react';
+import { MessageSquare, MousePointer2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+
+interface CanvasReviewProps {
+    canvas: CanvasReview;
+}
+
+type ReviewMode = 'browse' | 'comment';
+
+export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
+    const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
+    const [viewport, setViewport] = useState<ViewportPreset>(
+        canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
+    );
+
+    const frameStyle = useMemo(
+        () => ({
+            width: `${viewport.width}px`,
+            height: `${viewport.height}px`,
+            maxWidth: '100%',
+        }),
+        [viewport],
+    );
+
+    return (
+        <div className="bg-background text-foreground flex min-h-screen flex-col">
+            <Head title={`Review ${canvas.title}`} />
+
+            <header className="border-sidebar-border/70 flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                <div className="min-w-0">
+                    <div className="text-muted-foreground truncate text-xs">
+                        {canvas.workspace.name} / {canvas.project.name}
+                    </div>
+                    <h1 className="truncate text-base font-semibold">{canvas.title}</h1>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={route('canvases.show', canvas.id)}>Canvas details</Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={route('dashboard')}>Dashboard</Link>
+                    </Button>
+                </div>
+            </header>
+
+            <main className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_360px]">
+                <section className="bg-muted/30 flex min-w-0 flex-col">
+                    <div className="border-sidebar-border/70 bg-background flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                            {canvas.review.viewportPresets.map((preset) => (
+                                <Button
+                                    key={preset.id}
+                                    type="button"
+                                    size="sm"
+                                    variant={viewport.id === preset.id ? 'default' : 'outline'}
+                                    onClick={() => setViewport(preset)}
+                                >
+                                    {preset.label}
+                                    <span className="text-xs opacity-70">
+                                        {preset.width}×{preset.height}
+                                    </span>
+                                </Button>
+                            ))}
+                        </div>
+                        <div className="text-muted-foreground text-sm">
+                            Target status: <span className="font-medium uppercase">{canvas.review.target.status}</span>
+                        </div>
+                    </div>
+
+                    <div className="flex flex-1 overflow-auto p-4">
+                        <div className="bg-background mx-auto rounded-xl border shadow-sm" style={frameStyle}>
+                            <div className="flex h-full flex-col">
+                                <div className="border-sidebar-border/70 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm">
+                                    <div className="min-w-0 truncate">
+                                        <span className="text-muted-foreground">Target:</span>{' '}
+                                        <span className="break-all">{canvas.review.target.finalUrl ?? canvas.normalizedUrl}</span>
+                                    </div>
+                                    <div className="rounded-full border px-2 py-1 text-xs capitalize">{mode} mode</div>
+                                </div>
+
+                                <div className="relative grid flex-1 place-items-center p-8 text-center">
+                                    <div className="max-w-lg">
+                                        <div className="mx-auto grid size-12 place-items-center rounded-full border">
+                                            {mode === 'browse' ? <MousePointer2 className="size-5" /> : <MessageSquare className="size-5" />}
+                                        </div>
+                                        <h2 className="mt-4 text-xl font-semibold">Review surface shell</h2>
+                                        <p className="text-muted-foreground mt-2 text-sm">
+                                            Direct iframe/proxy loading is intentionally disabled in this slice. The next Phase 3 work will add
+                                            compatibility detection and a target bridge after fixture coverage is in place.
+                                        </p>
+                                        {canvas.review.target.message && (
+                                            <p className="text-muted-foreground mt-3 rounded-md border p-3 text-sm">{canvas.review.target.message}</p>
+                                        )}
+                                    </div>
+
+                                    {mode === 'comment' && (
+                                        <div className="border-primary/50 bg-primary/5 pointer-events-none absolute inset-0 rounded-b-xl border-2 border-dashed">
+                                            <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
+                                                Comment overlay intercepting clicks
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <aside className="border-sidebar-border/70 bg-background border-t p-4 lg:border-t-0 lg:border-l">
+                    <div className="flex items-center justify-between gap-3">
+                        <div>
+                            <h2 className="font-semibold">Comments</h2>
+                            <p className="text-muted-foreground text-sm">{canvas.review.counts.totalThreads} threads</p>
+                        </div>
+                        <div className="flex rounded-lg border p-1">
+                            <Button type="button" size="sm" variant={mode === 'browse' ? 'default' : 'ghost'} onClick={() => setMode('browse')}>
+                                Browse
+                            </Button>
+                            <Button type="button" size="sm" variant={mode === 'comment' ? 'default' : 'ghost'} onClick={() => setMode('comment')}>
+                                Comment
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+                        <CountCard label="Active" value={canvas.review.counts.active} />
+                        <CountCard label="In progress" value={canvas.review.counts.inProgress} />
+                        <CountCard label="In review" value={canvas.review.counts.inReview} />
+                        <CountCard label="Resolved" value={canvas.review.counts.resolved} />
+                    </div>
+
+                    <div className="border-sidebar-border/70 mt-6 rounded-lg border border-dashed p-4">
+                        <h3 className="font-medium">No comment threads yet</h3>
+                        <p className="text-muted-foreground mt-2 text-sm">
+                            Phase 4 will add anchored threads, replies, statuses, assignment, and deep links. This shell keeps the layout and mode
+                            controls ready for that work.
+                        </p>
+                    </div>
+                </aside>
+            </main>
+        </div>
+    );
+}
+
+function CountCard({ label, value }: { label: string; value: number }) {
+    return (
+        <div className="border-sidebar-border/70 rounded-lg border p-3">
+            <div className="text-muted-foreground text-xs">{label}</div>
+            <div className="mt-1 text-lg font-semibold">{value}</div>
+        </div>
+    );
+}

@@ -68,12 +68,58 @@ test('authorized user can view canvas placeholder page', function () {
         );
 });
 
+test('authorized user can view review surface shell', function () {
+    [$workspace, $project, $canvas, $owner] = createVisibleCanvas();
+    RenderJob::factory()->create([
+        'workspace_id' => $workspace->id,
+        'canvas_id' => $canvas->id,
+        'type' => RenderJob::TYPE_THUMBNAIL,
+        'status' => RenderJob::STATUS_SUCCEEDED,
+        'target_url' => 'https://example.com/',
+        'result' => [
+            'final_url' => 'https://example.com/final',
+            'title' => 'Example',
+            'timing_ms' => 120,
+        ],
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->get(route('canvases.review', $canvas->public_id))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->component('canvases/review')
+            ->where('canvas.title', 'Homepage Review')
+            ->where('canvas.normalizedUrl', 'https://example.com/')
+            ->where('canvas.project.name', $project->name)
+            ->where('canvas.workspace.name', $workspace->name)
+            ->where('canvas.review.mode', 'browse')
+            ->where('canvas.review.viewport', 'desktop')
+            ->where('canvas.review.target.strategy', 'direct_iframe_pending')
+            ->where('canvas.review.target.status', RenderJob::STATUS_SUCCEEDED)
+            ->where('canvas.review.target.finalUrl', 'https://example.com/final')
+            ->where('canvas.review.counts.totalThreads', 0)
+            ->where('canvas.review.viewportPresets.0.id', 'desktop')
+            ->where('canvas.review.viewportPresets.1.id', 'tablet')
+            ->where('canvas.review.viewportPresets.2.id', 'mobile')
+        );
+});
+
 test('reviewer can view canvas placeholder page', function () {
     [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_REVIEWER);
 
     $this
         ->actingAs($reviewer)
         ->get(route('canvases.show', $canvas->public_id))
+        ->assertOk();
+});
+
+test('reviewer can view review surface shell', function () {
+    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_REVIEWER);
+
+    $this
+        ->actingAs($reviewer)
+        ->get(route('canvases.review', $canvas->public_id))
         ->assertOk();
 });
 
@@ -84,5 +130,15 @@ test('outsider cannot view canvas placeholder page', function () {
     $this
         ->actingAs($outsider)
         ->get(route('canvases.show', $canvas->public_id))
+        ->assertForbidden();
+});
+
+test('outsider cannot view review surface shell', function () {
+    [, , $canvas] = createVisibleCanvas();
+    $outsider = User::factory()->create();
+
+    $this
+        ->actingAs($outsider)
+        ->get(route('canvases.review', $canvas->public_id))
         ->assertForbidden();
 });

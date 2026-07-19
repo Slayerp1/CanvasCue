@@ -66,6 +66,62 @@ class CanvasController extends Controller
         ]);
     }
 
+    public function review(Request $request, Canvas $canvas): Response
+    {
+        Gate::forUser($request->user())->authorize('view', $canvas);
+
+        $canvas->load([
+            'project:id,public_id,name',
+            'workspace:id,public_id,name',
+            'renderJobs' => fn ($query) => $query
+                ->latest()
+                ->limit(1)
+                ->select(['id', 'public_id', 'canvas_id', 'type', 'status', 'target_url', 'error_code', 'safe_message', 'result', 'created_at', 'started_at', 'finished_at']),
+        ]);
+
+        $latestRenderJob = $canvas->renderJobs->first();
+
+        return Inertia::render('canvases/review', [
+            'canvas' => [
+                'id' => $canvas->public_id,
+                'title' => $canvas->title,
+                'status' => $canvas->status,
+                'sourceUrl' => $canvas->source_url,
+                'normalizedUrl' => $canvas->normalized_url,
+                'project' => [
+                    'id' => $canvas->project->public_id,
+                    'name' => $canvas->project->name,
+                ],
+                'workspace' => [
+                    'id' => $canvas->workspace->public_id,
+                    'name' => $canvas->workspace->name,
+                ],
+                'review' => [
+                    'mode' => 'browse',
+                    'viewport' => 'desktop',
+                    'target' => [
+                        'strategy' => 'direct_iframe_pending',
+                        'status' => $latestRenderJob?->status ?? 'not_checked',
+                        'message' => $latestRenderJob?->safe_message,
+                        'finalUrl' => $latestRenderJob?->result['final_url'] ?? null,
+                    ],
+                    'counts' => [
+                        'totalThreads' => 0,
+                        'active' => 0,
+                        'inProgress' => 0,
+                        'inReview' => 0,
+                        'resolved' => 0,
+                    ],
+                    'viewportPresets' => [
+                        ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
+                        ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
+                        ['id' => 'mobile', 'label' => 'Mobile', 'width' => 390, 'height' => 844],
+                    ],
+                ],
+            ],
+        ]);
+    }
+
     public function store(
         StoreCanvasRequest $request,
         Project $project,

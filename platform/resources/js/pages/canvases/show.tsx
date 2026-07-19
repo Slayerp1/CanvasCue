@@ -31,9 +31,14 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                             Review surface placeholder. Target loading, Browse/Comment modes, and annotation overlay come next.
                         </p>
                     </div>
-                    <Button asChild variant="outline">
-                        <Link href={route('dashboard')}>Back to dashboard</Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button asChild>
+                            <Link href={route('canvases.review', canvas.id)}>Open review shell</Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                            <Link href={route('dashboard')}>Back to dashboard</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-3">

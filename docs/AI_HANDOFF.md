@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-18 20:51 Asia/Kolkata
+**Last updated:** 2026-07-19 10:04 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -12,7 +12,7 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
 
-Phase 2 has started with canvas model/schema/policy foundation, deterministic SSRF-safe URL validation, safe dashboard website-canvas creation, guarded target HTTP redirect revalidation, canvas archive/restore dashboard controls, Laravel-side renderer job contract/model, guarded render job lifecycle actions, Laravel-side safe thumbnail render probing, retry scheduling for failed retryable render jobs, and a read-only canvas detail placeholder route.
+Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, and an empty comment panel. Target iframe/proxy loading and bridge behavior are intentionally still deferred.
 
 The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
 
@@ -219,6 +219,17 @@ Open the Laravel URL, not the Vite URL.
   - last safe error code/message are preserved for audit while the job waits for retry
   - `RenderJob::readyToRun()` scope returns queued jobs whose `available_at` has arrived
   - feature tests cover retry scheduling, backoff, invalid retry attempts, and ready-job query behavior
+- Started Phase 3 review surface shell:
+  - `GET /canvases/{canvas:public_id}/review`
+  - authorized `CanvasController@review`
+  - `resources/js/pages/canvases/review.tsx`
+  - canvas detail page links to the review shell
+  - review shell has Browse/Comment mode toggles
+  - review shell has desktop/tablet/mobile viewport presets
+  - target status/final URL are derived from the latest render job when present
+  - comment panel shows empty status counts and no-thread placeholder
+  - no iframe, proxy, target bridge, or comment persistence is implemented in this slice
+  - feature tests cover owner access, reviewer access, outsider denial, and review props
 - Fixed Laravel starter quality gate:
   - Pint formatting
   - `withoutVite()` in base test case
@@ -241,7 +252,7 @@ npm run build
 Result:
 
 - Pint passed and formatted PHP code
-- 117 PHP tests passed, 436 assertions
+- 120 PHP tests passed, 474 assertions
 - Prettier write/check passed
 - TypeScript check passed
 - Vite production build passed
@@ -251,7 +262,7 @@ Note: `npm ci` reported starter dependency audit issues: 20 vulnerabilities. Do 
 
 ## Active Phase
 
-Phase 2 has started, but Phase 0 supporting-service work is not fully complete and Phase 1 restricted project membership is still deferred.
+Phase 3 has started, but Phase 0 supporting-service work is not fully complete, Phase 1 restricted project membership is still deferred, and Phase 2 quota enforcement is still deferred.
 
 Do not mark Phase 0 complete yet because supporting services are not fully installed/enabled:
 
@@ -263,7 +274,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 
 ## Next Recommended Task
 
-1. Add review surface shell route/page with Browse/Comment mode UI placeholders.
+1. Add direct iframe compatibility detection placeholder and fixture-site plan before embedding arbitrary targets.
 2. Add restricted project membership table and tests before exposing restricted project visibility.
 3. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
 4. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
@@ -272,7 +283,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 ## Known Limitations
 
 - Some starter auth/settings UI remains.
-- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, safe canvas creation UI, guarded target redirect validation, canvas archive/restore controls, Laravel render job contract/model, render job lifecycle actions, safe thumbnail render probing, render job retry scheduling, and canvas detail placeholder are implemented.
+- Workspace tenancy foundation, workspace authorization policy, project backend foundation, project creation UI, project edit/archive/restore controls, canvas backend foundation, URL safety foundation, safe canvas creation UI, guarded target redirect validation, canvas archive/restore controls, Laravel render job contract/model, render job lifecycle actions, safe thumbnail render probing, render job retry scheduling, canvas detail placeholder, and review shell placeholder are implemented.
 - Existing login/register/settings are starter-kit behavior.
 - Workspace tables and automatic personal workspace creation exist.
 - Project table/model/policy and creation/edit/archive/restore UI exist.
@@ -281,6 +292,7 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - `render_jobs` records are queued on safe canvas creation and have Laravel-side lifecycle/probe/retry actions, but no external Playwright worker consumes them yet.
 - Any future server-side target fetch must use `TargetHttpClient` or an equivalently tested guard; do not use raw `Http::get()`/Guzzle for target URLs.
 - No comments exist yet.
+- Review shell exists, but target iframe/proxy loading, route observation, bridge protocol, anchored comments, and real-time behavior are not implemented yet.
 - The dev server process may still be running in the current Codex session; if ports are busy, stop the old process or use the existing browser at `http://127.0.0.1:8000`.
 
 ## Required Handoff Update Rule
