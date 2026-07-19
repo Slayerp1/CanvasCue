@@ -74,6 +74,24 @@ class User extends Authenticatable
         return $this->hasMany(Canvas::class, 'created_by_user_id');
     }
 
+    /** @return HasMany<CommentThread, User> */
+    public function createdCommentThreads(): HasMany
+    {
+        return $this->hasMany(CommentThread::class, 'created_by_user_id');
+    }
+
+    /** @return HasMany<CommentThread, User> */
+    public function assignedCommentThreads(): HasMany
+    {
+        return $this->hasMany(CommentThread::class, 'assigned_to_user_id');
+    }
+
+    /** @return HasMany<Comment, User> */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class, 'author_user_id');
+    }
+
     public function belongsToWorkspace(Workspace $workspace): bool
     {
         return $this->workspaceMemberships()

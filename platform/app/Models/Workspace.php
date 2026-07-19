@@ -73,6 +73,18 @@ class Workspace extends Model
         return $this->hasMany(RenderJob::class);
     }
 
+    /** @return HasMany<CommentThread, Workspace> */
+    public function commentThreads(): HasMany
+    {
+        return $this->hasMany(CommentThread::class);
+    }
+
+    /** @return HasMany<Comment, Workspace> */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
     public function hasMember(User $user): bool
     {
         return $this->members()

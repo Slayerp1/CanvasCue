@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\CommentFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
+
+class Comment extends Model
+{
+    /** @use HasFactory<CommentFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'public_id',
+        'workspace_id',
+        'comment_thread_id',
+        'author_user_id',
+        'body',
+        'metadata',
+        'edited_at',
+        'deleted_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'metadata' => 'array',
+            'edited_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Comment $comment): void {
+            $comment->public_id ??= (string) Str::ulid();
+            $comment->metadata ??= [];
+        });
+    }
+
+    /** @return BelongsTo<Workspace, Comment> */
+    public function workspace(): BelongsTo
+    {
+        return $this->belongsTo(Workspace::class);
+    }
+
+    /** @return BelongsTo<CommentThread, Comment> */
+    public function thread(): BelongsTo
+    {
+        return $this->belongsTo(CommentThread::class, 'comment_thread_id');
+    }
+
+    /** @return BelongsTo<User, Comment> */
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'author_user_id');
+    }
+}

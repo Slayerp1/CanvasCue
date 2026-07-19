@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Domain\Comments\Actions;
+
+use App\Models\Canvas;
+use App\Models\CommentThread;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+class CreateCommentThread
+{
+    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null): CommentThread
+    {
+        $canvas->loadMissing('project');
+        $normalizedAnchor = $this->normalizeAnchor($anchor);
+        $body = trim($body);
+
+        if ($body === '') {
+            throw new InvalidArgumentException('Comment body is required.');
+        }
+
+        return DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title): CommentThread {
+            $thread = CommentThread::query()->create([
+                'workspace_id' => $canvas->workspace_id,
+                'project_id' => $canvas->project_id,
+                'canvas_id' => $canvas->id,
+                'created_by_user_id' => $author->id,
+                'status' => CommentThread::STATUS_OPEN,
+                'title' => $title ? trim($title) : null,
+                'anchor' => $normalizedAnchor,
+            ]);
+
+            $thread->comments()->create([
+                'workspace_id' => $canvas->workspace_id,
+                'author_user_id' => $author->id,
+                'body' => $body,
+                'metadata' => [
+                    'kind' => 'thread_initial_comment',
+                ],
+            ]);
+
+            return $thread->load('comments');
+        });
+    }
+
+    private function normalizeAnchor(array $anchor): array
+    {
+        $x = data_get($anchor, 'normalized.x');
+        $y = data_get($anchor, 'normalized.y');
+        $viewportWidth = data_get($anchor, 'viewport.width');
+        $viewportHeight = data_get($anchor, 'viewport.height');
+
+        if (! is_numeric($x) || ! is_numeric($y) || ! is_numeric($viewportWidth) || ! is_numeric($viewportHeight)) {
+            throw new InvalidArgumentException('Anchor normalized coordinates and viewport are required.');
+        }
+
+        return [
+            'schemaVersion' => 1,
+            'strategy' => 'viewport_normalized',
+            'normalized' => [
+                'x' => $this->clampCoordinate((float) $x),
+                'y' => $this->clampCoordinate((float) $y),
+            ],
+            'viewport' => [
+                'width' => max(1, (int) round((float) $viewportWidth)),
+                'height' => max(1, (int) round((float) $viewportHeight)),
+            ],
+            'route' => [
+                'path' => is_string(data_get($anchor, 'route.path')) ? data_get($anchor, 'route.path') : null,
+                'title' => is_string(data_get($anchor, 'route.title')) ? data_get($anchor, 'route.title') : null,
+            ],
+            'scroll' => [
+                'x' => max(0, (int) round((float) (data_get($anchor, 'scroll.x') ?? 0))),
+                'y' => max(0, (int) round((float) (data_get($anchor, 'scroll.y') ?? 0))),
+            ],
+        ];
+    }
+
+    private function clampCoordinate(float $value): float
+    {
+        return round(min(max($value, 0), 1), 4);
+    }
+}

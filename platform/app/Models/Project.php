@@ -62,4 +62,10 @@ class Project extends Model
     {
         return $this->hasMany(Canvas::class);
     }
+
+    /** @return HasMany<CommentThread, Project> */
+    public function commentThreads(): HasMany
+    {
+        return $this->hasMany(CommentThread::class);
+    }
 }
