@@ -15,7 +15,7 @@ Important legal/product boundary:
 - Public Pastel URL `https://usepastel.com/home` redirects unauthenticated users to `https://usepastel.com/login`.
 - Visible login page structure: logo, “Log in to Pastel”, divider with “OR”, email/password fields, login button, forgot-password link, sign-up link, SSO login link.
 - Authenticated Pastel Home was observed live after the user logged in manually on 2026-07-20.
-- Chrome had JavaScript-from-Apple-Events disabled and macOS Accessibility access for automation was not granted, so modal/review navigation was not clicked programmatically in this pass.
+- Chrome had JavaScript-from-Apple-Events disabled. macOS keyboard automation was later available, so Home, New project, and global search/command palette screens were captured. Direct DOM inspection remained unavailable.
 - User-provided screenshots showed:
   - Pastel authenticated Home page.
   - Pastel website review canvas page.
@@ -81,6 +81,92 @@ CanvasCue implication:
 - Do not make cards fill every column if there is only one canvas; let the single card sit naturally in the content grid.
 - Add quota/status text near the New canvas button later, using CanvasCue plan/limits instead of Pastel copy.
 - CanvasCue can use its own support/help button later; do not block current build on chat support.
+
+## Authenticated Pastel Project page observations
+
+Observed after keyboard navigation created/opened a new project.
+
+Layout:
+
+```text
+Sidebar
+
+Main area:
+Home › New project
+────────────────────────────────────────
+New project                         [Settings] [Share] […] [+ New canvas]
+Enter a description for this project.
+
+Viewable to your team.
+────────────────────────────────────────
+
+                          dashed empty icon
+                      No canvases in this project.
+```
+
+Details:
+
+- Breadcrumb appears at top-left of content: home icon, `Home`, chevron, project name.
+- Horizontal divider under breadcrumb.
+- Project title is plain text, medium weight.
+- Description placeholder is visible as secondary text under title.
+- Small line with icon communicates visibility: viewable to team.
+- Top-right action cluster:
+  - Settings button with gear icon.
+  - Share button with people icon.
+  - More/options button with ellipsis.
+  - Primary blue `+ New canvas` button.
+- Empty project state is centered in the main area with a dashed rounded-square icon and short text.
+- Sidebar project list shows selected project row with folder icon, project name plus canvas count, and an ellipsis action.
+- Trial/upgrade progress appears in the lower sidebar.
+
+CanvasCue implication:
+
+- CanvasCue should add a real project detail page instead of keeping all project management only on Dashboard.
+- Project detail page should prioritize canvases in that project and show the same action cluster: Settings, Share, More, New canvas.
+- Use CanvasCue visibility wording and permissions; do not copy Pastel copy directly.
+
+## Authenticated Pastel global search / command palette observations
+
+Observed after keyboard navigation opened search.
+
+Layout:
+
+```text
+Dimmed app backdrop
+
+Centered modal, about 760px wide:
+┌──────────────────────────────────────────────┐
+│ 🔍  Search canvases and projects...          │
+├──────────────────────────────────────────────┤
+│ RECENTLY OPENED CANVASES                     │
+│ [thumb] Canvas title                         │
+│         date · Website · comment count   …   │
+│                                              │
+├──────────────────────────────────────────────┤
+│ ↑↓ navigate   Enter open   shortcut+Enter more actions   Esc close │
+└──────────────────────────────────────────────┘
+```
+
+Details:
+
+- Search opens as centered command palette, not a full page.
+- Backdrop darkens the app behind it.
+- Input is top row with large search icon and placeholder.
+- Results grouped by uppercase label.
+- Result row contains thumbnail, canvas title, metadata, and overflow/more-action affordance.
+- Footer shows keyboard hints for navigation, open, more actions, and close.
+
+CanvasCue implication:
+
+- Replace placeholder Search sidebar link with command palette behavior.
+- Existing CanvasCue basic search should be presented in this modal style.
+- Keyboard behavior is important:
+  - `Cmd/Ctrl+K` opens.
+  - Up/down changes active result.
+  - Enter opens selected result.
+  - Escape closes.
+  - More actions can come later.
 
 ## UI direction
 

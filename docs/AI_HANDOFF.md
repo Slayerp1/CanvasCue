@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-20 14:10 Asia/Kolkata
+**Last updated:** 2026-07-20 14:12 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -70,6 +70,7 @@ Open the Laravel URL, not the Vite URL.
 - Added phase-wise development plan with diagrams.
 - Added `docs/PASTEL_INSPIRED_UI_SPEC_FOR_ANTIGRAVITY.md`, a build-ready original CanvasCue UI reference for Antigravity based on visible Pastel workflow/layout patterns without copying Pastel assets, source, branding, screenshots, or private APIs.
 - Refined `docs/PASTEL_INSPIRED_UI_SPEC_FOR_ANTIGRAVITY.md` after the user manually logged in to Pastel and the authenticated Home page was visually inspected on 2026-07-20.
+- Added confirmed Pastel New project page and global search/command-palette observations to the Antigravity UI spec after keyboard automation became available.
 - Added `AGENTS.md`.
 - Added Phase 0 docs:
   - `docs/LOCAL_DEVELOPMENT.md`
