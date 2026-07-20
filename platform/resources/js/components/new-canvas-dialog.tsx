@@ -1,4 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type MockProject } from '@/data/mock-canvases';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
@@ -64,7 +66,7 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-            <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[480px]">
+            <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] bg-white p-0 shadow-xl sm:max-w-[480px]">
                 {/* Modal header */}
                 <DialogHeader className="flex flex-row items-center justify-between border-b border-[#ece8e4] px-6 py-5">
                     <DialogTitle className="text-[16px] font-semibold text-[#111]">New canvas</DialogTitle>
@@ -80,10 +82,10 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
 
                 <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
                     {/* URL */}
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-source-url">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="nc-source-url" className="text-[13px] font-medium text-[#262626]">
                             Website URL <span className="text-red-500">*</span>
-                        </label>
+                        </Label>
                         <input
                             id="nc-source-url"
                             type="url"
@@ -97,14 +99,14 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
                             required
                             autoFocus
                         />
-                        {errors.source_url && <p className="mt-1.5 text-[12px] text-red-600">{errors.source_url}</p>}
+                        {errors.source_url && <p className="text-[12px] text-red-600">{errors.source_url}</p>}
                     </div>
 
                     {/* Title (optional) */}
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-title">
+                    <div className="space-y-1.5">
+                        <Label htmlFor="nc-title" className="text-[13px] font-medium text-[#262626]">
                             Title <span className="font-normal text-[#8c8782]">(optional — defaults to page title)</span>
-                        </label>
+                        </Label>
                         <input
                             id="nc-title"
                             type="text"
@@ -117,24 +119,31 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
 
                     {/* Project selector (if multiple) */}
                     {projects.length > 1 && (
-                        <div>
-                            <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-project">
+                        <div className="space-y-1.5">
+                            <Label htmlFor="nc-project" className="text-[13px] font-medium text-[#262626]">
                                 Project
-                            </label>
-                            <select
-                                id="nc-project"
-                                value={selectedProjectId}
-                                onChange={(e) => setSelectedProjectId(e.target.value)}
-                                className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
-                            >
-                                {projects
-                                    .filter((p) => p.canCreateCanvas)
-                                    .map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                        </option>
-                                    ))}
-                            </select>
+                            </Label>
+                            <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                                <SelectTrigger
+                                    id="nc-project"
+                                    className="h-auto w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none data-[state=open]:border-[#2563ff] data-[state=open]:ring-2 data-[state=open]:ring-[#2563ff]/20"
+                                >
+                                    <SelectValue placeholder="Select project" />
+                                </SelectTrigger>
+                                <SelectContent className="border-[#dedbd8] bg-white">
+                                    {projects
+                                        .filter((p) => p.canCreateCanvas)
+                                        .map((p) => (
+                                            <SelectItem
+                                                key={p.id}
+                                                value={p.id}
+                                                className="cursor-pointer text-[#111] focus:bg-[#f0efed] focus:text-[#111]"
+                                            >
+                                                {p.name}
+                                            </SelectItem>
+                                        ))}
+                                </SelectContent>
+                            </Select>
                         </div>
                     )}
 
