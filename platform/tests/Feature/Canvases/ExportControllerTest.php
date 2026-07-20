@@ -21,19 +21,19 @@ it('allows workspace reviewers to export csv', function () {
         'role' => WorkspaceMember::ROLE_REVIEWER,
         'joined_at' => now(),
     ]);
-    
+
     $project = Project::factory()->create(['workspace_id' => $workspace->id]);
     $canvas = Canvas::factory()->create([
         'workspace_id' => $workspace->id,
         'project_id' => $project->id,
-        'title' => 'Test Canvas'
+        'title' => 'Test Canvas',
     ]);
-    
+
     $thread = CommentThread::factory()->create([
         'workspace_id' => $workspace->id,
         'canvas_id' => $canvas->id,
     ]);
-    
+
     Comment::factory()->create([
         'comment_thread_id' => $thread->id,
         'workspace_id' => $workspace->id,
@@ -49,7 +49,7 @@ it('allows workspace reviewers to export csv', function () {
 
 it('denies outsiders from exporting csv', function () {
     $outsider = User::factory()->create();
-    
+
     $workspace = Workspace::factory()->create();
     $project = Project::factory()->create(['workspace_id' => $workspace->id]);
     $canvas = Canvas::factory()->create([
@@ -70,19 +70,19 @@ it('allows workspace reviewers to export pdf', function () {
         'role' => WorkspaceMember::ROLE_REVIEWER,
         'joined_at' => now(),
     ]);
-    
+
     $project = Project::factory()->create(['workspace_id' => $workspace->id]);
     $canvas = Canvas::factory()->create([
         'workspace_id' => $workspace->id,
         'project_id' => $project->id,
-        'title' => 'Test Canvas PDF'
+        'title' => 'Test Canvas PDF',
     ]);
-    
+
     $thread = CommentThread::factory()->create([
         'workspace_id' => $workspace->id,
         'canvas_id' => $canvas->id,
     ]);
-    
+
     Comment::factory()->create([
         'comment_thread_id' => $thread->id,
         'workspace_id' => $workspace->id,
@@ -91,7 +91,7 @@ it('allows workspace reviewers to export pdf', function () {
 
     $response = $this->actingAs($user)
         ->getJson(route('canvases.export.pdf', $canvas));
-        
+
     $response->assertStatus(200);
     // dompdf sets content type application/pdf
     $response->assertHeader('Content-Type', 'application/pdf');

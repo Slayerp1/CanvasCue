@@ -7,6 +7,7 @@ use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Events\CommentThreadCreated;
 use App\Models\Canvas;
+use App\Models\CanvasVersion;
 use App\Models\CommentThread;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class CreateCommentThread
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
     ) {}
 
-    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null, ?\App\Models\CanvasVersion $version = null): CommentThread
+    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null): CommentThread
     {
         $canvas->loadMissing('project');
         $normalizedAnchor = $this->normalizeAnchor($anchor);
@@ -29,7 +30,7 @@ class CreateCommentThread
         if ($body === '') {
             throw new InvalidArgumentException('Comment body is required.');
         }
-        
+
         $version = $version ?? $canvas->versions()->orderByDesc('version_number')->first();
 
         return DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version): CommentThread {

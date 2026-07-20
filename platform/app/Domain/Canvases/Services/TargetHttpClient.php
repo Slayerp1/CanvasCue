@@ -4,6 +4,7 @@ namespace App\Domain\Canvases\Services;
 
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 class TargetHttpClient
 {
@@ -44,7 +45,7 @@ class TargetHttpClient
             $safeUrl = $this->urlSafety->validate($this->redirectUrl($safeUrl->normalized, $location));
         }
 
-        \Illuminate\Support\Facades\Log::warning('TargetHttpClient fetch failed: too_many_redirects', [
+        Log::warning('TargetHttpClient fetch failed: too_many_redirects', [
             'original_url' => parse_url($url, PHP_URL_HOST),
         ]);
         throw new UnsafeWebsiteUrlException('too_many_redirects');

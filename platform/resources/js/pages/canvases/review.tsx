@@ -691,7 +691,13 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         />
                         <div className="mt-4 grid gap-2">
                             {canvas.review.threads.length === 0 ? (
-                                <p className="text-muted-foreground text-xs">No comments yet.</p>
+                                <div className="flex flex-col items-center py-8 text-center">
+                                    <MessageSquare className="mb-3 size-8 text-[#d1ccc8]" strokeWidth={1.5} />
+                                    <p className="text-[13px] font-medium text-[#4b4642]">No comments yet</p>
+                                    <p className="mt-1 max-w-[200px] text-[12px] text-[#8c8782]">
+                                        Switch to Comment mode and click anywhere on the page to start.
+                                    </p>
+                                </div>
                             ) : (
                                 canvas.review.threads.map((thread, i) => (
                                     <button
@@ -713,7 +719,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                         <div className="min-w-0 flex-1">
                                             <div className="truncate font-medium text-[#242424]">{thread.title || 'Untitled thread'}</div>
                                             <div className="text-muted-foreground mt-0.5 truncate text-xs">
-                                                {thread.comments[0]?.body || 'No comments'}
+                                                {thread.firstComment?.body || 'No comments'}
                                             </div>
                                         </div>
                                     </button>
@@ -765,18 +771,13 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                         className="flex w-full cursor-pointer items-center justify-between"
                                     >
                                         <span>Version {v.versionNumber}</span>
-                                        {v.id === canvas.currentVersion.id && (
-                                            <CheckCircle2 className="size-4 text-[#16b980]" />
-                                        )}
+                                        {v.id === canvas.currentVersion.id && <CheckCircle2 className="size-4 text-[#16b980]" />}
                                     </Link>
                                 </DropdownMenuItem>
                             ))}
                             <div className="my-1 h-px bg-gray-100" />
                             <DropdownMenuItem asChild>
-                                <Link
-                                    href={route('canvases.compare', canvas.id)}
-                                    className="flex w-full cursor-pointer items-center text-[#2563ff]"
-                                >
+                                <Link href={route('canvases.compare', canvas.id)} className="flex w-full cursor-pointer items-center text-[#2563ff]">
                                     <Eye className="mr-2 size-4" />
                                     Compare versions
                                 </Link>

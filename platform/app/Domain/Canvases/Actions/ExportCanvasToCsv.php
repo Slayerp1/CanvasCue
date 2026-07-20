@@ -3,7 +3,6 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Models\Canvas;
-use Illuminate\Support\Str;
 
 class ExportCanvasToCsv
 {
@@ -37,7 +36,7 @@ class ExportCanvasToCsv
 
         foreach ($threads as $thread) {
             $latestComment = $thread->comments->last();
-            
+
             fputcsv($handle, [
                 $thread->public_id,
                 $thread->status,

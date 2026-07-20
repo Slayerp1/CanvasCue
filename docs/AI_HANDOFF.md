@@ -1,6 +1,6 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-20 14:12 Asia/Kolkata
+**Last updated:** 2026-07-20 15:38 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **GitHub:** `https://github.com/chetan3460/CanvasCue`
 **Current branch:** `main`
@@ -10,13 +10,28 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 ## Current Outcome
 
-The Laravel polling API and Node.js Playwright renderer scaffold have been implemented.
-The review surface UI was refactored to closely match the Pastel interaction model:
-- Removed the large right sidebar.
-- Added floating thread pins over the iframe preview.
-- Clicking a thread pin opens a compact absolute popover card next to it.
-- A new bottom-left drawer houses the thread list and filters.
-- Implemented frontend broadcast listeners for `CommentThreadStatusUpdated` and `CommentThreadTriageUpdated`.
+**UI Polish (session 2026-07-20)** — All 5 Pastel-inspired UI improvements implemented and verified:
+
+1. **Shared App Sidebar** — `resources/js/components/app-sidebar-shell.tsx` created. Dashboard, activity, and notifications pages now use this shared layout. Sidebar features: collapsible toggle, logo, nav items (Home, New activity badge, Archive, Search), Projects section, alpha progress bar, user identity block.
+
+2. **Project Detail Page** — `GET /projects/{project:public_id}` route added. `ProjectController::show` added with `authorize('view', $project)` gate. `resources/js/pages/projects/show.tsx` shows breadcrumb, project header + metadata, action cluster (Settings, Archive/Restore, + New canvas), canvas filter tabs, canvas grid, and empty state.
+
+3. **Command Palette in Search** — `CommandPalette` is rendered inside `AppSidebarShell`. The Search nav item opens it programmatically. ⌘K shortcut badge is displayed in the sidebar item when expanded.
+
+4. **Dashboard Canvas Grid & New Canvas Modal** — `resources/js/components/canvas-card.tsx` extracted as shared component. `NewCanvasModal` dialog added to dashboard with URL, title, and multi-project selector. Canvas count shown as a collapsible "CANVASES (N)" toggle. Canvas creation flow fully repaired.
+
+5. **Review Page Polish** — Comment drawer preview corrected from `thread.comments[0]?.body` to `thread.firstComment?.body`. Empty state in drawer now shows an icon and helpful instruction text.
+
+6. **Activity Page Pastel-style Empty State + Safe Rows** — `/activity` now follows the simpler Pastel empty state: top text "No new activity" and centered "No canvases found." Raw `canvas_public_id`, `thread_public_id`, and `comment_public_id` values are no longer exposed through `activity.properties`; review links use the typed `activity.context` object instead. Activity rows show actor/action/canvas/project context when available.
+
+**Verification:**
+- `php artisan test` — 222 passed, 1176 assertions ✓
+- `npm run format:check` — passes cleanly ✓
+- `npx tsc --noEmit` — passes cleanly ✓
+- `npm run build` — built in ~2s ✓
+- `pint --test` — passed cleanly ✓
+- `npm run test:e2e:review-fixtures` — 3 tests passed ✓
+
 
 ## Workspace Rules
 

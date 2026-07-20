@@ -1,8 +1,9 @@
 <?php
 
+use App\Models\Canvas;
+use App\Models\CanvasVersion;
+use App\Models\CommentThread;
 use Illuminate\Database\Migrations\Migration;
-use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
@@ -11,10 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $canvases = \App\Models\Canvas::all();
+        $canvases = Canvas::all();
 
         foreach ($canvases as $canvas) {
-            $version = \App\Models\CanvasVersion::create([
+            $version = CanvasVersion::create([
                 'workspace_id' => $canvas->workspace_id,
                 'project_id' => $canvas->project_id,
                 'canvas_id' => $canvas->id,
@@ -26,7 +27,7 @@ return new class extends Migration
                 'review_finished_at' => $canvas->review_finished_at,
             ]);
 
-            \App\Models\CommentThread::where('canvas_id', $canvas->id)
+            CommentThread::where('canvas_id', $canvas->id)
                 ->update(['canvas_version_id' => $version->id]);
         }
     }

@@ -250,7 +250,7 @@ HTML;
     private function rewriteResourceUrls(string $html, string $finalUrl): string
     {
         // Simple regex approach to rewrite src and href for common assets.
-        // A full robust implementation would use a proper DOM parser like DOMDocument, 
+        // A full robust implementation would use a proper DOM parser like DOMDocument,
         // but this works for the proxy MVP.
         return preg_replace_callback(
             '/<(link|script|img)\s+[^>]*(href|src)=["\']?([^"\'>\s]+)["\']?[^>]*>/i',
@@ -279,6 +279,7 @@ HTML;
 
         if (str_starts_with($url, '//')) {
             $scheme = parse_url($baseUrl, PHP_URL_SCHEME) ?? 'https';
+
             return "{$scheme}:{$url}";
         }
 
@@ -293,7 +294,7 @@ HTML;
         }
 
         $path = $baseParts['path'] ?? '/';
-        $dir = str_ends_with($path, '/') ? $path : dirname($path) . '/';
+        $dir = str_ends_with($path, '/') ? $path : dirname($path).'/';
 
         return "{$base}{$dir}{$url}";
     }

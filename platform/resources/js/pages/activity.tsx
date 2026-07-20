@@ -1,192 +1,95 @@
-import AppLogoIcon from '@/components/app-logo-icon';
-import { type Activity, type Project, type SharedData } from '@/types';
+import { AppSidebarShell } from '@/components/app-sidebar-shell';
+import { type Activity, type SharedData } from '@/types';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { Archive, Bell, ChevronDown, Home, Inbox, Search } from 'lucide-react';
+import { ExternalLink, SquareDashed } from 'lucide-react';
 
 export default function ActivityPage() {
-    const { auth, currentWorkspace, activities = [], activityCount = 0, projects = [], unreadNotificationCount = 0 } = usePage<SharedData>().props;
+    const { currentWorkspace, activities = [], activityCount = 0 } = usePage<SharedData>().props;
 
     return (
-        <div className="min-h-screen bg-white text-[#262626]">
+        <AppSidebarShell activePage="activity">
             <Head title="New activity" />
 
-            <div className="grid min-h-screen lg:grid-cols-[300px_minmax(0,1fr)]">
-                <aside className="flex min-h-screen flex-col border-r border-[#dedbd8] bg-[#f7f6f5] px-5 py-6">
-                    <div className="flex items-center justify-between">
-                        <Link href={route('dashboard')} className="flex items-center gap-3">
-                            <span className="grid size-9 place-items-center rounded-xl bg-white shadow-sm">
-                                <AppLogoIcon className="size-6" />
-                            </span>
-                            <span className="text-xl font-semibold">CanvasCue</span>
-                        </Link>
-                        <button
-                            type="button"
-                            className="grid size-8 place-items-center rounded-md border border-[#d7d2ce] bg-white text-[#6f6964]"
-                            aria-label="Collapse sidebar"
-                        >
-                            ‹
-                        </button>
-                    </div>
-
-                    <nav className="mt-9 grid gap-2 text-[15px]">
-                        <SidebarItem icon={Home} label="Home" href={route('dashboard')} />
-                        <SidebarItem icon={Bell} label="New activity" href={route('notifications.index')} badge={unreadNotificationCount} />
-                        <SidebarItem icon={Archive} label="Archive" href={route('dashboard', { canvas_filter: 'archived' })} />
-                        <SidebarItem icon={Search} label="Search" href={route('dashboard')} />
-                    </nav>
-
-                    <ProjectNav projects={projects} />
-
-                    <div className="mt-auto pt-8">
-                        <div className="flex items-center justify-between text-sm">
-                            <span>Local alpha</span>
-                            <Link href="/docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md" className="text-[#2563ff]">
-                                Plan
-                            </Link>
-                        </div>
-                        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#dedbd8]">
-                            <div className="h-full w-2/5 rounded-full bg-[#2563ff]" />
-                        </div>
-
-                        <div className="mt-8 flex items-center gap-3">
-                            <div className="grid size-10 place-items-center rounded-full bg-[#2563ff] text-sm font-semibold text-white">
-                                {initials(auth.user.name)}
-                            </div>
-                            <div className="min-w-0">
-                                <div className="truncate text-sm font-medium">{auth.user.name}</div>
-                                <div className="truncate text-xs text-[#6f6964]">{auth.user.email}</div>
-                            </div>
-                            <ChevronDown className="ml-auto size-4 text-[#6f6964]" />
-                        </div>
-                    </div>
-                </aside>
-
-                <main className="min-w-0 bg-white">
-                    <div className="mx-auto max-w-5xl px-10 py-8">
-                        <div>
-                            <h1 className="text-2xl font-medium">New activity</h1>
-                            <p className="mt-1 text-sm text-[#7a746f]">
-                                {currentWorkspace?.name ?? 'No workspace selected'} · {activityCount} recorded events
-                            </p>
-                        </div>
-
-                        {activities.length === 0 ? (
-                            <section className="mt-12 rounded-3xl border border-dashed border-[#d7d2ce] bg-[#fbfaf9] p-12 text-center">
-                                <div className="mx-auto grid size-12 place-items-center rounded-xl border-2 border-dashed border-[#b8b2ac] text-[#8c8782]">
-                                    <Bell className="size-6" />
-                                </div>
-                                <h2 className="mt-5 text-lg font-medium">No activity yet</h2>
-                                <p className="mt-2 text-sm text-[#6f6964]">
-                                    Comment threads, replies, edits, status changes, and triage changes will appear here.
-                                </p>
-                            </section>
-                        ) : (
-                            <section className="mt-10 overflow-hidden rounded-3xl border border-[#e4e0dc] bg-white">
-                                <div className="border-b border-[#ece8e4] px-6 py-4 text-sm font-semibold tracking-wide text-[#6f6964] uppercase">
-                                    Latest workspace activity
-                                </div>
-                                <ol className="divide-y divide-[#ece8e4]">
-                                    {activities.map((activity) => (
-                                        <ActivityRow key={activity.id} activity={activity} />
-                                    ))}
-                                </ol>
-                            </section>
-                        )}
-                    </div>
-                </main>
-            </div>
-        </div>
-    );
-}
-
-function SidebarItem({
-    icon: Icon,
-    label,
-    href,
-    badge = 0,
-    active = false,
-}: {
-    icon: typeof Home;
-    label: string;
-    href: string;
-    badge?: number;
-    active?: boolean;
-}) {
-    return (
-        <Link href={href} className={`flex items-center gap-3 rounded-lg px-4 py-3 ${active ? 'bg-[#e9e7e5]' : 'text-[#4b4642] hover:bg-white'}`}>
-            <Icon className="size-5" />
-            <span>{label}</span>
-            {badge > 0 && <span className="ml-auto rounded-full bg-[#2563ff] px-2 py-0.5 text-xs font-semibold text-white">{badge}</span>}
-        </Link>
-    );
-}
-
-function ProjectNav({ projects }: { projects: Project[] }) {
-    return (
-        <div className="mt-8">
-            <div className="flex items-center justify-between text-xs font-semibold tracking-wide text-[#6f6964] uppercase">
-                <span>Projects</span>
-                <Link
-                    href={route('dashboard') + '#new-project'}
-                    className="grid size-7 place-items-center rounded-md hover:bg-white"
-                    aria-label="Create project"
-                >
-                    +
-                </Link>
-            </div>
-
-            {projects.length === 0 ? (
-                <div className="mt-16 text-center text-[#6f6964]">
-                    <div className="mx-auto grid size-10 place-items-center rounded-lg border-2 border-dashed border-[#b8b2ac]">
-                        <Inbox className="size-5" />
-                    </div>
-                    <p className="mt-4 text-sm leading-6">
-                        No projects found.
-                        <br />
-                        Click the + button above to create one.
-                    </p>
+            <div className="mx-auto max-w-5xl px-8 py-8">
+                <div>
+                    <h1 className="text-[22px] font-semibold text-[#111]">{activities.length === 0 ? 'No new activity' : 'New activity'}</h1>
+                    {activities.length > 0 && (
+                        <p className="mt-1 text-[14px] text-[#8c8782]">
+                            {currentWorkspace?.name ?? 'No workspace selected'} · {activityCount} recorded events
+                        </p>
+                    )}
                 </div>
-            ) : (
-                <div className="mt-4 grid gap-1">
-                    {projects.map((project) => (
-                        <Link
-                            key={project.id}
-                            href={route('dashboard') + `#project-${project.id}`}
-                            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-[#4b4642] hover:bg-white"
-                        >
-                            <span className="size-2 rounded-full" style={{ backgroundColor: project.color ?? '#2563ff' }} />
-                            <span className="truncate">{project.name}</span>
-                            <span className="ml-auto text-xs text-[#8c8782]">{project.canvasCount}</span>
-                        </Link>
-                    ))}
-                </div>
-            )}
-        </div>
+
+                {activities.length === 0 ? (
+                    <section className="flex min-h-[58vh] items-center justify-center text-center">
+                        <div className="flex flex-col items-center">
+                            <SquareDashed className="size-10 text-[#c2bcba]" strokeWidth={1.25} />
+                            <p className="mt-4 text-[15px] font-medium text-[#4b4642]">No canvases found.</p>
+                        </div>
+                    </section>
+                ) : (
+                    <section className="mt-8 overflow-hidden rounded-2xl border border-[#e4e0dc] bg-white">
+                        <div className="border-b border-[#ece8e4] px-6 py-4 text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">
+                            Latest workspace activity
+                        </div>
+                        <ol className="divide-y divide-[#ece8e4]">
+                            {activities.map((activity) => (
+                                <ActivityRow key={activity.id} activity={activity} />
+                            ))}
+                        </ol>
+                    </section>
+                )}
+            </div>
+        </AppSidebarShell>
     );
 }
 
 function ActivityRow({ activity }: { activity: Activity }) {
     const detail = activityDetails(activity);
+    const actorName = activity.actor?.name ?? 'System';
+    const hasContext = !!activity.context;
+
+    let targetLink = null;
+    if (hasContext && activity.context?.canvas_public_id) {
+        const url = route('canvases.review', activity.context.canvas_public_id);
+        const threadQs = activity.context.thread_public_id ? `?thread=${activity.context.thread_public_id}` : '';
+        targetLink = `${url}${threadQs}`;
+    }
 
     return (
-        <li className="flex gap-4 px-6 py-5">
+        <li className="flex gap-4 px-6 py-4 transition-colors hover:bg-[#fbfaf9]">
             <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]">
                 {activity.actor ? initials(activity.actor.name) : 'CC'}
             </div>
             <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="font-medium">{activity.actor?.name ?? 'System'}</span>
-                    <span className="text-[#4b4642]">{activity.label}</span>
-                    {activity.createdAt && <time className="text-sm text-[#8c8782]">{formatTime(activity.createdAt)}</time>}
-                </div>
-                {detail && <p className="mt-1 text-sm text-[#6f6964]">{detail}</p>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                    {Object.entries(activity.properties).map(([key, value]) => (
-                        <span key={key} className="rounded-full bg-[#f3f1ef] px-3 py-1 text-xs text-[#6f6964]">
-                            {humanizeKey(key)}: {String(value)}
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[14px]">
+                    <span className="font-semibold text-[#111]">{actorName}</span>
+                    <span className="text-[#4b4642]">{activity.label.toLowerCase()}</span>
+
+                    {hasContext && (
+                        <span className="text-[#4b4642]">
+                            on <span className="font-medium text-[#111]">{activity.context?.canvas_title}</span>
                         </span>
-                    ))}
+                    )}
+
+                    {hasContext && activity.context?.project_name && <span className="text-[#6f6964]">in {activity.context.project_name}</span>}
+
+                    {activity.createdAt && <time className="ml-1 text-[13px] text-[#8c8782]">{formatTime(activity.createdAt)}</time>}
                 </div>
+
+                {detail && <p className="mt-1 text-[13px] text-[#6f6964]">{detail}</p>}
+
+                {targetLink && (
+                    <div className="mt-2.5">
+                        <Link
+                            href={targetLink}
+                            className="inline-flex items-center gap-1.5 rounded-md border border-[#e4e0dc] bg-white px-2.5 py-1 text-[12px] font-medium text-[#4b4642] shadow-sm transition-colors hover:border-[#d7d2ce] hover:bg-[#fbfaf9] hover:text-[#111]"
+                        >
+                            <ExternalLink className="size-3.5" />
+                            View thread
+                        </Link>
+                    </div>
+                )}
             </div>
         </li>
     );
@@ -202,10 +105,6 @@ function activityDetails(activity: Activity) {
     }
 
     return null;
-}
-
-function humanizeKey(key: string) {
-    return key.replaceAll('_', ' ');
 }
 
 function formatTime(value: string) {

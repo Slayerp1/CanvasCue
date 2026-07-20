@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Activity;
+use App\Models\Canvas;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,16 +33,39 @@ class ActivityController extends Controller
     }
 
     /**
-     * @return array<int, array{id: string, eventType: string, label: string, createdAt: string|null, actor: array{name: string, email: string}|null, properties: array<string, mixed>}>
+     * @return array<int, array{id: string, eventType: string, label: string, createdAt: string|null, actor: array{name: string, email: string}|null, context: array<string, string|null>|null, properties: array<string, mixed>}>
      */
     private function activities(Workspace $workspace): array
     {
-        return $workspace->activities()
+        $activities = $workspace->activities()
             ->with('actor:id,name,email')
             ->latest('created_at')
             ->limit(50)
-            ->get(['id', 'public_id', 'workspace_id', 'actor_user_id', 'event_type', 'properties', 'created_at'])
-            ->map(fn (Activity $activity): array => [
+            ->get(['id', 'public_id', 'workspace_id', 'actor_user_id', 'event_type', 'properties', 'created_at']);
+
+        $canvasPublicIds = $activities->pluck('properties.canvas_public_id')->filter()->unique();
+        $canvases = $canvasPublicIds->isNotEmpty()
+            ? Canvas::with('project:id,name')
+                ->whereIn('public_id', $canvasPublicIds)
+                ->get(['id', 'public_id', 'project_id', 'title', 'source_url'])
+                ->keyBy('public_id')
+            : collect();
+
+        return $activities->map(function (Activity $activity) use ($canvases): array {
+            $canvasId = $activity->properties['canvas_public_id'] ?? null;
+            $canvas = $canvasId ? $canvases->get($canvasId) : null;
+
+            $context = null;
+            if ($canvas) {
+                $context = [
+                    'canvas_title' => $canvas->title ?: parse_url($canvas->source_url, PHP_URL_HOST) ?: $canvas->source_url,
+                    'project_name' => $canvas->project?->name,
+                    'canvas_public_id' => $canvas->public_id,
+                    'thread_public_id' => $activity->properties['thread_public_id'] ?? null,
+                ];
+            }
+
+            return [
                 'id' => $activity->public_id,
                 'eventType' => $activity->event_type,
                 'label' => $this->labelFor($activity->event_type),
@@ -50,9 +74,10 @@ class ActivityController extends Controller
                     'name' => $activity->actor->name,
                     'email' => $activity->actor->email,
                 ] : null,
+                'context' => $context,
                 'properties' => $this->safeProperties($activity),
-            ])
-            ->all();
+            ];
+        })->all();
     }
 
     private function labelFor(string $eventType): string
@@ -75,13 +100,8 @@ class ActivityController extends Controller
     {
         $properties = $activity->properties ?? [];
         $allowedKeys = [
-            'canvas_public_id',
-            'thread_public_id',
-            'comment_public_id',
             'previous_status',
             'status',
-            'previous_assignee_public_id',
-            'assignee_public_id',
             'previous_priority',
             'priority',
         ];

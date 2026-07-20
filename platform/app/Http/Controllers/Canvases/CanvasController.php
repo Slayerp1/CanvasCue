@@ -161,7 +161,7 @@ class CanvasController extends Controller
         Request $request,
         Canvas $canvas,
         BuildReviewSurfaceState $buildReviewSurfaceState,
-    ): \Inertia\Response {
+    ): Response {
         Gate::authorize('view', $canvas);
 
         $canvas->loadMissing([
@@ -187,7 +187,7 @@ class CanvasController extends Controller
             ->where('canvas_version_id', $baseVersion?->id)
             ->latest()
             ->first() ?? $canvas->renderJobs()->latest()->first();
-            
+
         $latestRenderJobCompare = $canvas->renderJobs()
             ->where('canvas_version_id', $compareVersion?->id)
             ->latest()
@@ -217,7 +217,7 @@ class CanvasController extends Controller
             'refreshFixtureIframe' => false,
             'refreshPublicIframe' => false,
         ];
-        
+
         $compareReview['capabilities'] = [
             'refreshFixtureIframe' => false,
             'refreshPublicIframe' => false,
@@ -354,7 +354,7 @@ HTML;
         CreateCommentThread $createCommentThread,
     ): RedirectResponse {
         $versionId = $request->input('canvas_version_id');
-        $version = $versionId 
+        $version = $versionId
             ? $canvas->versions()->where('public_id', $versionId)->first()
             : $canvas->versions()->orderByDesc('version_number')->first();
 

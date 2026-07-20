@@ -101,6 +101,12 @@ export interface Activity {
         name: string;
         email: string;
     } | null;
+    context?: {
+        canvas_title?: string;
+        project_name?: string;
+        canvas_public_id?: string;
+        thread_public_id?: string;
+    } | null;
     properties: Record<string, string | number | boolean | null>;
 }
 
@@ -115,6 +121,26 @@ export interface AppNotification {
     canvasId: string | null;
     threadId: string | null;
     properties: Record<string, string | number | boolean | null>;
+}
+
+export interface CanvasInProject extends Canvas {
+    versionsCount: number;
+}
+
+export interface ProjectDetail {
+    id: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: string;
+    archivedAt: string | null;
+    createdAt: string | null;
+    canvasCount: number;
+    canvases: CanvasInProject[];
+    canUpdate: boolean;
+    canArchive: boolean;
+    canRestore: boolean;
+    canCreateCanvas: boolean;
 }
 
 export interface CanvasDetail {

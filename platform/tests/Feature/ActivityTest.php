@@ -46,7 +46,8 @@ test('activity page lists latest current workspace activity', function () {
             ->where('activities.0.eventType', 'comment_thread.status_updated')
             ->where('activities.0.label', 'Updated thread status')
             ->where('activities.0.actor.name', 'Chetan Reviewer')
-            ->where('activities.0.properties.thread_public_id', $thread->public_id)
+            ->where('activities.0.context', null)
+            ->missing('activities.0.properties.thread_public_id')
             ->where('activities.0.properties.previous_status', CommentThread::STATUS_OPEN)
             ->where('activities.0.properties.status', CommentThread::STATUS_IN_PROGRESS)
         );
@@ -115,7 +116,7 @@ test('activity page exposes only safe activity properties', function () {
         ->actingAs($user)
         ->get(route('activity'))
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('activities.0.properties.thread_public_id', $thread->public_id)
+            ->missing('activities.0.properties.thread_public_id')
             ->missing('activities.0.properties.body')
             ->missing('activities.0.properties.internal_user_id')
         );

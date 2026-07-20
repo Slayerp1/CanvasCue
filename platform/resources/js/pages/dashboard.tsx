@@ -1,19 +1,15 @@
-import AppLogoIcon from '@/components/app-logo-icon';
-import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { type Canvas, type Project, type SharedData } from '@/types';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Archive, Bell, ChevronDown, Download, Folder, Home, MessageSquare, MoreHorizontal, Plus, RotateCcw, Search } from 'lucide-react';
+import { AppSidebarShell } from '@/components/app-sidebar-shell';
+import { CanvasCard, type CanvasCardData } from '@/components/canvas-card';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { type Project, type SharedData } from '@/types';
+import { Head, useForm, usePage } from '@inertiajs/react';
+import { ChevronDown, Globe, Plus, X } from 'lucide-react';
 import { FormEventHandler, useMemo, useState } from 'react';
 
 export default function Dashboard() {
-    const {
-        auth,
-        projects = [],
-        canvasFilter = 'active',
-        unreadNotificationCount = 0,
-    } = usePage<SharedData>().props;
-    const allCanvases = useMemo(
+    const { projects = [], canvasFilter = 'active' } = usePage<SharedData>().props;
+
+    const allCanvases = useMemo<CanvasCardData[]>(
         () =>
             projects.flatMap((project) =>
                 project.canvases.map((canvas) => ({
@@ -29,275 +25,248 @@ export default function Dashboard() {
     );
 
     const [isCanvasesExpanded, setIsCanvasesExpanded] = useState(true);
-    const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+
+    const activeProjects = projects.filter((p) => p.archivedAt === null);
+    const canCreateCanvas = activeProjects.some((p) => p.canCreateCanvas);
 
     return (
-        <div className="min-h-screen bg-white text-[#262626] font-sans">
+        <AppSidebarShell activePage="home">
             <Head title="Home" />
 
-            <div className={`grid min-h-screen ${isSidebarOpen ? 'lg:grid-cols-[240px_minmax(0,1fr)]' : 'lg:grid-cols-[64px_minmax(0,1fr)]'} transition-all duration-300`}>
-                <aside className="flex min-h-screen flex-col border-r border-[#eaeaea] bg-white pt-6 pb-4 overflow-hidden">
-                    <div className={`flex items-center ${isSidebarOpen ? 'justify-between px-5' : 'justify-center'} transition-all`}>
-                        {isSidebarOpen && (
-                            <Link href={route('dashboard')} className="flex items-center gap-2 overflow-hidden">
-                                <AppLogoIcon className="size-6 shrink-0 text-[#111]" />
-                                <span className="text-xl font-bold tracking-tight text-[#111] whitespace-nowrap">CanvasCue</span>
-                            </Link>
-                        )}
+            <div className="mx-auto max-w-[1200px] px-8 py-8">
+                {/* Page header */}
+                <div className="flex items-center justify-between gap-4">
+                    <h1 className="text-[22px] font-semibold text-[#111]">Home</h1>
+                    {canCreateCanvas && (
                         <button
                             type="button"
-                            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-                            className="grid size-7 shrink-0 place-items-center rounded-md border border-[#e2e2e2] bg-white text-[#888] hover:bg-gray-50"
-                            aria-label="Toggle sidebar"
+                            id="new-canvas-btn"
+                            onClick={() => setIsNewCanvasOpen(true)}
+                            className="inline-flex items-center gap-2 rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0]"
                         >
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+                            <Plus className="size-4" strokeWidth={2.5} />
+                            New canvas
                         </button>
-                    </div>
-
-                    <nav className={`mt-6 grid gap-0.5 text-[14px] font-medium text-[#4b4b4b] ${isSidebarOpen ? 'px-3' : 'px-2'}`}>
-                        <SidebarItem icon={Home} label="Home" href={route('dashboard')} active isSidebarOpen={isSidebarOpen} />
-                        <SidebarItem icon={Bell} label="New activity" href={route('notifications.index')} badge={unreadNotificationCount} isSidebarOpen={isSidebarOpen} />
-                        <SidebarItem icon={Archive} label="Archive" href={route('dashboard', { canvas_filter: 'archived' })} isSidebarOpen={isSidebarOpen} />
-                        <SidebarItem icon={Search} label="Search" href={route('dashboard')} isSidebarOpen={isSidebarOpen} />
-                    </nav>
-
-                    {isSidebarOpen && (
-                        <div className="mt-8 px-5">
-                            <div className="flex items-center justify-between text-[11px] font-bold tracking-widest text-[#888] uppercase">
-                                <span>Projects</span>
-                                <button className="grid size-5 place-items-center text-[#888] hover:text-black" aria-label="Create project">
-                                    <Plus className="size-3.5" />
-                                </button>
-                            </div>
-
-                            <div className="mt-3 grid gap-0.5 -mx-2">
-                                {projects.map((project) => (
-                                    <a
-                                        key={project.id}
-                                        href={`#project-${project.id}`}
-                                        className="flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[14px] font-medium text-[#4b4b4b] hover:bg-[#f4f4f4]"
-                                    >
-                                        <Folder className="size-4 shrink-0 text-[#888]" strokeWidth={2} />
-                                        <span className="truncate">{project.name} <span className="text-[#888] font-normal">({project.canvasCount})</span></span>
-                                    </a>
-                                ))}
-                            </div>
-                        </div>
                     )}
+                </div>
 
-                    <div className={`mt-auto pt-8 ${isSidebarOpen ? 'px-5' : 'px-2 flex justify-center'}`}>
-                        <div className={`flex items-center gap-3 border-t border-[#eaeaea] pt-4 cursor-pointer hover:opacity-80 ${!isSidebarOpen && 'border-t-0'}`}>
-                            <div className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2563ff] text-sm font-semibold text-white">
-                                {initials(auth.user.name)}
-                            </div>
-                            {isSidebarOpen && (
-                                <>
-                                    <div className="min-w-0 flex-1">
-                                        <div className="truncate text-[14px] font-medium leading-snug">{auth.user.name}</div>
-                                        <div className="truncate text-[12px] text-[#888] leading-snug">{auth.user.email}</div>
-                                    </div>
-                                    <ChevronDown className="size-4 shrink-0 text-[#888]" />
-                                </>
-                            )}
-                        </div>
-                    </div>
-                </aside>
-
-                <main className="min-w-0 bg-white relative w-full flex-1 max-w-full pt-2 pb-6 sm:pt-6 overflow-y-auto overflow-hidden">
-                    <div className="mx-auto container px-4 sm:px-10 lg:px-12">
-                        <div className="flex items-center justify-between gap-6">
-                            <h1 className="text-[22px] font-semibold text-[#111]">Home</h1>
-                            
-                            <form onSubmit={(e) => {
-                                e.preventDefault();
-                                // Normally this would open a modal or direct to project 1
-                                if (projects[0]) {
-                                    useForm({ title: '', source_url: 'https://example.com' }).post(route('projects.canvases.store', projects[0].id));
-                                }
-                            }}>
-                                <button
-                                    type="submit"
-                                    className="inline-flex items-center gap-2 rounded-md bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0]"
-                                >
-                                    <Plus className="size-4" strokeWidth={2.5} />
-                                    New canvas
-                                </button>
-                            </form>
-                        </div>
-
-                        <section className="mt-12">
-                            <button 
-                                onClick={() => setIsCanvasesExpanded(!isCanvasesExpanded)}
-                                className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-[#888] uppercase hover:text-black"
-                            >
-                                <span className="transform transition-transform text-[14px] leading-none" style={{ transform: isCanvasesExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}>▾</span>
-                                Canvases
-                            </button>
-
-                            {isCanvasesExpanded && (
-                                <>
-                                    {allCanvases.length === 0 ? (
-                                        <div className="mt-6 text-[14px] text-[#888]">
-                                            No canvases found. Create a new canvas to get started.
-                                        </div>
-                                    ) : (
-                                        <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                                            {allCanvases.map((canvas) => (
-                                                <CanvasCard key={canvas.id} canvas={canvas} />
-                                            ))}
-                                        </div>
-                                    )}
-                                </>
-                            )}
-                        </section>
-                    </div>
-
-                    {/* Floating chat icon bottom right */}
-                    <button className="absolute bottom-8 right-8 grid size-12 place-items-center rounded-full bg-[#2563ff] text-white shadow-lg hover:bg-[#164ff0]">
-                        <MessageSquare className="size-5" fill="currentColor" />
+                {/* Canvas section */}
+                <section className="mt-10" aria-label="Your canvases">
+                    <button
+                        onClick={() => setIsCanvasesExpanded(!isCanvasesExpanded)}
+                        className="flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-[#8c8782] uppercase transition-colors hover:text-[#111]"
+                        aria-expanded={isCanvasesExpanded}
+                    >
+                        <ChevronDown
+                            className="size-3.5 transition-transform"
+                            style={{ transform: isCanvasesExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
+                        />
+                        Canvases ({allCanvases.length})
                     </button>
-                </main>
+
+                    {isCanvasesExpanded && (
+                        <>
+                            {allCanvases.length === 0 ? (
+                                <EmptyCanvasState
+                                    hasProjects={activeProjects.length > 0}
+                                    canCreateCanvas={canCreateCanvas}
+                                    onNewCanvas={() => setIsNewCanvasOpen(true)}
+                                />
+                            ) : (
+                                <div className="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                                    {allCanvases.map((canvas) => (
+                                        <CanvasCard key={canvas.id} canvas={canvas} />
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    )}
+                </section>
             </div>
+
+            {/* New Canvas Modal */}
+            <NewCanvasModal open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projects={activeProjects} />
+        </AppSidebarShell>
+    );
+}
+
+// ── Empty state ──────────────────────────────────────────────────────────────
+
+function EmptyCanvasState({
+    hasProjects,
+    canCreateCanvas,
+    onNewCanvas,
+}: {
+    hasProjects: boolean;
+    canCreateCanvas: boolean;
+    onNewCanvas: () => void;
+}) {
+    return (
+        <div className="mt-12 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] py-16 text-center">
+            <div className="mx-auto grid size-12 place-items-center rounded-xl border-2 border-dashed border-[#c4c0bb] text-[#8c8782]">
+                <Globe className="size-6" strokeWidth={1.5} />
+            </div>
+            <h2 className="mt-5 text-[16px] font-medium text-[#111]">No canvases yet</h2>
+            <p className="mt-2 max-w-xs text-[14px] text-[#8c8782]">
+                {!hasProjects
+                    ? 'Create a project first, then add a canvas from any safe public URL.'
+                    : 'Create a website canvas from any safe public URL.'}
+            </p>
+            {canCreateCanvas && (
+                <button
+                    type="button"
+                    onClick={onNewCanvas}
+                    className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#164ff0]"
+                >
+                    <Plus className="size-4" strokeWidth={2.5} />
+                    New canvas
+                </button>
+            )}
         </div>
     );
 }
 
-function SidebarItem({
-    icon: Icon,
-    label,
-    href,
-    badge = 0,
-    active = false,
-    isSidebarOpen = true,
-}: {
-    icon: typeof Home;
-    label: string;
-    href: string;
-    badge?: number;
-    active?: boolean;
-    isSidebarOpen?: boolean;
-}) {
-    return (
-        <Link href={href} className={`flex items-center gap-3 rounded-md px-2.5 py-2 ${active ? 'bg-[#f4f4f4] text-black font-semibold' : 'text-[#4b4b4b] hover:bg-[#f4f4f4]'} ${!isSidebarOpen && 'justify-center'}`} title={!isSidebarOpen ? label : undefined}>
-            <Icon className={`size-4.5 shrink-0 ${active ? 'text-black' : 'text-[#888]'}`} strokeWidth={active ? 2.5 : 2} />
-            {isSidebarOpen && <span>{label}</span>}
-            {isSidebarOpen && badge > 0 && <span className="ml-auto rounded-full bg-[#ff4b55] px-1.5 py-0.5 text-[10px] font-bold text-white">{badge}</span>}
-        </Link>
-    );
+// ── New Canvas Modal ─────────────────────────────────────────────────────────
+
+interface NewCanvasModalProps {
+    open: boolean;
+    onClose: () => void;
+    projects: Project[];
 }
 
-function CanvasCard({
-    canvas,
-}: {
-    canvas: Canvas & {
-        projectName: string;
-        projectColor: string | null;
-        projectArchived: boolean;
-        versionsCount: number;
-    };
-}) {
-    const { post, processing } = useForm({});
-    const isArchived = canvas.archivedAt !== null;
+type NewCanvasForm = {
+    [key: string]: string;
+    title: string;
+    source_url: string;
+};
 
-    const archiveCanvas = () => {
-        post(route('canvases.archive', canvas.id), { preserveScroll: true });
+function NewCanvasModal({ open, onClose, projects }: NewCanvasModalProps) {
+    const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id ?? '');
+
+    const { data, setData, post, processing, errors, reset, clearErrors } = useForm<NewCanvasForm>({
+        title: '',
+        source_url: '',
+    });
+
+    const handleClose = () => {
+        reset();
+        clearErrors();
+        onClose();
     };
 
-    const restoreCanvas = () => {
-        post(route('canvases.restore', canvas.id), { preserveScroll: true });
+    const handleSubmit: FormEventHandler = (e) => {
+        e.preventDefault();
+        const projectId = selectedProjectId || projects[0]?.id;
+        if (!projectId) return;
+
+        post(route('projects.canvases.store', projectId), {
+            onSuccess: handleClose,
+            preserveScroll: true,
+        });
     };
 
-    // Format date like "Jul 19"
-    const date = new Date(canvas.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (!open) return null;
 
     return (
-        <article className="group relative flex flex-col">
-            <Link href={route('canvases.review', canvas.id)} className="block aspect-[4/3] w-full overflow-hidden rounded-md bg-[#f4f4f4] border border-[#eaeaea] transition hover:shadow-md relative">
-                {/* Simulated Thumbnail */}
-                <div className="absolute inset-x-2 top-2 bottom-0 rounded-t-md bg-white border border-[#eaeaea] border-b-0 shadow-sm overflow-hidden flex flex-col">
-                    <div className="h-4 bg-[#f4f4f4] border-b border-[#eaeaea] flex items-center px-2 gap-1">
-                        <div className="size-1.5 rounded-full bg-[#ff5f56]"></div>
-                        <div className="size-1.5 rounded-full bg-[#ffbd2e]"></div>
-                        <div className="size-1.5 rounded-full bg-[#27c93f]"></div>
-                    </div>
-                    <div className="flex-1 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('https://picsum.photos/seed/${canvas.id}/400/300')` }}>
-                        <div className="w-full h-full bg-black/10 flex items-center justify-center p-4">
-                            <span className="text-white font-bold text-lg drop-shadow-md text-center leading-tight line-clamp-3">{canvas.title}</span>
-                        </div>
-                    </div>
-                </div>
-            </Link>
+        <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
+            <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[480px]">
+                {/* Modal header */}
+                <DialogHeader className="flex flex-row items-center justify-between border-b border-[#ece8e4] px-6 py-5">
+                    <DialogTitle className="text-[16px] font-semibold text-[#111]">New canvas</DialogTitle>
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        className="grid size-7 place-items-center rounded-md text-[#8c8782] transition-colors hover:bg-[#f0efed]"
+                        aria-label="Close"
+                    >
+                        <X className="size-4" />
+                    </button>
+                </DialogHeader>
 
-            <div className="mt-3 flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                    <Link href={route('canvases.review', canvas.id)} className="block truncate text-[14px] font-medium text-[#111] hover:underline">
-                        {canvas.title}
-                    </Link>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-[#888]">
-                        <span>{date}</span>
-                        <span>·</span>
-                        <span>Website</span>
-                        <span>·</span>
-                        <div className="flex items-center gap-0.5">
-                            <MessageSquare className="size-3" />
-                            <span>0</span>
-                        </div>
+                <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+                    {/* URL */}
+                    <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-source-url">
+                            Website URL <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                            id="nc-source-url"
+                            type="url"
+                            placeholder="https://example.com"
+                            value={data.source_url}
+                            onChange={(e) => setData('source_url', e.target.value)}
+                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                            required
+                            autoFocus
+                        />
+                        {errors.source_url && <p className="mt-1.5 text-[12px] text-red-600">{errors.source_url}</p>}
                     </div>
-                </div>
 
-                {!isArchived && (
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <button type="button" className="grid size-6 place-items-center rounded-sm text-[#888] hover:bg-[#f4f4f4] hover:text-black">
-                                    <MoreHorizontal className="size-4" />
-                                </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem asChild>
-                                    <a href={route('canvases.export.csv', canvas.id)} className="w-full cursor-pointer">
-                                        <Download className="mr-2 size-4" />
-                                        Export CSV
-                                    </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <a href={route('canvases.export.pdf', canvas.id)} className="w-full cursor-pointer">
-                                        <Download className="mr-2 size-4" />
-                                        Export PDF
-                                    </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    onSelect={archiveCanvas}
-                                    disabled={processing || !canvas.canArchive}
-                                    className="text-red-600 focus:bg-red-50 focus:text-red-700"
-                                >
-                                    <Archive className="mr-2 size-4" />
-                                    Archive canvas
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                    {/* Title (optional) */}
+                    <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-title">
+                            Title <span className="font-normal text-[#8c8782]">(optional — defaults to page title)</span>
+                        </label>
+                        <input
+                            id="nc-title"
+                            type="text"
+                            placeholder="My canvas"
+                            value={data.title}
+                            onChange={(e) => setData('title', e.target.value)}
+                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                        />
+                        {errors.title && <p className="mt-1.5 text-[12px] text-red-600">{errors.title}</p>}
                     </div>
-                )}
-            </div>
-        </article>
+
+                    {/* Project selector (if multiple) */}
+                    {projects.length > 1 && (
+                        <div>
+                            <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-project">
+                                Project
+                            </label>
+                            <select
+                                id="nc-project"
+                                value={selectedProjectId}
+                                onChange={(e) => setSelectedProjectId(e.target.value)}
+                                className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                            >
+                                {projects
+                                    .filter((p) => p.canCreateCanvas)
+                                    .map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name}
+                                        </option>
+                                    ))}
+                            </select>
+                        </div>
+                    )}
+
+                    {/* Safety notice */}
+                    <p className="rounded-lg border border-[#ece8e4] bg-[#fbfaf9] px-3 py-2.5 text-[12px] text-[#8c8782]">
+                        CanvasCue validates the URL for safety before saving. Private IPs, loopback addresses, and credential-embedded URLs are
+                        rejected.
+                    </p>
+
+                    {/* Actions */}
+                    <div className="flex items-center justify-end gap-3 pt-1">
+                        <button
+                            type="button"
+                            onClick={handleClose}
+                            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={processing || !data.source_url.trim()}
+                            className="rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {processing ? 'Creating…' : 'Create canvas'}
+                        </button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }
-
-function hostFromUrl(url: string) {
-    try {
-        return new URL(url).host;
-    } catch {
-        return url;
-    }
-}
-
-function initials(name: string) {
-    return name
-        .split(' ')
-        .map((part) => part[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
-}
-

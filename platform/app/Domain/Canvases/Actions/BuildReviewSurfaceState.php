@@ -3,14 +3,13 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Models\Canvas;
+use App\Models\CanvasVersion;
 use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\RenderJob;
 use App\Models\User;
 use App\Models\WorkspaceMember;
 use Illuminate\Support\Str;
-
-use App\Models\CanvasVersion;
 
 class BuildReviewSurfaceState
 {

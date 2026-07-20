@@ -2,8 +2,13 @@
 
 namespace Database\Factories;
 
+use App\Models\Canvas;
 use App\Models\CanvasVersion;
+use App\Models\Project;
+use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
  * @extends Factory<CanvasVersion>
@@ -18,15 +23,15 @@ class CanvasVersionFactory extends Factory
     public function definition(): array
     {
         return [
-            'public_id' => (string) \Illuminate\Support\Str::ulid(),
-            'workspace_id' => \App\Models\Workspace::factory(),
-            'project_id' => \App\Models\Project::factory(),
-            'canvas_id' => \App\Models\Canvas::factory(),
+            'public_id' => (string) Str::ulid(),
+            'workspace_id' => Workspace::factory(),
+            'project_id' => Project::factory(),
+            'canvas_id' => Canvas::factory(),
             'version_number' => 1,
-            'created_by_user_id' => \App\Models\User::factory(),
+            'created_by_user_id' => User::factory(),
             'source_url' => 'https://example.com',
             'normalized_url' => 'https://example.com',
-            'status' => \App\Models\Canvas::STATUS_ACTIVE,
+            'status' => Canvas::STATUS_ACTIVE,
         ];
     }
 }

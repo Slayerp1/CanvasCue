@@ -3,7 +3,10 @@
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\Canvases\CanvasShareController;
+use App\Http\Controllers\Canvases\CanvasVersionController;
+use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
+use App\Http\Controllers\Canvases\ResourceProxyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Projects\ProjectController;
@@ -31,7 +34,7 @@ Route::middleware(['auth'])->group(function () {
     Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
     Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
     Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
-    Route::get('_proxy/resource', [\App\Http\Controllers\Canvases\ResourceProxyController::class, 'show'])->name('proxy.resource');
+    Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])->name('proxy.resource');
     Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
         ->name('canvases.review.comment-threads.store');
     Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
@@ -53,6 +56,7 @@ Route::middleware(['auth'])->group(function () {
     Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
     Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
     Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
+    Route::get('projects/{project:public_id}', [ProjectController::class, 'show'])->name('projects.show');
     Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
     Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
     Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
@@ -67,11 +71,11 @@ Route::middleware(['auth'])->group(function () {
     Route::post('canvases/{canvas:public_id}/finish-review', [CanvasController::class, 'finishReview'])->name('canvases.review.finish');
     Route::post('canvases/{canvas:public_id}/reopen-review', [CanvasController::class, 'reopenReview'])->name('canvases.review.reopen');
     Route::post('canvases/{canvas:public_id}/refresh-public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])->name('canvases.refresh-public-iframe');
-    Route::post('canvases/{canvas:public_id}/versions', [\App\Http\Controllers\Canvases\CanvasVersionController::class, 'store'])->name('canvases.versions.store');
-    
+    Route::post('canvases/{canvas:public_id}/versions', [CanvasVersionController::class, 'store'])->name('canvases.versions.store');
+
     // Export Routes
-    Route::get('canvases/{canvas:public_id}/export/csv', [\App\Http\Controllers\Canvases\ExportController::class, 'csv'])->name('canvases.export.csv');
-    Route::get('canvases/{canvas:public_id}/export/pdf', [\App\Http\Controllers\Canvases\ExportController::class, 'pdf'])->name('canvases.export.pdf');
+    Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');
+    Route::get('canvases/{canvas:public_id}/export/pdf', [ExportController::class, 'pdf'])->name('canvases.export.pdf');
 });
 
 // Guest Access Routes

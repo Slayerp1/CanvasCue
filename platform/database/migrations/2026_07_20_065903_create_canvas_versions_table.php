@@ -19,14 +19,14 @@ return new class extends Migration
             $table->foreignId('canvas_id')->constrained()->cascadeOnDelete();
             $table->integer('version_number');
             $table->foreignId('created_by_user_id')->nullable()->constrained('users')->nullOnDelete();
-            
+
             $table->text('source_url')->nullable();
             $table->text('normalized_url')->nullable();
             $table->string('status', 32)->default('active'); // active, review_finished
             $table->timestamp('review_finished_at')->nullable();
-            
+
             $table->timestamps();
-            
+
             $table->unique(['canvas_id', 'version_number']);
         });
     }

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { type CanvasReview, type ViewportPreset } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, MessageSquare, MousePointer2, Smartphone } from 'lucide-react';
+import { ArrowLeft, MousePointer2, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 
 interface CanvasCompareProps {
@@ -19,33 +19,25 @@ interface CanvasCompareProps {
 }
 
 function PreviewIframe({ state, title }: { state: CanvasReview['review']; title: string }) {
-    const canRenderTargetFrame =
-        state.target.iframe.state === 'available' ||
-        state.target.proxy.state === 'available' ||
-        (state.target.iframe.state === 'candidate' && state.target.iframe.canAttempt) ||
-        (state.target.proxy.state === 'candidate' && state.target.proxy.canAttempt);
+    // iframe.state: 'not_enabled' | 'candidate' | 'blocked' | 'unknown'
+    // proxy.state:  'not_available' | 'available'
+    const iframeCanRender = state.target.iframe.state === 'candidate' && state.target.iframe.canAttempt;
+    const proxyCanRender = state.target.proxy.state === 'available' && state.target.proxy.canAttempt;
+    const canRenderTargetFrame = iframeCanRender || proxyCanRender;
 
-    const frameSrc =
-        state.target.iframe.state === 'available' || (state.target.iframe.state === 'candidate' && state.target.iframe.canAttempt)
-            ? state.target.iframe.src
-            : state.target.proxy.src;
+    const frameSrc = iframeCanRender ? state.target.iframe.src : state.target.proxy.src;
 
-    const frameSandbox =
-        state.target.iframe.state === 'available' || (state.target.iframe.state === 'candidate' && state.target.iframe.canAttempt)
-            ? state.target.iframe.sandbox
-            : state.target.proxy.sandbox;
+    const frameSandbox = iframeCanRender ? state.target.iframe.sandbox : state.target.proxy.sandbox;
 
     if (!canRenderTargetFrame) {
         return (
-            <div className="flex h-full items-center justify-center p-8 text-center bg-white border-2 border-dashed border-gray-200 m-4 rounded-xl">
+            <div className="m-4 flex h-full items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-white p-8 text-center">
                 <div className="max-w-lg">
                     <div className="mx-auto grid size-12 place-items-center rounded-full border">
                         <MousePointer2 className="size-5" />
                     </div>
                     <h2 className="mt-4 text-xl font-semibold">External website preview is not enabled yet</h2>
-                    <p className="text-muted-foreground mt-2 text-sm">
-                        This version cannot be previewed in an iframe yet.
-                    </p>
+                    <p className="text-muted-foreground mt-2 text-sm">This version cannot be previewed in an iframe yet.</p>
                 </div>
             </div>
         );
@@ -72,7 +64,7 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                 base_version_id: side === 'base' ? versionId : baseVersion.id,
                 compare_version_id: side === 'compare' ? versionId : compareVersion.id,
             },
-            { preserveState: true }
+            { preserveState: true },
         );
     };
 
@@ -84,15 +76,15 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
     };
 
     return (
-        <div className="flex h-screen flex-col bg-[#faf9f8] overflow-hidden font-sans">
+        <div className="flex h-screen flex-col overflow-hidden bg-[#faf9f8] font-sans">
             <Head title={`Compare - ${canvas.title}`} />
 
-            <header className="fixed right-0 top-0 left-0 z-30 flex h-[60px] items-center justify-between border-b border-[#dfdcda] bg-white px-4 shadow-sm">
+            <header className="fixed top-0 right-0 left-0 z-30 flex h-[60px] items-center justify-between border-b border-[#dfdcda] bg-white px-4 shadow-sm">
                 <div className="flex items-center gap-4">
                     <Link href={route('canvases.review', canvas.id)} className="text-gray-500 hover:text-gray-900">
                         <ArrowLeft className="size-5" />
                     </Link>
-                    <span className="font-semibold text-gray-900 truncate max-w-[200px]">{canvas.title}</span>
+                    <span className="max-w-[200px] truncate font-semibold text-gray-900">{canvas.title}</span>
                 </div>
 
                 <div className="flex items-center gap-8">
@@ -101,7 +93,7 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                         <select
                             value={baseVersion.id}
                             onChange={(e) => handleVersionChange('base', e.target.value)}
-                            className="h-8 rounded-md border-gray-200 text-sm focus:border-blue-500 focus:ring-blue-500 font-medium bg-gray-50"
+                            className="h-8 rounded-md border-gray-200 bg-gray-50 text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
                         >
                             {canvas.versions.map((v) => (
                                 <option key={v.id} value={v.id}>
@@ -110,13 +102,13 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                             ))}
                         </select>
                     </div>
-                    <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-gray-500 tracking-wider">VS</div>
+                    <div className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold tracking-wider text-gray-500">VS</div>
                     <div className="flex items-center gap-2">
                         <span className="text-sm font-semibold text-gray-700">Compare:</span>
                         <select
                             value={compareVersion.id}
                             onChange={(e) => handleVersionChange('compare', e.target.value)}
-                            className="h-8 rounded-md border-gray-200 text-sm focus:border-blue-500 focus:ring-blue-500 font-medium bg-gray-50"
+                            className="h-8 rounded-md border-gray-200 bg-gray-50 text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
                         >
                             {canvas.versions.map((v) => (
                                 <option key={v.id} value={v.id}>
@@ -144,16 +136,16 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
 
             <main className="mt-[60px] flex h-[calc(100vh-60px)] w-full flex-row divide-x divide-gray-200 bg-[#e8e6e3]">
                 {/* Base Version Panel */}
-                <div className="relative flex-1 flex flex-col items-center overflow-auto p-8">
-                    <div className="absolute top-4 left-4 z-10 rounded-lg bg-white/90 px-3 py-1.5 text-sm font-bold text-gray-700 shadow-sm backdrop-blur border border-gray-200">
+                <div className="relative flex flex-1 flex-col items-center overflow-auto p-8">
+                    <div className="absolute top-4 left-4 z-10 rounded-lg border border-gray-200 bg-white/90 px-3 py-1.5 text-sm font-bold text-gray-700 shadow-sm backdrop-blur">
                         Version {baseVersion.versionNumber}
                     </div>
-                    <div 
-                        className="bg-white shadow-xl rounded-md overflow-hidden transition-all duration-300 ring-1 ring-gray-900/5"
-                        style={{ 
+                    <div
+                        className="overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-gray-900/5 transition-all duration-300"
+                        style={{
                             width: viewportWidths[viewport],
                             height: '100%',
-                            minHeight: '800px'
+                            minHeight: '800px',
                         }}
                     >
                         <PreviewIframe state={baseVersion.review} title={`Version ${baseVersion.versionNumber} preview`} />
@@ -161,16 +153,16 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                 </div>
 
                 {/* Compare Version Panel */}
-                <div className="relative flex-1 flex flex-col items-center overflow-auto p-8">
-                    <div className="absolute top-4 left-4 z-10 rounded-lg bg-white/90 px-3 py-1.5 text-sm font-bold text-gray-700 shadow-sm backdrop-blur border border-gray-200">
+                <div className="relative flex flex-1 flex-col items-center overflow-auto p-8">
+                    <div className="absolute top-4 left-4 z-10 rounded-lg border border-gray-200 bg-white/90 px-3 py-1.5 text-sm font-bold text-gray-700 shadow-sm backdrop-blur">
                         Version {compareVersion.versionNumber}
                     </div>
-                    <div 
-                        className="bg-white shadow-xl rounded-md overflow-hidden transition-all duration-300 ring-1 ring-gray-900/5"
-                        style={{ 
+                    <div
+                        className="overflow-hidden rounded-md bg-white shadow-xl ring-1 ring-gray-900/5 transition-all duration-300"
+                        style={{
                             width: viewportWidths[viewport],
                             height: '100%',
-                            minHeight: '800px'
+                            minHeight: '800px',
                         }}
                     >
                         <PreviewIframe state={compareVersion.review} title={`Version ${compareVersion.versionNumber} preview`} />
