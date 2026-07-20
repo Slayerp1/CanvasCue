@@ -1,5 +1,7 @@
 import AppLogoIcon from '@/components/app-logo-icon';
+import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
     type CanvasReview,
     type ReviewAssignee,
@@ -18,6 +20,8 @@ import { type FormDataConvertible } from '@inertiajs/core';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     CheckCircle2,
+    ChevronDown,
+    Download,
     Eye,
     FilePlus2,
     LoaderCircle,
@@ -26,7 +30,6 @@ import {
     Paperclip,
     RefreshCw,
     Send,
-    Share2,
     Smartphone,
     Smile,
     Tag,
@@ -47,6 +50,7 @@ type CommentThreadForm = {
     body: string;
     title: string;
     anchor: FormDataConvertible;
+    canvas_version_id: string;
 };
 type ReplyForm = {
     [key: string]: FormDataConvertible;
@@ -97,10 +101,15 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         body: '',
         title: '',
         anchor: null,
+        canvas_version_id: canvas.currentVersion.id,
     });
+    const draftAnchorForm = useForm({});
+    const finishForm = useForm();
+    const reopenForm = useForm();
     const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
     const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+    const isFinished = canvas.status === 'review_finished';
 
     const frameStyle = useMemo(
         () => ({
@@ -477,6 +486,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                 >
                                                     <button
                                                         type="button"
+                                                        aria-label={`View thread ${i + 1}`}
+                                                        aria-expanded={activeThreadId === thread.id}
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
@@ -618,6 +629,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                 >
                                                     <button
                                                         type="button"
+                                                        aria-label={`View thread ${i + 1}`}
+                                                        aria-expanded={activeThreadId === thread.id}
                                                         onClick={(e) => {
                                                             e.stopPropagation();
                                                             setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
@@ -733,14 +746,53 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     >
                         <Smartphone className="size-4" />
                     </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
-                    >
-                        <FilePlus2 className="mr-2 size-4" />
-                        New version
-                    </Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                            >
+                                Version {canvas.currentVersion.versionNumber}
+                                <ChevronDown className="ml-2 size-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-[200px]">
+                            {canvas.versions.map((v) => (
+                                <DropdownMenuItem asChild key={v.id}>
+                                    <Link
+                                        href={route('canvases.review', { canvas: canvas.id, version_id: v.id })}
+                                        className="flex w-full cursor-pointer items-center justify-between"
+                                    >
+                                        <span>Version {v.versionNumber}</span>
+                                        {v.id === canvas.currentVersion.id && (
+                                            <CheckCircle2 className="size-4 text-[#16b980]" />
+                                        )}
+                                    </Link>
+                                </DropdownMenuItem>
+                            ))}
+                            <div className="my-1 h-px bg-gray-100" />
+                            <DropdownMenuItem asChild>
+                                <Link
+                                    href={route('canvases.compare', canvas.id)}
+                                    className="flex w-full cursor-pointer items-center text-[#2563ff]"
+                                >
+                                    <Eye className="mr-2 size-4" />
+                                    Compare versions
+                                </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                                <button
+                                    type="button"
+                                    className="flex w-full cursor-pointer items-center text-[#2563ff]"
+                                    onClick={() => router.post(route('canvases.versions.store', canvas.id))}
+                                >
+                                    <FilePlus2 className="mr-2 size-4" />
+                                    New version
+                                </button>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
 
                 <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-3 text-sm font-semibold">
@@ -781,18 +833,61 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             Check preview
                         </Button>
                     )}
-                    <Button type="button" className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773]">
-                        <CheckCircle2 className="mr-2 size-4" />
-                        Finish review
-                    </Button>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
-                    >
-                        <Share2 className="mr-2 size-4" />
-                        Share
-                    </Button>
+                    {isFinished ? (
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                reopenForm.post(route('canvases.review.reopen', canvas.id));
+                            }}
+                        >
+                            <Button
+                                type="submit"
+                                className="h-9 rounded-md bg-[#2563ff] px-3 text-sm font-medium text-white hover:bg-[#1a4bce]"
+                                disabled={reopenForm.processing}
+                            >
+                                Reopen review
+                            </Button>
+                        </form>
+                    ) : (
+                        <form
+                            onSubmit={(e) => {
+                                e.preventDefault();
+                                finishForm.post(route('canvases.review.finish', canvas.id));
+                            }}
+                        >
+                            <Button
+                                type="submit"
+                                className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773]"
+                                disabled={finishForm.processing}
+                            >
+                                <CheckCircle2 className="mr-2 size-4" />
+                                Finish review
+                            </Button>
+                        </form>
+                    )}
+
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-9 w-9 text-[#64748b]">
+                                <Download className="size-5" />
+                                <span className="sr-only">Export</span>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                                <a href={route('canvases.export.csv', canvas.id)} className="w-full cursor-pointer">
+                                    Export to CSV
+                                </a>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem asChild>
+                                <a href={route('canvases.export.pdf', canvas.id)} className="w-full cursor-pointer">
+                                    Export to PDF
+                                </a>
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    <ShareModal canvas={canvas} />
                     <div className="ml-1 grid size-8 place-items-center rounded-full bg-[#4354c8] text-xs font-semibold text-white">CA</div>
                 </div>
             </footer>

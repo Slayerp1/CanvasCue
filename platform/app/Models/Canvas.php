@@ -98,6 +98,12 @@ class Canvas extends Model
         return $this->hasMany(RenderJob::class);
     }
 
+    /** @return HasMany<CanvasVersion, Canvas> */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(CanvasVersion::class);
+    }
+
     /** @return HasMany<CommentThread, Canvas> */
     public function commentThreads(): HasMany
     {

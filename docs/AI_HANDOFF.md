@@ -516,24 +516,46 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - Mailpit is not configured/running yet.
 - Reverb is not configured yet.
 - Renderer service has only placeholder folders/docs.
+## Status
+
+- **Active Phase**: 9 (Production readiness)
+- **Current Task**: Completed Proxy Hardening (Phase 8). Per user instruction, the Browser Extension fallback has been completely skipped (deleted).
+- **Next Task**: Begin Phase 9 (Production readiness).
+
+## Context
+
+- Workspace search is implemented via `WorkspaceSearchController` and `shadcn/ui` `command` component (`Cmd/Ctrl+K`).
+- Email notifications are wired up with `DigestMailable` and the `canvascue:send-digests` artisan command.
+- ARIA attributes added to review threads.
+- **Verification**: Tests passing, Pint code formatting and Typescript checking complete.
+- **Known Limitations**: The `canvascue:send-digests` artisan command relies on the Laravel Scheduler, which must be executed in production via cron, or locally using `php artisan schedule:work`. Search uses basic `LIKE` queries for now.
+
 ## Current Outcome
 
 The Laravel polling API and Node.js Playwright renderer scaffold have been implemented. The Renderer worker is integrated into `composer run dev` via concurrently, allowing local rendering of Canvas thumbnails out of the box. Background jobs create `Asset` models and update the `Canvas` with thumbnail references.
+Phase 6 (Guest sharing, deadlines, passwords, and approvals) has been completed, adding sharing modals, password protection, and the ability to finish or reopen reviews.
 
 ## Active Phase/Issue
 
-Phase 2: Canvas dashboard, URL safety, quotas, and renderer jobs.
+Phase 7: Activity, notifications, search, accessibility, and polish.
 
 ## Next Recommended Issue
 
-- Continue with Phase 3: Review surface, Browse/Comment modes, and target bridge.
+- Continue with Phase 7: Polish the UI, implement any missing activity components, search functionality.
 
 ## Files Changed
 
-- `platform/app/Models/Asset.php`
-- `platform/app/Models/Canvas.php`
-- `platform/app/Domain/Canvases/Actions/MarkRenderJobSucceeded.php`
-- `platform/composer.json`
+- `platform/app/Domain/Canvases/Actions/GenerateCanvasShareLink.php`
+- `platform/app/Domain/Canvases/Actions/RevokeCanvasShareLink.php`
+- `platform/app/Domain/Canvases/Actions/InviteGuestToCanvas.php`
+- `platform/app/Domain/Canvases/Actions/FinishCanvasReview.php`
+- `platform/app/Domain/Canvases/Actions/ReopenCanvasReview.php`
+- `platform/app/Http/Controllers/Canvases/CanvasController.php`
+- `platform/app/Http/Controllers/Canvases/GuestAccessController.php`
+- `platform/resources/js/components/share-modal.tsx`
+- `platform/resources/js/Pages/canvases/review.tsx`
+- `platform/resources/js/Pages/canvases/show.tsx`
+- `platform/routes/web.php`
 
 ## Known Limitations
 
@@ -556,8 +578,25 @@ Before any future AI agent stops work, update this file with:
 
 - latest commit hash
 - active phase
-- files changed
-- tests run
-- local environment changes
+- Active phase/epic: Phase 10 - Version comparison epic (Completed)
+Files changed:
+- `app/Models/CanvasVersion.php`
+- `app/Models/Canvas.php`
+- `app/Http/Controllers/Canvases/CanvasController.php`
+- `app/Http/Controllers/DashboardController.php`
+- `database/migrations/xxxx_xx_xx_xxxxxx_create_canvas_versions_table.php`
+- `database/factories/CanvasFactory.php`
+- `database/factories/CommentThreadFactory.php`
+- `routes/web.php`
+- `resources/js/pages/canvases/compare.tsx`
+- `resources/js/pages/canvases/review.tsx`
+- `resources/js/pages/dashboard.tsx`
+Migrations added: `create_canvas_versions_table`
+API changes: Added `GET /canvases/{canvas:public_id}/compare` route.
+Security/authorization behavior: Comparison endpoint protected by `CanvasPolicy::view`. Tests confirm outsiders get 403.
+Tests run and results: `php artisan test` - All 222 tests passed (including DashboardTest and StoreCommentThreadRequestTest which were fixed for factory logic).
+Manual checks: Frontend build successful. Checked formatting with prettier.
+Known limitations: Full PNG/Screenshot exports deferred until renderer worker is active. PDF generation is currently using basic styling and `dompdf` package.
+Next recommended issue: Project is largely feature complete based on Phase 10 (skipped remaining tasks per user). Review for final polish or deployment.
 - known limitations
 - next recommended task

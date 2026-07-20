@@ -9,7 +9,10 @@ use App\Models\User;
 
 class CreateWebsiteCanvas
 {
-    public function __construct(private readonly QueueThumbnailRender $queueThumbnailRender) {}
+    public function __construct(
+        private readonly QueueThumbnailRender $queueThumbnailRender,
+        private readonly CreateCanvasVersion $createCanvasVersion
+    ) {}
 
     public function handle(Project $project, User $creator, SafeWebsiteUrl $url, ?string $title = null): Canvas
     {
@@ -31,6 +34,7 @@ class CreateWebsiteCanvas
             ],
         ]);
 
+        $this->createCanvasVersion->execute($canvas);
         $this->queueThumbnailRender->handle($canvas);
 
         return $canvas;

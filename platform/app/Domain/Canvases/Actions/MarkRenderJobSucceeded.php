@@ -2,6 +2,7 @@
 
 namespace App\Domain\Canvases\Actions;
 
+use App\Models\Asset;
 use App\Models\RenderJob;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -24,7 +25,7 @@ class MarkRenderJobSucceeded
         ])->save();
 
         if ($assetData = Arr::get($result, 'asset')) {
-            $asset = \App\Models\Asset::create([
+            $asset = Asset::create([
                 'workspace_id' => $renderJob->workspace_id,
                 'uploaded_by_user_id' => null, // renderer system user
                 'disk' => Arr::get($assetData, 'disk'),

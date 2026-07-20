@@ -25,6 +25,7 @@ class StoreCommentThreadRequest extends FormRequest
         return [
             'body' => ['required', 'string', 'min:1', 'max:5000'],
             'title' => ['nullable', 'string', 'max:160'],
+            'canvas_version_id' => ['nullable', 'string'],
             'anchor' => ['required', 'array'],
             'anchor.normalized' => ['required', 'array'],
             'anchor.normalized.x' => ['required', 'numeric', 'between:0,1'],

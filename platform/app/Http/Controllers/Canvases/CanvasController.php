@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Canvases;
 use App\Domain\Canvases\Actions\ArchiveCanvas;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
+use App\Domain\Canvases\Actions\FinishCanvasReview;
+use App\Domain\Canvases\Actions\ReopenCanvasReview;
 use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
@@ -92,6 +94,7 @@ class CanvasController extends Controller
         $canvas->load([
             'project:id,public_id,workspace_id,name',
             'workspace:id,public_id,name',
+            'versions' => fn ($query) => $query->orderBy('version_number', 'desc'),
             'renderJobs' => fn ($query) => $query
                 ->latest()
                 ->limit(1)
@@ -100,6 +103,16 @@ class CanvasController extends Controller
 
         $latestRenderJob = $canvas->renderJobs->first();
 
+        // Get requested version or default to the latest active version
+        $versionNumber = $request->query('version');
+        $currentVersion = $versionNumber
+            ? $canvas->versions->where('version_number', $versionNumber)->first()
+            : $canvas->versions->first();
+
+        if (! $currentVersion) {
+            abort(404, 'Version not found.');
+        }
+
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
             latestRenderJob: $latestRenderJob,
@@ -107,6 +120,7 @@ class CanvasController extends Controller
             highlightedThreadId: $request->query('thread') !== null ? (string) $request->query('thread') : null,
             threadSort: (string) $request->query('thread_sort', 'latest'),
             viewer: $request->user(),
+            version: $currentVersion,
         );
         $review['capabilities'] = [
             'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
@@ -128,7 +142,118 @@ class CanvasController extends Controller
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
                 ],
+                'versions' => $canvas->versions->map(fn ($v) => [
+                    'id' => $v->public_id,
+                    'versionNumber' => $v->version_number,
+                    'status' => $v->status,
+                    'createdAt' => $v->created_at?->toISOString(),
+                ])->values()->all(),
+                'currentVersion' => [
+                    'id' => $currentVersion->public_id,
+                    'versionNumber' => $currentVersion->version_number,
+                ],
                 'review' => $review,
+            ],
+        ]);
+    }
+
+    public function compare(
+        Request $request,
+        Canvas $canvas,
+        BuildReviewSurfaceState $buildReviewSurfaceState,
+    ): \Inertia\Response {
+        Gate::authorize('view', $canvas);
+
+        $canvas->loadMissing([
+            'project',
+            'workspace',
+            'versions' => function ($query) {
+                $query->orderBy('version_number', 'desc');
+            },
+        ]);
+
+        $baseVersionId = $request->query('base_version_id');
+        $compareVersionId = $request->query('compare_version_id');
+
+        $baseVersion = $baseVersionId
+            ? $canvas->versions->firstWhere('public_id', $baseVersionId)
+            : $canvas->versions->first();
+
+        $compareVersion = $compareVersionId
+            ? $canvas->versions->firstWhere('public_id', $compareVersionId)
+            : $canvas->versions->get(1) ?? $canvas->versions->first();
+
+        $latestRenderJobBase = $canvas->renderJobs()
+            ->where('canvas_version_id', $baseVersion?->id)
+            ->latest()
+            ->first() ?? $canvas->renderJobs()->latest()->first();
+            
+        $latestRenderJobCompare = $canvas->renderJobs()
+            ->where('canvas_version_id', $compareVersion?->id)
+            ->latest()
+            ->first() ?? $canvas->renderJobs()->latest()->first();
+
+        $baseReview = $buildReviewSurfaceState->handle(
+            canvas: $canvas,
+            latestRenderJob: $latestRenderJobBase,
+            threadFilter: 'all',
+            highlightedThreadId: null,
+            threadSort: 'latest',
+            viewer: $request->user(),
+            version: $baseVersion,
+        );
+
+        $compareReview = $buildReviewSurfaceState->handle(
+            canvas: $canvas,
+            latestRenderJob: $latestRenderJobCompare,
+            threadFilter: 'all',
+            highlightedThreadId: null,
+            threadSort: 'latest',
+            viewer: $request->user(),
+            version: $compareVersion,
+        );
+
+        $baseReview['capabilities'] = [
+            'refreshFixtureIframe' => false,
+            'refreshPublicIframe' => false,
+        ];
+        
+        $compareReview['capabilities'] = [
+            'refreshFixtureIframe' => false,
+            'refreshPublicIframe' => false,
+        ];
+
+        return Inertia::render('canvases/compare', [
+            'canvas' => [
+                'id' => $canvas->public_id,
+                'title' => $canvas->title,
+                'status' => $canvas->status,
+                'sourceUrl' => $canvas->source_url,
+                'normalizedUrl' => $canvas->normalized_url,
+                'project' => [
+                    'id' => $canvas->project->public_id,
+                    'name' => $canvas->project->name,
+                ],
+                'workspace' => [
+                    'id' => $canvas->workspace->public_id,
+                    'name' => $canvas->workspace->name,
+                ],
+                'versions' => $canvas->versions->map(fn ($v) => [
+                    'id' => $v->public_id,
+                    'versionNumber' => $v->version_number,
+                    'status' => $v->status,
+                    'createdAt' => $v->created_at?->toISOString(),
+                ])->values()->all(),
+            ],
+            'baseVersion' => [
+                'id' => $baseVersion?->public_id,
+                'versionNumber' => $baseVersion?->version_number,
+                'review' => $baseReview,
+            ],
+            'compareVersion' => [
+                'id' => $compareVersion?->public_id,
+                'versionNumber' => $compareVersion?->version_number,
+                'review' => $compareReview,
             ],
         ]);
     }
@@ -228,12 +353,18 @@ HTML;
         Canvas $canvas,
         CreateCommentThread $createCommentThread,
     ): RedirectResponse {
+        $versionId = $request->input('canvas_version_id');
+        $version = $versionId 
+            ? $canvas->versions()->where('public_id', $versionId)->first()
+            : $canvas->versions()->orderByDesc('version_number')->first();
+
         $createCommentThread->handle(
             canvas: $canvas,
             author: $request->user(),
             anchor: $request->validated('anchor'),
             body: $request->validated('body'),
             title: $request->validated('title'),
+            version: $version
         );
 
         return back()->with('status', 'comment-thread-created');
@@ -360,6 +491,24 @@ HTML;
         $restoreCanvas->handle($canvas);
 
         return to_route('dashboard')->with('status', 'canvas-restored');
+    }
+
+    public function finishReview(Request $request, Canvas $canvas, FinishCanvasReview $finishCanvasReview): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $finishCanvasReview->handle($canvas, $request->user());
+
+        return back()->with('status', 'canvas-review-finished');
+    }
+
+    public function reopenReview(Request $request, Canvas $canvas, ReopenCanvasReview $reopenCanvasReview): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $reopenCanvasReview->handle($canvas, $request->user());
+
+        return back()->with('status', 'canvas-review-reopened');
     }
 
     private function messageForUnsafeUrl(string $reason): string

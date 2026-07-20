@@ -118,7 +118,13 @@ class RendererJobApiTest extends TestCase
             'final_url' => 'https://example.com/final',
             'title' => 'Example',
             'timing_ms' => 1500,
-            'asset' => ['path' => 'thumbnails/test.jpg'],
+            'asset' => [
+                'disk' => 'public',
+                'path' => 'thumbnails/test.jpg',
+                'mime_type' => 'image/jpeg',
+                'size_bytes' => 1234,
+                'checksum' => 'fakechecksum',
+            ],
         ], [
             'X-Renderer-Token' => 'secret-test-token',
         ]);

@@ -71,6 +71,7 @@ class DashboardController extends Controller
         return $workspace->projects()
             ->withCount('canvases')
             ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
+                ->withCount('versions')
                 ->latest()
                 ->limit(5)
                 ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at']),
@@ -98,6 +99,7 @@ class DashboardController extends Controller
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
                     'status' => $canvas->status,
+                    'versionsCount' => $canvas->versions_count ?? 1,
                     'archivedAt' => $canvas->archived_at?->toISOString(),
                     'createdAt' => $canvas->created_at?->toISOString(),
                     'canArchive' => Gate::forUser($user)->allows('archive', $canvas),

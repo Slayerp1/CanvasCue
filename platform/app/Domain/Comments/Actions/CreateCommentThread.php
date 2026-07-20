@@ -20,7 +20,7 @@ class CreateCommentThread
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
     ) {}
 
-    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null): CommentThread
+    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null, ?\App\Models\CanvasVersion $version = null): CommentThread
     {
         $canvas->loadMissing('project');
         $normalizedAnchor = $this->normalizeAnchor($anchor);
@@ -29,12 +29,15 @@ class CreateCommentThread
         if ($body === '') {
             throw new InvalidArgumentException('Comment body is required.');
         }
+        
+        $version = $version ?? $canvas->versions()->orderByDesc('version_number')->first();
 
-        return DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title): CommentThread {
+        return DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version): CommentThread {
             $thread = CommentThread::query()->create([
                 'workspace_id' => $canvas->workspace_id,
                 'project_id' => $canvas->project_id,
                 'canvas_id' => $canvas->id,
+                'canvas_version_id' => $version?->id,
                 'created_by_user_id' => $author->id,
                 'status' => CommentThread::STATUS_OPEN,
                 'title' => $title ? trim($title) : null,

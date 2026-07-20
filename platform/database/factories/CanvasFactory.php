@@ -33,4 +33,19 @@ class CanvasFactory extends Factory
             'settings' => [],
         ];
     }
+
+    public function configure(): static
+    {
+        return $this->afterCreating(function (Canvas $canvas) {
+            if ($canvas->versions()->count() === 0) {
+                $canvas->versions()->create([
+                    'workspace_id' => $canvas->workspace_id,
+                    'project_id' => $canvas->project_id,
+                    'version_number' => 1,
+                    'status' => 'active',
+                    'created_by_user_id' => $canvas->created_by_user_id,
+                ]);
+            }
+        });
+    }
 }

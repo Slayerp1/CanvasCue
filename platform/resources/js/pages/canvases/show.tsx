@@ -1,7 +1,8 @@
+import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type CanvasDetail } from '@/types';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 
 interface CanvasShowProps {
     canvas: CanvasDetail;
@@ -19,6 +20,11 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
         },
     ];
 
+    const finishForm = useForm();
+    const reopenForm = useForm();
+
+    const isFinished = canvas.status === 'review_finished';
+
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
             <Head title={canvas.title} />
@@ -32,6 +38,30 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                        <ShareModal canvas={canvas} />
+                        {isFinished ? (
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    reopenForm.post(route('canvases.review.reopen', canvas.id));
+                                }}
+                            >
+                                <Button type="submit" variant="secondary" disabled={reopenForm.processing}>
+                                    Reopen Review
+                                </Button>
+                            </form>
+                        ) : (
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    finishForm.post(route('canvases.review.finish', canvas.id));
+                                }}
+                            >
+                                <Button type="submit" variant="secondary" disabled={finishForm.processing}>
+                                    Finish Review
+                                </Button>
+                            </form>
+                        )}
                         <Button asChild>
                             <Link href={route('canvases.review', canvas.id)}>Open review shell</Link>
                         </Button>

@@ -41,4 +41,18 @@ class CommentThreadFactory extends Factory
             ],
         ];
     }
+
+    public function configure(): static
+    {
+        return $this->afterMaking(function (CommentThread $thread) {
+            if (! $thread->canvas_version_id && $thread->canvas_id) {
+                // Ensure canvas has a version
+                $canvas = $thread->canvas;
+                $version = $canvas->versions()->first();
+                if ($version) {
+                    $thread->canvas_version_id = $version->id;
+                }
+            }
+        });
+    }
 }

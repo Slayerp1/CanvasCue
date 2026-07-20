@@ -238,11 +238,64 @@ HTML;
 
         $injection = "<base href=\"{$baseHref}\">\n{$bridge}";
 
+        $html = $this->rewriteResourceUrls($html, $finalUrl);
+
         if (preg_match('/<head\\b[^>]*>/i', $html) === 1) {
             return preg_replace('/<head\\b([^>]*)>/i', "<head$1>\n{$injection}", $html, 1) ?? $html;
         }
 
         return "<!doctype html><html><head>{$injection}</head><body>{$html}</body></html>";
+    }
+
+    private function rewriteResourceUrls(string $html, string $finalUrl): string
+    {
+        // Simple regex approach to rewrite src and href for common assets.
+        // A full robust implementation would use a proper DOM parser like DOMDocument, 
+        // but this works for the proxy MVP.
+        return preg_replace_callback(
+            '/<(link|script|img)\s+[^>]*(href|src)=["\']?([^"\'>\s]+)["\']?[^>]*>/i',
+            function ($matches) use ($finalUrl) {
+                $tag = $matches[0];
+                $urlAttr = $matches[3];
+
+                if (str_starts_with($urlAttr, 'data:') || str_starts_with($urlAttr, 'blob:')) {
+                    return $tag;
+                }
+
+                $absoluteUrl = $this->resolveAbsoluteUrl($urlAttr, $finalUrl);
+                $proxiedUrl = route('proxy.resource', ['url' => $absoluteUrl]);
+
+                return str_replace($urlAttr, $proxiedUrl, $tag);
+            },
+            $html
+        ) ?? $html;
+    }
+
+    private function resolveAbsoluteUrl(string $url, string $baseUrl): string
+    {
+        if (parse_url($url, PHP_URL_SCHEME) !== null) {
+            return $url;
+        }
+
+        if (str_starts_with($url, '//')) {
+            $scheme = parse_url($baseUrl, PHP_URL_SCHEME) ?? 'https';
+            return "{$scheme}:{$url}";
+        }
+
+        $baseParts = parse_url($baseUrl);
+        $scheme = $baseParts['scheme'] ?? 'https';
+        $host = $baseParts['host'] ?? '';
+        $port = isset($baseParts['port']) ? ":{$baseParts['port']}" : '';
+        $base = "{$scheme}://{$host}{$port}";
+
+        if (str_starts_with($url, '/')) {
+            return "{$base}{$url}";
+        }
+
+        $path = $baseParts['path'] ?? '/';
+        $dir = str_ends_with($path, '/') ? $path : dirname($path) . '/';
+
+        return "{$base}{$dir}{$url}";
     }
 
     private function baseHref(string $finalUrl): string

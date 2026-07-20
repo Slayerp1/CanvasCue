@@ -28,6 +28,7 @@ test('authorized user can load controlled proxy preview html', function () {
         ->assertHeader('Cache-Control', 'no-store, private')
         ->assertSee('<base href="https://example.com/">', false)
         ->assertSee('canvascue.target-bridge', false)
+        ->assertSee(route('proxy.resource', ['url' => 'https://example.com/hero.jpg']), false)
         ->assertSee('<h1>Hello</h1>', false);
 });
 

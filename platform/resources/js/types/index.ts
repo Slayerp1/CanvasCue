@@ -151,6 +151,16 @@ export interface CanvasReview {
         id: string;
         name: string;
     };
+    versions: Array<{
+        id: string;
+        versionNumber: number;
+        status: string;
+        createdAt: string;
+    }>;
+    currentVersion: {
+        id: string;
+        versionNumber: number;
+    };
     review: {
         mode: 'browse' | 'comment';
         viewport: 'desktop' | 'tablet' | 'mobile';

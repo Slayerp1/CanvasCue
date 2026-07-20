@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Models\WorkspaceMember;
 use Illuminate\Support\Str;
 
+use App\Models\CanvasVersion;
+
 class BuildReviewSurfaceState
 {
     public function handle(
@@ -19,14 +21,15 @@ class BuildReviewSurfaceState
         ?string $highlightedThreadId = null,
         string $threadSort = 'latest',
         ?User $viewer = null,
+        ?CanvasVersion $version = null,
     ): array {
         $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
         $threadSort = in_array($threadSort, ['latest', 'oldest', 'priority'], true) ? $threadSort : 'latest';
-        $highlightedThreadId = $this->highlightedThreadId($canvas, $highlightedThreadId);
+        $highlightedThreadId = $this->highlightedThreadId($canvas, $version, $highlightedThreadId);
         $iframeState = $this->iframeState($canvas);
         $proxyState = $this->proxyState($canvas, $iframeState);
-        $counts = $this->threadCounts($canvas);
-        $threads = $this->threads($canvas, $threadFilter, $threadSort, $viewer);
+        $counts = $this->threadCounts($canvas, $version);
+        $threads = $this->threads($canvas, $version, $threadFilter, $threadSort, $viewer);
 
         return [
             'mode' => 'browse',
@@ -60,25 +63,27 @@ class BuildReviewSurfaceState
         ];
     }
 
-    private function highlightedThreadId(Canvas $canvas, ?string $highlightedThreadId): ?string
+    private function highlightedThreadId(Canvas $canvas, ?CanvasVersion $version, ?string $highlightedThreadId): ?string
     {
         if ($highlightedThreadId === null || $highlightedThreadId === '') {
             return null;
         }
 
-        return $canvas->commentThreads()
-            ->where('public_id', $highlightedThreadId)
-            ->exists()
-            ? $highlightedThreadId
-            : null;
+        $query = $canvas->commentThreads()->where('public_id', $highlightedThreadId);
+        if ($version) {
+            $query->where('canvas_version_id', $version->id);
+        }
+
+        return $query->exists() ? $highlightedThreadId : null;
     }
 
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function threads(Canvas $canvas, string $threadFilter, string $threadSort, ?User $viewer): array
+    private function threads(Canvas $canvas, ?CanvasVersion $version, string $threadFilter, string $threadSort, ?User $viewer): array
     {
         return $canvas->commentThreads()
+            ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
             ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
             ->when(
                 $threadSort === 'priority',
@@ -243,9 +248,10 @@ class BuildReviewSurfaceState
     /**
      * @return array{totalThreads: int, active: int, inProgress: int, inReview: int, resolved: int}
      */
-    private function threadCounts(Canvas $canvas): array
+    private function threadCounts(Canvas $canvas, ?CanvasVersion $version): array
     {
         $grouped = $canvas->commentThreads()
+            ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
             ->selectRaw('status, count(*) as aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status');

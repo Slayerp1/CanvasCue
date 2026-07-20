@@ -37,6 +37,7 @@ class CommentThread extends Model
         'workspace_id',
         'project_id',
         'canvas_id',
+        'canvas_version_id',
         'created_by_user_id',
         'assigned_to_user_id',
         'status',
@@ -81,6 +82,12 @@ class CommentThread extends Model
     public function canvas(): BelongsTo
     {
         return $this->belongsTo(Canvas::class);
+    }
+
+    /** @return BelongsTo<CanvasVersion, CommentThread> */
+    public function canvasVersion(): BelongsTo
+    {
+        return $this->belongsTo(CanvasVersion::class);
     }
 
     /** @return BelongsTo<User, CommentThread> */
