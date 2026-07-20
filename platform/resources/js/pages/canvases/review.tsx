@@ -100,6 +100,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     });
     const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
+    const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
 
     const frameStyle = useMemo(
         () => ({
@@ -126,6 +127,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         channel
             .listen('CommentThreadCreated', reloadData)
             .listen('CommentThreadUpdated', reloadData)
+            .listen('CommentThreadStatusUpdated', reloadData)
+            .listen('CommentThreadTriageUpdated', reloadData)
             .listen('CommentCreated', reloadData)
             .listen('CommentUpdated', reloadData)
             .listen('CommentDeleted', reloadData);
@@ -138,6 +141,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     useEffect(() => {
         if (canvas.review.highlightedThreadId) {
             setCommentsOpen(true);
+            setActiveThreadId(canvas.review.highlightedThreadId);
         }
     }, [canvas.review.highlightedThreadId]);
 
@@ -212,7 +216,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 };
 
                 setDraftAnchor(nextDraftAnchor);
+                setActiveThreadId(null);
                 setCommentsOpen(true);
+                setActiveThreadId(canvas.review.highlightedThreadId);
                 commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
                 return; // don't update general bridge state for a click
             }
@@ -274,12 +280,15 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         };
 
         setDraftAnchor(nextDraftAnchor);
+        setActiveThreadId(null);
         setCommentsOpen(true);
+        setActiveThreadId(canvas.review.highlightedThreadId);
         commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
     }
 
     function clearDraftAnchor() {
         setDraftAnchor(null);
+        setActiveThreadId(null);
         commentThreadForm.setData('anchor', null);
         commentThreadForm.clearErrors();
     }
@@ -297,6 +306,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             preserveScroll: true,
             onSuccess: () => {
                 setDraftAnchor(null);
+                setActiveThreadId(null);
                 commentThreadForm.reset();
             },
         });
@@ -450,6 +460,57 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                         </div>
                                     )}
 
+                                    {/* Thread Pins */}
+                                    {canRenderTargetFrame && (
+                                        <div
+                                            className="pointer-events-none absolute inset-0 z-20"
+                                            style={{ cursor: mode === 'comment' ? 'crosshair' : 'auto' }}
+                                        >
+                                            {canvas.review.threads.map((thread, i) => (
+                                                <div
+                                                    key={thread.id}
+                                                    className="pointer-events-auto absolute"
+                                                    style={{
+                                                        left: `${thread.anchor.normalized.x * 100}%`,
+                                                        top: `${thread.anchor.normalized.y * 100}%`,
+                                                    }}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
+                                                            setDraftAnchor(null);
+                                                        }}
+                                                        className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110 ${
+                                                            activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id
+                                                                ? 'bg-[#2563ff] ring-4 ring-white'
+                                                                : thread.status === 'resolved'
+                                                                  ? 'bg-[#10b981] opacity-80 ring-2 ring-white/50'
+                                                                  : 'bg-[#2563ff] ring-2 ring-white/80'
+                                                        }`}
+                                                    >
+                                                        {i + 1}
+                                                    </button>
+
+                                                    {activeThreadId === thread.id && (
+                                                        <div className="animate-in fade-in zoom-in-95 absolute top-[16px] left-[-170px] z-50 w-[340px] duration-100">
+                                                            <div className="overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white text-left shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
+                                                                <ReviewThreadCard
+                                                                    thread={thread}
+                                                                    assignees={canvas.review.assignees}
+                                                                    mentionSuggestions={canvas.review.mentionSuggestions}
+                                                                    canvasId={canvas.id}
+                                                                    highlighted={false}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+
                                     {mode === 'comment' && (
                                         <div
                                             className="absolute inset-0 z-10"
@@ -539,6 +600,57 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             )}
                                         </div>
                                     )}
+
+                                    {/* Thread Pins */}
+                                    {canRenderTargetFrame && (
+                                        <div
+                                            className="pointer-events-none absolute inset-0 z-20"
+                                            style={{ cursor: mode === 'comment' ? 'crosshair' : 'auto' }}
+                                        >
+                                            {canvas.review.threads.map((thread, i) => (
+                                                <div
+                                                    key={thread.id}
+                                                    className="pointer-events-auto absolute"
+                                                    style={{
+                                                        left: `${thread.anchor.normalized.x * 100}%`,
+                                                        top: `${thread.anchor.normalized.y * 100}%`,
+                                                    }}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
+                                                            setDraftAnchor(null);
+                                                        }}
+                                                        className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110 ${
+                                                            activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id
+                                                                ? 'bg-[#2563ff] ring-4 ring-white'
+                                                                : thread.status === 'resolved'
+                                                                  ? 'bg-[#10b981] opacity-80 ring-2 ring-white/50'
+                                                                  : 'bg-[#2563ff] ring-2 ring-white/80'
+                                                        }`}
+                                                    >
+                                                        {i + 1}
+                                                    </button>
+
+                                                    {activeThreadId === thread.id && (
+                                                        <div className="animate-in fade-in zoom-in-95 absolute top-[16px] left-[-170px] z-50 w-[340px] duration-100">
+                                                            <div className="overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white text-left shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
+                                                                <ReviewThreadCard
+                                                                    thread={thread}
+                                                                    assignees={canvas.review.assignees}
+                                                                    mentionSuggestions={canvas.review.mentionSuggestions}
+                                                                    canvasId={canvas.id}
+                                                                    highlighted={false}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -546,36 +658,17 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </section>
 
                 <aside
-                    className={`absolute right-6 bottom-24 z-30 max-h-[calc(100vh-8rem)] w-[420px] overflow-y-auto rounded-2xl border border-[#dedbd5] bg-white p-5 shadow-2xl ${
-                        commentsOpen ? 'block' : 'hidden'
+                    className={`absolute bottom-20 left-4 z-30 flex max-h-[400px] w-[320px] flex-col overflow-hidden rounded-xl border border-[#dedbd5] bg-white shadow-xl transition-all ${
+                        commentsOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
                     }`}
                 >
-                    <div className="flex items-center justify-between gap-3">
-                        <div>
-                            <h2 className="font-semibold">Comments</h2>
-                            <p className="text-muted-foreground text-sm">{canvas.review.counts.totalThreads} threads</p>
-                        </div>
-                        <div className="flex rounded-lg border p-1">
-                            <Button type="button" size="sm" variant={mode === 'browse' ? 'default' : 'ghost'} onClick={() => setMode('browse')}>
-                                Browse
+                    <div className="flex flex-1 flex-col overflow-y-auto p-4">
+                        <div className="mb-3 flex items-center justify-between">
+                            <h2 className="text-sm font-semibold">Comments ({canvas.review.counts.totalThreads})</h2>
+                            <Button type="button" size="icon" variant="ghost" className="size-6 rounded-full" onClick={() => setCommentsOpen(false)}>
+                                <span className="sr-only">Close</span>
+                                <span className="text-lg leading-none">&times;</span>
                             </Button>
-                            <Button type="button" size="sm" variant={mode === 'comment' ? 'default' : 'ghost'} onClick={() => setMode('comment')}>
-                                Comment
-                            </Button>
-                        </div>
-                    </div>
-
-                    <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-                        <CountCard label="Active" value={canvas.review.counts.active} />
-                        <CountCard label="In progress" value={canvas.review.counts.inProgress} />
-                        <CountCard label="In review" value={canvas.review.counts.inReview} />
-                        <CountCard label="Resolved" value={canvas.review.counts.resolved} />
-                    </div>
-
-                    <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
-                        <div className="flex items-center justify-between gap-3">
-                            <h3 className="font-medium">Saved threads</h3>
-                            <span className="text-muted-foreground text-xs">{canvas.review.threads.length} shown</span>
                         </div>
                         <ThreadFilterBar
                             canvasId={canvas.id}
@@ -583,51 +676,36 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             activeSort={canvas.review.threadSort}
                             counts={canvas.review.counts}
                         />
-                        {canvas.review.threads.length === 0 ? (
-                            <p className="text-muted-foreground mt-2 text-sm">
-                                Saved anchored comment threads will appear here after you create them.
-                            </p>
-                        ) : (
-                            <div className="mt-3 grid gap-3">
-                                {canvas.review.threads.map((thread) => (
-                                    <ReviewThreadCard
+                        <div className="mt-4 grid gap-2">
+                            {canvas.review.threads.length === 0 ? (
+                                <p className="text-muted-foreground text-xs">No comments yet.</p>
+                            ) : (
+                                canvas.review.threads.map((thread, i) => (
+                                    <button
                                         key={thread.id}
-                                        thread={thread}
-                                        assignees={canvas.review.assignees}
-                                        mentionSuggestions={canvas.review.mentionSuggestions}
-                                        canvasId={canvas.id}
-                                        highlighted={thread.id === canvas.review.highlightedThreadId}
-                                    />
-                                ))}
-                            </div>
-                        )}
-                    </div>
-
-                    <div className="border-sidebar-border/70 mt-4 rounded-lg border p-4">
-                        <div className="flex items-center justify-between gap-3">
-                            <h3 className="font-medium">Target bridge</h3>
-                            <span className={bridgeBadgeClass(bridgeState.status)}>{bridgeState.status}</span>
-                        </div>
-                        <p className="text-muted-foreground mt-2 text-sm">{bridgeState.message}</p>
-                        <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
-                            <div>
-                                Event: <span className="font-medium">{bridgeState.type ?? 'none'}</span>
-                            </div>
-                            <div>
-                                Path: <span className="font-medium">{bridgeState.path ?? 'none'}</span>
-                            </div>
-                            <div>
-                                Viewport:{' '}
-                                <span className="font-medium">
-                                    {bridgeState.viewport ? `${bridgeState.viewport.width}×${bridgeState.viewport.height}` : 'none'}
-                                </span>
-                            </div>
-                            <div>
-                                Scroll:{' '}
-                                <span className="font-medium">
-                                    {bridgeState.scroll ? `${bridgeState.scroll.x}, ${bridgeState.scroll.y}` : 'none'}
-                                </span>
-                            </div>
+                                        type="button"
+                                        className={`flex items-start gap-3 rounded-lg border p-2.5 text-left text-sm transition-colors ${
+                                            activeThreadId === thread.id ? 'border-[#2563ff] bg-blue-50/50' : 'border-transparent hover:bg-gray-50'
+                                        }`}
+                                        onClick={() => {
+                                            setActiveThreadId(thread.id);
+                                            setDraftAnchor(null);
+                                        }}
+                                    >
+                                        <div
+                                            className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[10px] font-bold text-white ${thread.status === 'resolved' ? 'bg-[#10b981]' : 'bg-[#2563ff]'}`}
+                                        >
+                                            {i + 1}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate font-medium text-[#242424]">{thread.title || 'Untitled thread'}</div>
+                                            <div className="text-muted-foreground mt-0.5 truncate text-xs">
+                                                {thread.comments[0]?.body || 'No comments'}
+                                            </div>
+                                        </div>
+                                    </button>
+                                ))
+                            )}
                         </div>
                     </div>
                 </aside>
@@ -703,10 +781,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             Check preview
                         </Button>
                     )}
-                    <Button
-                        type="button"
-                        className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773] hover:text-white"
-                    >
+                    <Button type="button" className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773]">
                         <CheckCircle2 className="mr-2 size-4" />
                         Finish review
                     </Button>
@@ -843,10 +918,7 @@ function ReviewThreadCard({
     }
 
     return (
-        <article
-            id={`thread-${thread.id}`}
-            className={`border-sidebar-border/70 rounded-lg border p-3 ${highlighted ? 'ring-2 ring-[#2563ff] ring-offset-2' : ''}`}
-        >
+        <article id={`thread-${thread.id}`} className="flex flex-col bg-white p-4">
             <div className="flex items-start justify-between gap-3">
                 <div>
                     <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>

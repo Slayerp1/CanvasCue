@@ -5,7 +5,7 @@ namespace App\Domain\Comments\Actions;
 use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
-use App\Events\CommentThreadUpdated;
+use App\Events\CommentThreadStatusUpdated;
 use App\Models\CommentThread;
 use App\Models\User;
 use InvalidArgumentException;
@@ -71,7 +71,7 @@ class UpdateCommentThreadStatus
         $payload = app(BuildReviewSurfaceState::class)
             ->threadPayload($thread, null);
 
-        CommentThreadUpdated::dispatch(
+        CommentThreadStatusUpdated::dispatch(
             $thread,
             $thread->canvas->public_id,
             $payload

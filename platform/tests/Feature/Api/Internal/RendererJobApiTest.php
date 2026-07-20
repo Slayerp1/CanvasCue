@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature\Api\Internal;
+
+use App\Models\Canvas;
+use App\Models\RenderJob;
+use App\Models\User;
+use App\Models\Workspace;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Testing\File;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class RendererJobApiTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.renderer.token' => 'secret-test-token']);
+    }
+
+    public function test_requires_valid_token(): void
+    {
+        $response = $this->getJson('/api/internal/renderer/jobs/next', [
+            'X-Renderer-Token' => 'invalid-token',
+        ]);
+
+        $response->assertStatus(401);
+    }
+
+    public function test_fetches_next_ready_job(): void
+    {
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $canvas = Canvas::factory()->create(['workspace_id' => $workspace->id]);
+
+        $job = RenderJob::create([
+            'workspace_id' => $workspace->id,
+            'canvas_id' => $canvas->id,
+            'type' => 'thumbnail',
+            'target_url' => 'https://example.com',
+            'status' => RenderJob::STATUS_QUEUED,
+            'payload' => ['width' => 1280],
+        ]);
+
+        $response = $this->getJson('/api/internal/renderer/jobs/next', [
+            'X-Renderer-Token' => 'secret-test-token',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJson([
+            'job_id' => $job->public_id,
+            'workspace_id' => $workspace->public_id,
+            'canvas_id' => $canvas->public_id,
+            'type' => 'thumbnail',
+            'url' => 'https://example.com',
+            'payload' => ['width' => 1280],
+        ]);
+
+        $this->assertEquals(RenderJob::STATUS_RUNNING, $job->fresh()->status);
+    }
+
+    public function test_uploads_asset(): void
+    {
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $canvas = Canvas::factory()->create(['workspace_id' => $workspace->id]);
+
+        $job = RenderJob::create([
+            'workspace_id' => $workspace->id,
+            'canvas_id' => $canvas->id,
+            'type' => 'thumbnail',
+            'target_url' => 'https://example.com',
+            'status' => RenderJob::STATUS_RUNNING,
+        ]);
+
+        Storage::fake('public');
+
+        $file = File::image('screenshot.jpg');
+
+        $response = $this->postJson("/api/internal/renderer/jobs/{$job->public_id}/upload-asset", [
+            'file' => $file,
+        ], [
+            'X-Renderer-Token' => 'secret-test-token',
+        ]);
+
+        $response->assertStatus(200);
+        $response->assertJsonStructure([
+            'asset' => [
+                'disk',
+                'path',
+                'mime_type',
+                'size_bytes',
+                'checksum',
+            ],
+        ]);
+
+        Storage::disk('public')->assertExists("thumbnails/{$workspace->public_id}/{$canvas->public_id}.jpg");
+    }
+
+    public function test_marks_job_as_succeeded(): void
+    {
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $canvas = Canvas::factory()->create(['workspace_id' => $workspace->id]);
+
+        $job = RenderJob::create([
+            'workspace_id' => $workspace->id,
+            'canvas_id' => $canvas->id,
+            'type' => 'thumbnail',
+            'target_url' => 'https://example.com',
+            'status' => RenderJob::STATUS_RUNNING,
+        ]);
+
+        $response = $this->postJson("/api/internal/renderer/jobs/{$job->public_id}/success", [
+            'final_url' => 'https://example.com/final',
+            'title' => 'Example',
+            'timing_ms' => 1500,
+            'asset' => ['path' => 'thumbnails/test.jpg'],
+        ], [
+            'X-Renderer-Token' => 'secret-test-token',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals(RenderJob::STATUS_SUCCEEDED, $job->fresh()->status);
+    }
+
+    public function test_marks_job_as_failed(): void
+    {
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create();
+        $canvas = Canvas::factory()->create(['workspace_id' => $workspace->id]);
+
+        $job = RenderJob::create([
+            'workspace_id' => $workspace->id,
+            'canvas_id' => $canvas->id,
+            'type' => 'thumbnail',
+            'target_url' => 'https://example.com',
+            'status' => RenderJob::STATUS_RUNNING,
+        ]);
+
+        $response = $this->postJson("/api/internal/renderer/jobs/{$job->public_id}/fail", [
+            'error_code' => 'timeout',
+            'safe_message' => 'The page took too long to load.',
+            'retryable' => true,
+        ], [
+            'X-Renderer-Token' => 'secret-test-token',
+        ]);
+
+        $response->assertStatus(200);
+        $this->assertEquals(RenderJob::STATUS_FAILED, $job->fresh()->status);
+    }
+}

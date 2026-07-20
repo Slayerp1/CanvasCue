@@ -10,21 +10,13 @@ This file is the durable continuation point for any AI agent or developer. Updat
 
 ## Current Outcome
 
-CanvasCue is a Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS 4 application scaffold with product planning and Phase 0 foundation documentation in place.
-
-Phase 3 has started with a review surface shell route/page that includes Browse/Comment mode UI placeholders, viewport presets, target status display, explicit direct-iframe compatibility states, local-fixture iframe rendering for candidate fixtures, an empty comment panel, the first deterministic local fixture server/pages, a pure direct-iframe compatibility header detector, safe header-probe wiring through the guarded target client, controlled storage of local-fixture iframe compatibility results, a local/developer-only refresh trigger for fixture iframe compatibility, fixture-only target bridge schema documentation, a local-fixture bridge listener in the Laravel review shell, draft anchor capture/persistence for local fixture previews, backend comment-thread/comment schema, persisted comment-thread creation, persisted thread sidebar listing, persisted replies, comment edit/delete, status transitions, assignment/priority triage, internal activity records, database notification records, notification list/read UI, mention records/mention-triggered notifications, mention suggestion UI, and a read-only activity feed UI for thread/comment changes, saved-thread filtering/sorting, thread deep links, Playwright browser smoke coverage for the local fixture Browse/Comment/bridge harness, public direct-iframe checks, Pastel-style review chrome, a controlled proxy-preview prototype for iframe-blocked public URLs, and a Pastel-inspired element-and-word-level hover selection and contextual comment anchor popup.
-
-The controlled proxy-preview prototype is intentionally limited. It is auth-gated, uses the existing SSRF-safe target client and redirect revalidation, accepts only HTML responses, caps the fetched body size, serves the proxied document from a same-origin CanvasCue route, injects a `<base>` tag plus minimal bridge script, disables caching, and renders inside an iframe sandbox that omits `allow-same-origin`. It is not production-ready hardened proxying yet: asset/navigation/form rewriting, cookie/auth handling, full CSP hardening, legal approval, compatibility fixtures, and extension fallback remain future work.
-
-The dashboard shows CanvasCue branding, receives compact current workspace data from shared Inertia props, lists current workspace projects, can create workspace-visible and restricted projects for authorized roles, can edit/archive/restore projects according to policy, can create safe website canvases inside projects, can filter project canvas lists by active/archived/all, can archive/restore canvases according to policy, and links canvases to a read-only detail placeholder.
-
-The app runs locally from:
-
-```text
-/Users/chetandhargalkar/Desktop/github/CanvasCue/platform
-```
-
-The user chose to keep the project in the GitHub-synced Desktop folder, not inside XAMPP `htdocs`. XAMPP is used only for MySQL during local development.
+The Laravel polling API and Node.js Playwright renderer scaffold have been implemented.
+The review surface UI was refactored to closely match the Pastel interaction model:
+- Removed the large right sidebar.
+- Added floating thread pins over the iframe preview.
+- Clicking a thread pin opens a compact absolute popover card next to it.
+- A new bottom-left drawer houses the thread list and filters.
+- Implemented frontend broadcast listeners for `CommentThreadStatusUpdated` and `CommentThreadTriageUpdated`.
 
 ## Workspace Rules
 

@@ -63,8 +63,6 @@ class ProxyPreviewRenderer
     overlay.style.pointerEvents = 'none';
     overlay.style.zIndex = '2147483647';
     overlay.style.boxSizing = 'border-box';
-    overlay.style.border = '2px dashed #2563ff';
-    overlay.style.backgroundColor = 'rgba(37, 99, 255, 0.1)';
     overlay.style.display = 'none';
     overlay.style.transition = 'all 0.1s ease';
     document.body.appendChild(overlay);
@@ -187,6 +185,18 @@ class ProxyPreviewRenderer
       overlay.style.left = rect.left + 'px';
       overlay.style.width = Math.max(rect.width, 10) + 'px';
       overlay.style.height = Math.max(rect.height, 10) + 'px';
+      
+      if (text) {
+          // Word selection style
+          overlay.style.border = 'none';
+          overlay.style.backgroundColor = 'rgba(37, 99, 255, 0.3)';
+          overlay.style.borderRadius = '2px';
+      } else {
+          // Element selection style
+          overlay.style.border = '2px solid #10b981'; // emerald-500
+          overlay.style.backgroundColor = 'rgba(16, 185, 129, 0.1)';
+          overlay.style.borderRadius = '4px';
+      }
       
       currentSelection = {
         rect: {
