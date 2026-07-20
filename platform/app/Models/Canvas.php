@@ -103,4 +103,10 @@ class Canvas extends Model
     {
         return $this->hasMany(CommentThread::class);
     }
+
+    /** @return BelongsTo<Asset, Canvas> */
+    public function thumbnailAsset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'thumbnail_asset_id');
+    }
 }

@@ -23,6 +23,29 @@ class MarkRenderJobSucceeded
             'finished_at' => now(),
         ])->save();
 
+        if ($assetData = Arr::get($result, 'asset')) {
+            $asset = \App\Models\Asset::create([
+                'workspace_id' => $renderJob->workspace_id,
+                'uploaded_by_user_id' => null, // renderer system user
+                'disk' => Arr::get($assetData, 'disk'),
+                'path' => Arr::get($assetData, 'path'),
+                'original_name' => 'thumbnail.jpg',
+                'mime_type' => Arr::get($assetData, 'mime_type'),
+                'size_bytes' => Arr::get($assetData, 'size_bytes'),
+                'checksum' => Arr::get($assetData, 'checksum'),
+            ]);
+
+            $renderJob->canvas->update([
+                'thumbnail_asset_id' => $asset->id,
+            ]);
+        }
+
+        if ($title = Arr::get($result, 'title')) {
+            if (empty($renderJob->canvas->title) || $renderJob->canvas->title === $renderJob->canvas->source_url) {
+                $renderJob->canvas->update(['title' => $this->limitedString($title, 255)]);
+            }
+        }
+
         return $renderJob;
     }
 

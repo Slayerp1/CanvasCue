@@ -516,15 +516,24 @@ Do not mark Phase 0 complete yet because supporting services are not fully insta
 - Mailpit is not configured/running yet.
 - Reverb is not configured yet.
 - Renderer service has only placeholder folders/docs.
+## Current Outcome
 
-## Next Recommended Task
+The Laravel polling API and Node.js Playwright renderer scaffold have been implemented. The Renderer worker is integrated into `composer run dev` via concurrently, allowing local rendering of Canvas thumbnails out of the box. Background jobs create `Asset` models and update the `Canvas` with thumbnail references.
 
-1. (Complete) Build setup helper and stub Playwright tests.
-2. (Complete) Add restricted project membership table and tests before exposing restricted project visibility.
-3. (Complete) Expose restricted project visibility in the UI and test permissions.
-4. (Complete) Add real-time broadcasting for comment/thread/notification changes using Reverb private channels.
-5. Decide worker handoff shape: Laravel queue job, polling API, or separate service command.
-6. Start Node/TypeScript Playwright renderer scaffold only after deciding worker handoff shape.
+## Active Phase/Issue
+
+Phase 2: Canvas dashboard, URL safety, quotas, and renderer jobs.
+
+## Next Recommended Issue
+
+- Continue with Phase 3: Review surface, Browse/Comment modes, and target bridge.
+
+## Files Changed
+
+- `platform/app/Models/Asset.php`
+- `platform/app/Models/Canvas.php`
+- `platform/app/Domain/Canvases/Actions/MarkRenderJobSucceeded.php`
+- `platform/composer.json`
 
 ## Known Limitations
 
