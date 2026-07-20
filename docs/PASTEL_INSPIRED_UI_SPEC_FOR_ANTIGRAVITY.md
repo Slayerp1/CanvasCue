@@ -14,10 +14,73 @@ Important legal/product boundary:
 
 - Public Pastel URL `https://usepastel.com/home` redirects unauthenticated users to `https://usepastel.com/login`.
 - Visible login page structure: logo, “Log in to Pastel”, divider with “OR”, email/password fields, login button, forgot-password link, sign-up link, SSO login link.
+- Authenticated Pastel Home was observed live after the user logged in manually on 2026-07-20.
+- Chrome had JavaScript-from-Apple-Events disabled and macOS Accessibility access for automation was not granted, so modal/review navigation was not clicked programmatically in this pass.
 - User-provided screenshots showed:
   - Pastel authenticated Home page.
   - Pastel website review canvas page.
   - CanvasCue current dashboard/review pages for comparison.
+
+## Authenticated Pastel Home observations from live screen
+
+These details were visible after manual login. Use them as interaction/layout reference only.
+
+Viewport context:
+
+- Browser had a right ChatGPT side panel open, so the app content width was narrower than a full-screen browser.
+- Pastel still preserved the same left-sidebar plus main-canvas layout.
+
+Left sidebar:
+
+- Fixed left rail around 420px wide in the captured browser content.
+- Background is very light warm gray.
+- Logo/name at top-left.
+- Small collapse icon top-right of sidebar header.
+- Main nav stack:
+  - Home, active with pale gray rounded background.
+  - New activity.
+  - Archive.
+  - Search.
+- Icons are simple outline style, black/gray, about 22-24px.
+- Projects block:
+  - Label `PROJECTS`.
+  - Plus icon aligned right.
+  - Empty state centered below:
+    - dashed rounded-square placeholder icon.
+    - text: no projects found / create using plus.
+- Bottom identity block:
+  - circular avatar with user initials.
+  - name on first line.
+  - email on second line.
+  - chevron/dropdown at far right.
+
+Main Home content:
+
+- White background.
+- Top row:
+  - Page title `Home` left.
+  - quota message near right: no canvases left + upgrade link.
+  - strong blue `+ New canvas` button at far right.
+- Canvas section:
+  - Uppercase label `CANVASES (1)`.
+  - Small down-caret before label.
+  - One canvas card centered in the content column, not stretched full width.
+- Canvas card:
+  - Thumbnail frame is light gray.
+  - Thumbnail itself is a screenshot of target website, approximately 430x320 in observed scale.
+  - Title below: website/page name.
+  - Metadata below title: date, website type, comment icon, comment count.
+  - Card has no heavy border around the text area.
+- Floating support/chat bubble:
+  - Rounded blue button near bottom-right of app content.
+
+CanvasCue implication:
+
+- Dashboard should keep project management secondary.
+- Primary Home should be canvas-first.
+- Do not make cards fill every column if there is only one canvas; let the single card sit naturally in the content grid.
+- Add quota/status text near the New canvas button later, using CanvasCue plan/limits instead of Pastel copy.
+- CanvasCue can use its own support/help button later; do not block current build on chat support.
 
 ## UI direction
 
@@ -442,4 +505,3 @@ Before marking UI polish done:
   - `/notifications`
   - `/activity`
   - `/canvases/{id}/review`
-
