@@ -1,8 +1,8 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { CommandPalette } from '@/components/command-palette';
-import { type Project, type SharedData } from '@/types';
+import { type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { Archive, Bell, ChevronDown, Folder, Home, Inbox, Plus, Search } from 'lucide-react';
+import { Archive, Bell, ChevronDown, Home, Plus, Search } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
 export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'archive' | 'project';
@@ -15,7 +15,7 @@ interface AppSidebarShellProps {
 }
 
 export function AppSidebarShell({ activePage, children, fullHeight = true }: AppSidebarShellProps) {
-    const { auth, projects = [], unreadNotificationCount = 0 } = usePage<SharedData>().props;
+    const { auth, unreadNotificationCount = 0 } = usePage<SharedData>().props;
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
@@ -46,13 +46,16 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
             {/* Sidebar */}
             <aside
                 className={`flex shrink-0 flex-col border-r border-[#dedbd8] bg-[#f7f6f5] transition-all duration-300 ${
-                    isSidebarOpen ? 'w-[300px]' : 'w-[64px]'
+                    isSidebarOpen ? 'w-[280px]' : 'w-[64px]'
                 } ${fullHeight ? 'min-h-screen' : 'self-stretch'}`}
             >
                 {/* Header */}
                 <div className={`flex items-center py-5 ${isSidebarOpen ? 'justify-between px-5' : 'justify-center'}`}>
                     {isSidebarOpen && (
-                        <Link href={route('dashboard')} className="flex items-center gap-2.5 overflow-hidden">
+                        <Link
+                            href={route('dashboard')}
+                            className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                        >
                             <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
                                 <AppLogoIcon className="size-5" />
                             </span>
@@ -62,7 +65,7 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                     <button
                         type="button"
                         onClick={() => setIsSidebarOpen((v) => !v)}
-                        className="grid size-8 shrink-0 place-items-center rounded-md border border-[#d7d2ce] bg-white text-[#6f6964] transition-colors hover:bg-[#f0efed]"
+                        className="grid size-8 shrink-0 place-items-center rounded-md border border-[#d7d2ce] bg-white text-[#6f6964] transition-colors hover:bg-[#f0efed] focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
                         aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
                     >
                         <svg
@@ -98,7 +101,7 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                     <button
                         type="button"
                         onClick={() => setCommandPaletteOpen(true)}
-                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[#4b4642] transition-colors hover:bg-white ${!isSidebarOpen ? 'justify-center' : ''}`}
+                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[#4b4642] transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center' : ''}`}
                         title={!isSidebarOpen ? 'Search (⌘K)' : undefined}
                         aria-label="Open search"
                     >
@@ -119,33 +122,37 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                     <div className="mt-8 flex-1 overflow-y-auto px-5">
                         <div className="flex items-center justify-between text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">
                             <span>Projects</span>
-                            <Link
-                                href={route('dashboard') + '#new-project'}
-                                className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white"
+                            <button
+                                type="button"
+                                className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
                                 aria-label="Create project"
                             >
                                 <Plus className="size-3.5" />
-                            </Link>
+                            </button>
                         </div>
 
-                        {projects.length === 0 ? (
-                            <div className="mt-10 text-center text-[#6f6964]">
-                                <div className="mx-auto grid size-9 place-items-center rounded-lg border-2 border-dashed border-[#b8b2ac]">
-                                    <Inbox className="size-4" />
-                                </div>
-                                <p className="mt-3 text-xs leading-5">
-                                    No projects yet.
-                                    <br />
-                                    Click + to create one.
-                                </p>
+                        <div className="mt-10 text-center text-[#6f6964]">
+                            <div className="mx-auto grid size-9 place-items-center rounded-lg border-2 border-dashed border-[#b8b2ac]">
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    className="opacity-70"
+                                >
+                                    <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                                </svg>
                             </div>
-                        ) : (
-                            <div className="-mx-2 mt-3 grid gap-0.5">
-                                {projects.map((project) => (
-                                    <ProjectNavItem key={project.id} project={project} active={activePage === 'project'} />
-                                ))}
-                            </div>
-                        )}
+                            <p className="mt-3 text-[13px] leading-5">
+                                No projects found.
+                                <br />
+                                Click the + button above to create one.
+                            </p>
+                        </div>
                     </div>
                 )}
 
@@ -183,7 +190,7 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
             </aside>
 
             {/* Main content */}
-            <main className="min-w-0 flex-1 overflow-y-auto bg-white">{children}</main>
+            <main className="relative min-w-0 flex-1 overflow-y-auto bg-white">{children}</main>
 
             {/* Command palette */}
             <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
@@ -219,7 +226,7 @@ function SidebarNavItem({
     return (
         <Link
             href={href}
-            className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${
+            className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${
                 active ? 'bg-[#e9e7e5] font-semibold text-[#111]' : 'text-[#4b4642] hover:bg-white'
             } ${!isSidebarOpen ? 'justify-center' : ''}`}
             title={!isSidebarOpen ? label : undefined}
@@ -236,32 +243,6 @@ function SidebarNavItem({
             )}
         </Link>
     );
-}
-
-function ProjectNavItem({ project, active }: { project: Project; active: boolean }) {
-    const href = routeExists('projects.show') ? route('projects.show', project.id) : route('dashboard') + `#project-${project.id}`;
-    return (
-        <Link
-            href={href}
-            className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[13px] text-[#4b4642] transition-colors hover:bg-white ${
-                active ? 'bg-white font-medium' : ''
-            }`}
-        >
-            <Folder className="size-4 shrink-0 text-[#8c8782]" strokeWidth={1.75} />
-            <span className="truncate">{project.name}</span>
-            <span className="ml-auto text-xs text-[#9c9690]">{project.canvasCount}</span>
-        </Link>
-    );
-}
-
-/** Safe route helper — returns false if the named route doesn't exist in ziggy */
-function routeExists(name: string): boolean {
-    try {
-        route(name, '__check__');
-        return true;
-    } catch {
-        return false;
-    }
 }
 
 function initials(name: string) {

@@ -1,0 +1,168 @@
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { type MockProject } from '@/data/mock-canvases';
+import { useForm } from '@inertiajs/react';
+import { X } from 'lucide-react';
+import { FormEventHandler, useState } from 'react';
+
+interface NewCanvasDialogProps {
+    open: boolean;
+    onClose: () => void;
+    projects: MockProject[];
+}
+
+type NewCanvasForm = {
+    title: string;
+    source_url: string;
+};
+
+export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProps) {
+    const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id ?? '');
+
+    const { data, setData, reset, clearErrors } = useForm<NewCanvasForm>({
+        title: '',
+        source_url: '',
+    });
+
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+
+    const handleClose = () => {
+        reset();
+        clearErrors();
+        setErrors({});
+        onClose();
+    };
+
+    const handleSubmit: FormEventHandler = (e) => {
+        e.preventDefault();
+
+        // Simple client side validation for the mock
+        if (!data.source_url) {
+            setErrors({ source_url: 'The URL field is required.' });
+            return;
+        }
+
+        try {
+            new URL(data.source_url);
+        } catch {
+            setErrors({ source_url: 'Please enter a valid URL.' });
+            return;
+        }
+
+        setProcessing(true);
+        setErrors({});
+
+        // Mock a network request delay
+        setTimeout(() => {
+            setProcessing(false);
+            console.log('Created canvas:', { ...data, projectId: selectedProjectId });
+            handleClose();
+        }, 1000);
+    };
+
+    if (!open) return null;
+
+    return (
+        <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
+            <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[480px]">
+                {/* Modal header */}
+                <DialogHeader className="flex flex-row items-center justify-between border-b border-[#ece8e4] px-6 py-5">
+                    <DialogTitle className="text-[16px] font-semibold text-[#111]">New canvas</DialogTitle>
+                    <button
+                        type="button"
+                        onClick={handleClose}
+                        className="grid size-7 place-items-center rounded-md text-[#8c8782] transition-colors hover:bg-[#f0efed] focus:ring-2 focus:ring-[#2563ff] focus:outline-none"
+                        aria-label="Close"
+                    >
+                        <X className="size-4" />
+                    </button>
+                </DialogHeader>
+
+                <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+                    {/* URL */}
+                    <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-source-url">
+                            Website URL <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                            id="nc-source-url"
+                            type="url"
+                            placeholder="https://example.com"
+                            value={data.source_url}
+                            onChange={(e) => {
+                                setData('source_url', e.target.value);
+                                if (errors.source_url) setErrors((prev) => ({ ...prev, source_url: '' }));
+                            }}
+                            className={`w-full rounded-lg border ${errors.source_url ? 'border-red-500' : 'border-[#dedbd8]'} bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none`}
+                            required
+                            autoFocus
+                        />
+                        {errors.source_url && <p className="mt-1.5 text-[12px] text-red-600">{errors.source_url}</p>}
+                    </div>
+
+                    {/* Title (optional) */}
+                    <div>
+                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-title">
+                            Title <span className="font-normal text-[#8c8782]">(optional — defaults to page title)</span>
+                        </label>
+                        <input
+                            id="nc-title"
+                            type="text"
+                            placeholder="My canvas"
+                            value={data.title}
+                            onChange={(e) => setData('title', e.target.value)}
+                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                        />
+                    </div>
+
+                    {/* Project selector (if multiple) */}
+                    {projects.length > 1 && (
+                        <div>
+                            <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-project">
+                                Project
+                            </label>
+                            <select
+                                id="nc-project"
+                                value={selectedProjectId}
+                                onChange={(e) => setSelectedProjectId(e.target.value)}
+                                className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                            >
+                                {projects
+                                    .filter((p) => p.canCreateCanvas)
+                                    .map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name}
+                                        </option>
+                                    ))}
+                            </select>
+                        </div>
+                    )}
+
+                    {/* Safety notice */}
+                    <p className="rounded-lg border border-[#ece8e4] bg-[#fbfaf9] px-3 py-2.5 text-[12px] text-[#8c8782]">
+                        CanvasCue validates the URL for safety before saving. Private IPs, loopback addresses, and credential-embedded URLs are
+                        rejected.
+                    </p>
+
+                    {/* Actions */}
+                    <div className="flex items-center justify-end gap-3 pt-1">
+                        <button
+                            type="button"
+                            onClick={handleClose}
+                            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed] focus:ring-2 focus:ring-[#2563ff] focus:outline-none"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={processing || !data.source_url.trim()}
+                            className="rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#164ff0] focus:ring-2 focus:ring-[#2563ff] focus:ring-offset-2 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {processing ? 'Creating…' : 'Create canvas'}
+                        </button>
+                    </div>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

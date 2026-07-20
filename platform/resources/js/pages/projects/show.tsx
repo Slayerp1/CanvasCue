@@ -149,13 +149,14 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             {project.canvases.map((canvas) => (
                                 <CanvasCard
                                     key={canvas.id}
-                                    canvas={{
-                                        ...canvas,
-                                        projectName: project.name,
-                                        projectColor: project.color,
-                                        projectArchived: isArchived,
-                                        projectId: project.id,
-                                    }}
+                                    canvas={
+                                        {
+                                            ...canvas,
+                                            projectName: project.name,
+                                            projectColor: project.color,
+                                            projectId: project.id,
+                                        } as any
+                                    }
                                 />
                             ))}
                         </div>
