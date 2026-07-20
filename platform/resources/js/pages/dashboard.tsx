@@ -111,7 +111,7 @@ function EmptyCanvasState({ onNewCanvas }: { onNewCanvas: () => void }) {
                 <Globe className="size-6" strokeWidth={1.5} />
             </div>
             <h2 className="mt-5 text-[18px] font-medium text-[#111]">No canvases yet</h2>
-            <p className="mt-2.5 max-w-sm text-[15px] leading-relaxed text-[#8c8782]">
+            <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-[#8c8782]">
                 Create a website canvas from any safe public URL to start gathering feedback.
             </p>
             <button

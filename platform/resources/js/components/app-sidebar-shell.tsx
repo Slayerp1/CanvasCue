@@ -85,7 +85,7 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                 </div>
 
                 {/* Main Nav */}
-                <nav className={`mt-2 grid gap-0.5 text-[15px] ${isSidebarOpen ? 'px-3' : 'px-2'}`} aria-label="Main navigation">
+                <nav className={`mt-2 grid gap-0.5 text-sm ${isSidebarOpen ? 'px-3' : 'px-2'}`} aria-label="Main navigation">
                     {navItems.map((item) => (
                         <SidebarNavItem
                             key={item.id}

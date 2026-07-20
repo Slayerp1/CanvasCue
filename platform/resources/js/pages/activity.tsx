@@ -24,7 +24,7 @@ export default function ActivityPage() {
                     <section className="flex min-h-[58vh] items-center justify-center text-center">
                         <div className="flex flex-col items-center">
                             <SquareDashed className="size-10 text-[#c2bcba]" strokeWidth={1.25} />
-                            <p className="mt-4 text-[15px] font-medium text-[#4b4642]">No canvases found.</p>
+                            <p className="mt-4 text-sm font-medium text-[#4b4642]">No canvases found.</p>
                         </div>
                     </section>
                 ) : (
