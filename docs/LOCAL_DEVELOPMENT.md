@@ -182,13 +182,26 @@ The renderer will live under:
 services/renderer
 ```
 
-It will use Node.js LTS, TypeScript, and Playwright. It must not receive database credentials or unrestricted internal network access.
+It uses Node.js LTS, TypeScript, and Playwright. It must not receive database credentials or unrestricted internal network access.
 
 See:
 
 ```text
 services/renderer/README.md
 ```
+
+To run the Phase 2 worker locally:
+
+```bash
+cd /Users/chetandhargalkar/Documents/CanvasCue/services/renderer
+npm ci
+npx playwright install chromium
+RENDERER_API_TOKEN=local-token \
+LARAVEL_API_URL=http://127.0.0.1:8000/api/internal/renderer \
+npm run dev
+```
+
+The Laravel app must use the matching renderer token. The worker polls `GET /api/internal/renderer/jobs/next`, uploads thumbnails, and acknowledges completion through the internal renderer endpoints. It has no database credentials; production requires isolated egress and resource limits.
 
 ## Common Local Issues
 

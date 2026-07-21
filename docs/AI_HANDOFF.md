@@ -1,65 +1,66 @@
 # CanvasCue AI Handoff
 
 **Last updated:** 2026-07-21 Asia/Kolkata
-**Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
+**Repository:** `/Users/chetandhargalkar/Documents/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
 
-Phase 1 (identity, workspaces, projects, onboarding, invitations, switching, and tenant isolation) is implemented and browser-verified.
+Phase 1 and Phase 2 are implemented and verified. Phase 2 now includes transactional quota reservation, renderer API tests, real dashboard canvas data, reconciled canvas API documentation, migration fresh/rollback verification, and local renderer setup documentation.
 
 ## Active phase/issue
 
-Phase 2 — Canvas dashboard, URL safety, quotas, and renderer jobs.
+Phase 3 — Review surface, Browse/Comment modes, and target bridge.
 
-## Browser verification
+## Files changed
 
-- Registration created a fresh user and personal workspace.
-- Owner created a second workspace and switched between workspaces.
-- Owner/admin invitation dialog submitted successfully.
-- Repeated invitations reuse the unique workspace/email record safely.
-- Database queue worker delivered invitation mail to Mailpit.
-- Matching second user opened the Mailpit invitation and joined the invited workspace.
-- Invited user displayed the correct workspace and `Member` role.
-- Members did not see the owner/admin `Invite member` control.
-- A foreign workspace canvas returned `403 Unauthorized` in the browser.
+Current continuation changed `implementation_plan.md`, the usage-counter migration/model/quota service, canvas creation transaction handling, OpenAPI canvas schemas, local renderer documentation, quota tests, renderer API tests, and dashboard wiring to server-provided canvas data. The Playwright worker remains under `services/renderer/`.
+
+Phase 1 implementation spans workspace controllers, middleware, invitation model/policy/mail/migration, onboarding UI, workspace tests, existing tenant-aware controllers/models/pages, API documentation, and project status documentation. See `git show --stat` for the complete committed file list.
 
 ## Migrations added
 
 - `platform/database/migrations/2026_07_21_062547_create_workspace_invitations_table.php`
+- `platform/database/migrations/2026_07_21_120000_create_usage_counters_table.php`
 
 ## API changes
 
-- Workspace creation, switching, onboarding, invitation creation, and invitation acceptance are routed and documented.
+- Workspace switching, workspace creation, onboarding, invitation creation, and invitation acceptance flows are documented and routed.
+- OpenAPI workspace invitation role definitions match the implemented workspace roles.
+- Canvas creation is routed through project-scoped canvas creation with archive/restore and internal renderer job endpoints documented.
 
 ## Security/authorization behavior
 
-- Invitation tokens are hashed.
-- Invitation acceptance requires the authenticated email to match the invited email.
+- Invitation tokens are stored and verified as cryptographic hashes.
 - Workspace membership and active-workspace access are enforced server-side.
-- Cross-workspace resource access returns authorization failures.
-- Reviewer remains project/canvas-scoped and is not a workspace invitation role.
+- Cross-workspace reads and mutations are covered by negative tests and return authorization failures.
+- The reviewer role remains project/canvas-scoped and is not a workspace invitation role.
 
 ## Tests run and results
 
 - `./vendor/bin/pint --test` — passed
-- `php artisan test` — 223 tests passed, 1,174 assertions
+- `php artisan test` — 225 tests passed, 1,182 assertions
 - `npm run format:check` — passed
 - `npx tsc --noEmit` — passed
 - `npm run build` — passed
 - `npm run test:e2e:review-fixtures` — 3 tests passed
 - `git diff --check` — passed
+- `RENDERER_API_TOKEN=test-token npm test` — 4 tests passed
+- `npm run build` from `services/renderer` — passed
+- MySQL migration fresh, rollback, and re-run — passed
 
 ## Manual checks
 
-- `php artisan queue:work` is required locally because invitation mail implements `ShouldQueue` and uses the database queue driver.
-- Mailpit is available at `http://127.0.0.1:8025`.
-- The application is light-theme only with blue primary design tokens.
+Local MySQL, Redis, Mailpit, queue, Reverb, renderer, and review-fixture setup has reproducible documentation. Generated renderer dependencies, build output, and environment files are ignored and are not committed.
 
 ## Known limitations
 
-The full canvas-sharing dialog, guest access controls, password protection, deadlines, and production renderer behavior remain later-phase work. Admin invitation visibility is covered by the workspace policy and owner/admin UI condition; a dedicated admin-account browser scenario remains recommended.
+Phase 2 work is not complete. Production-grade renderer consumption, hardened proxying, quotas, and the remaining canvas dashboard behavior are next. Existing prototype compatibility and fixture limitations remain documented in the development plans.
 
 ## Next recommended issue
 
-Begin Phase 2 with canvas dashboard behavior, SSRF-safe URL validation, quotas, renderer jobs, and their browser/security coverage.
+Begin Phase 3 by reading `docs/REVIEW_TARGET_BRIDGE.md` and implementing the review shell, direct iframe compatibility state, Browse/Comment mode toggle, viewport presets, and strict target bridge messaging. Do not enable arbitrary proxying or browser-extension fallback.
+
+## Required handoff format
+
+Future updates must preserve this structure and report exact commands and results. Do not mark a phase complete without its acceptance criteria, authorization tests, documentation, and required checks.

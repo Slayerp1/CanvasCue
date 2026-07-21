@@ -4,12 +4,76 @@ info:
   version: 0.1.0
   summary: Versioned REST API contract for CanvasCue.
   description: >
-    Initial Phase 0 OpenAPI skeleton. Add concrete schemas and endpoints as
-    each implementation phase introduces API behavior.
+    Versioned REST contract for authenticated CanvasCue workspace and canvas operations.
 servers:
   - url: /api/v1
     description: First-party application API
 paths:
+  /projects/{project_id}/canvases:
+    get:
+      summary: List workspace canvases
+      security: [{SessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/ProjectId'}
+        - {name: archived, in: query, schema: {type: boolean, default: false}}
+      responses:
+        '200':
+          description: Canvas list
+          content:
+            application/json:
+              schema: {type: object, required: [data], properties: {data: {type: array, items: {$ref: '#/components/schemas/Canvas'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: Create website canvas
+      security: [{SessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/ProjectId'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [source_url]
+              properties:
+                title: {type: string, maxLength: 160}
+                source_url: {type: string, format: uri, maxLength: 2048}
+      responses:
+        '201': {description: Canvas created, content: {application/json: {schema: {$ref: '#/components/schemas/Canvas'}}}}
+        '422': {$ref: '#/components/responses/ValidationError'}
+        '429': {description: Canvas quota exceeded, content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}}
+  /canvases/{canvas_id}:
+    get:
+      summary: Get canvas
+      security: [{SessionCookie: []}]
+      parameters: [{name: canvas_id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Canvas, content: {application/json: {schema: {$ref: '#/components/schemas/Canvas'}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /canvases/{canvas_id}/archive:
+    post:
+      summary: Archive canvas
+      security: [{SessionCookie: []}]
+      parameters: [{name: canvas_id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '204': {description: Archived}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /canvases/{canvas_id}/restore:
+    post:
+      summary: Restore canvas
+      security: [{SessionCookie: []}]
+      parameters: [{name: canvas_id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '204': {description: Restored}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /canvases/{canvas_id}/thumbnail/refresh:
+    post:
+      summary: Queue thumbnail refresh
+      security: [{SessionCookie: []}]
+      parameters: [{name: canvas_id, in: path, required: true, schema: {type: string}}]
+      responses:
+        '202': {description: Refresh queued}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /workspaces/{workspace_id}/invitations:
     post:
       summary: Create Workspace Invitation
@@ -48,7 +112,32 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
 components:
+  parameters:
+    ProjectId:
+      name: project_id
+      in: path
+      required: true
+      schema: {type: string}
+  responses:
+    Forbidden:
+      description: Forbidden
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
+    ValidationError:
+      description: Validation error
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorEnvelope'}}}
   schemas:
+    Canvas:
+      type: object
+      required: [id, title, type, status, source_url, normalized_url]
+      properties:
+        id: {type: string, description: Public ULID}
+        title: {type: string}
+        type: {type: string, enum: [website]}
+        status: {type: string, enum: [draft, active, review_finished]}
+        source_url: {type: string}
+        normalized_url: {type: string}
+        thumbnail_url: {type: string, nullable: true}
+        created_at: {type: string, format: date-time}
     ErrorEnvelope:
       type: object
       required:

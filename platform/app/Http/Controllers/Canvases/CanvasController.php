@@ -11,6 +11,7 @@ use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
 use App\Domain\Canvases\Services\ProxyPreviewRenderer;
+use App\Domain\Canvases\Services\QuotaExceeded;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Domain\Comments\Actions\CreateCommentReply;
@@ -470,7 +471,11 @@ HTML;
             ]);
         }
 
-        $createWebsiteCanvas->handle($project, $request->user(), $safeUrl, $request->validated('title'));
+        try {
+            $createWebsiteCanvas->handle($project, $request->user(), $safeUrl, $request->validated('title'));
+        } catch (QuotaExceeded) {
+            throw ValidationException::withMessages(['source_url' => 'This workspace has reached its canvas limit.']);
+        }
 
         return to_route('dashboard')->with('status', 'canvas-created');
     }

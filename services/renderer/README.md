@@ -1,9 +1,9 @@
 # CanvasCue Renderer Service Contract
 
-**Status:** Phase 2 contract, Laravel job records implemented; Playwright worker not started
-**Last updated:** 2026-07-18
+**Status:** Phase 2 contract and polling Playwright worker implemented
+**Last updated:** 2026-07-21
 
-The renderer is the isolated browser automation service for CanvasCue. It will use Node.js LTS, TypeScript, and Playwright.
+The renderer is the isolated browser automation service for CanvasCue. It uses Node.js LTS, TypeScript, and Playwright.
 
 ## Responsibilities
 
@@ -116,6 +116,18 @@ Failure shape:
 - Keep output deterministic enough for tests.
 - Add fixture sites before relying on public websites.
 - Keep renderer logs separate from Laravel logs and redact aggressively.
+
+## Local operation
+
+```bash
+npm ci
+npx playwright install chromium
+RENDERER_API_TOKEN=local-token \
+LARAVEL_API_URL=http://127.0.0.1:8000/api/internal/renderer \
+npm run dev
+```
+
+The Laravel internal renderer routes must use the same token and a running queue/database. The worker polls for queued jobs, creates a fresh browser context, uploads the bounded JPEG thumbnail, and acknowledges success or failure through the internal API. Do not run it against production without network egress restrictions and a separate service identity.
 
 ## Initial Milestones
 

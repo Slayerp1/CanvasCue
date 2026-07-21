@@ -1,12 +1,43 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
-import { mockCanvases, mockProjects } from '@/data/mock-canvases';
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronDown, Globe, HelpCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 export default function Dashboard() {
+    const { projects = [], canvasFilter = 'active' } = usePage<{
+        projects: Array<{
+            id: string;
+            name: string;
+            color: string | null;
+            archivedAt: string | null;
+            canCreateCanvas: boolean;
+            canvases: Array<{
+                id: string;
+                title: string;
+                normalizedUrl: string;
+                status: string;
+                archivedAt: string | null;
+                createdAt: string | null;
+                canArchive: boolean;
+                canRestore: boolean;
+            }>;
+        }>;
+        canvasFilter: string;
+    }>().props;
+    const canvases = projects.flatMap((project) =>
+        project.canvases.map((canvas) => ({
+            ...canvas,
+            projectId: project.id,
+            projectName: project.name,
+            projectColor: project.color,
+            source_url: canvas.normalizedUrl,
+            domain: new URL(canvas.normalizedUrl).hostname,
+            commentsCount: 0,
+            createdAt: canvas.createdAt ?? '',
+        })),
+    );
     const [isCanvasesExpanded, setIsCanvasesExpanded] = useState(true);
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
 
@@ -51,12 +82,12 @@ export default function Dashboard() {
                             className="size-3.5 transition-transform group-hover:text-[#111]"
                             style={{ transform: isCanvasesExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                         />
-                        CANVASES ({mockCanvases.length})
+                        CANVASES ({canvases.length})
                     </button>
 
                     {isCanvasesExpanded && (
                         <>
-                            {mockCanvases.length === 0 ? (
+                            {canvases.length === 0 ? (
                                 <EmptyCanvasState onNewCanvas={() => setIsNewCanvasOpen(true)} />
                             ) : (
                                 <div
@@ -65,7 +96,7 @@ export default function Dashboard() {
                                         gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
                                     }}
                                 >
-                                    {mockCanvases.map((canvas) => (
+                                    {canvases.map((canvas) => (
                                         <CanvasCard
                                             key={canvas.id}
                                             canvas={canvas}
@@ -97,7 +128,7 @@ export default function Dashboard() {
             </button>
 
             {/* New Canvas Modal */}
-            <NewCanvasDialog open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projects={mockProjects} />
+            <NewCanvasDialog open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projects={projects} />
         </AppSidebarShell>
     );
 }

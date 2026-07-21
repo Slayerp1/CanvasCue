@@ -1,7 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { type MockProject } from '@/data/mock-canvases';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
@@ -9,7 +8,7 @@ import { FormEventHandler, useState } from 'react';
 interface NewCanvasDialogProps {
     open: boolean;
     onClose: () => void;
-    projects: MockProject[];
+    projects: Array<{ id: string; name: string; canCreateCanvas: boolean }>;
 }
 
 type NewCanvasForm = {
@@ -20,12 +19,19 @@ type NewCanvasForm = {
 export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProps) {
     const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id ?? '');
 
-    const { data, setData, reset, clearErrors } = useForm<NewCanvasForm>({
+    const {
+        data,
+        setData,
+        reset,
+        clearErrors,
+        post,
+        processing,
+        errors: serverErrors,
+    } = useForm<NewCanvasForm>({
         title: '',
         source_url: '',
     });
 
-    const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const handleClose = () => {
@@ -51,15 +57,11 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
             return;
         }
 
-        setProcessing(true);
         setErrors({});
-
-        // Mock a network request delay
-        setTimeout(() => {
-            setProcessing(false);
-            console.log('Created canvas:', { ...data, projectId: selectedProjectId });
-            handleClose();
-        }, 1000);
+        post(route('projects.canvases.store', selectedProjectId), {
+            preserveScroll: true,
+            onSuccess: handleClose,
+        });
     };
 
     if (!open) return null;
@@ -99,7 +101,9 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
                             required
                             autoFocus
                         />
-                        {errors.source_url && <p className="text-[12px] text-red-600">{errors.source_url}</p>}
+                        {(errors.source_url || serverErrors.source_url) && (
+                            <p className="text-[12px] text-red-600">{errors.source_url || serverErrors.source_url}</p>
+                        )}
                     </div>
 
                     {/* Title (optional) */}
