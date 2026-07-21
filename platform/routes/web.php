@@ -10,6 +10,10 @@ use App\Http\Controllers\Canvases\ResourceProxyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Projects\ProjectController;
+use App\Http\Controllers\Workspaces\AcceptWorkspaceInvitationController;
+use App\Http\Controllers\Workspaces\CreateWorkspaceController;
+use App\Http\Controllers\Workspaces\WorkspaceInvitationController;
+use App\Http\Controllers\Workspaces\WorkspaceSwitchController;
 use App\Http\Controllers\WorkspaceSearchController;
 use App\Models\Canvas;
 use App\Models\Project;
@@ -26,56 +30,71 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', DashboardController::class)->name('dashboard');
-    Route::get('activity', ActivityController::class)->name('activity');
-    Route::get('notifications', [NotificationsController::class, 'index'])->name('notifications.index');
-    Route::post('notifications/{notification}/read', [NotificationsController::class, 'markRead'])->name('notifications.read');
-    Route::get('canvases/{canvas:public_id}', [CanvasController::class, 'show'])->name('canvases.show');
-    Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
-    Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
-    Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
-    Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])->name('proxy.resource');
-    Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
-        ->name('canvases.review.comment-threads.store');
-    Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
-        ->name('review.comment-threads.comments.store');
-    Route::patch('review/comments/{comment:public_id}', [CanvasController::class, 'updateComment'])
-        ->name('review.comments.update');
-    Route::delete('review/comments/{comment:public_id}', [CanvasController::class, 'deleteComment'])
-        ->name('review.comments.delete');
-    Route::post('review/comment-threads/{commentThread:public_id}/status', [CanvasController::class, 'updateCommentThreadStatus'])
-        ->name('review.comment-threads.status.update');
-    Route::post('review/comment-threads/{commentThread:public_id}/triage', [CanvasController::class, 'updateCommentThreadTriage'])
-        ->name('review.comment-threads.triage.update');
-    Route::post('canvases/{canvas:public_id}/review/fixture-iframe', [CanvasController::class, 'refreshFixtureIframeCompatibility'])
-        ->name('canvases.review.fixture-iframe.refresh');
-    Route::post('canvases/{canvas:public_id}/review/public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])
-        ->name('canvases.review.public-iframe.refresh');
-    Route::get('workspaces/{workspace:public_id}/search', WorkspaceSearchController::class)->name('workspaces.search');
-    Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
-    Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
-    Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
-    Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
-    Route::get('projects/{project:public_id}', [ProjectController::class, 'show'])->name('projects.show');
-    Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
-    Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
-    Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
+    Route::get('workspaces/onboarding', function () {
+        return Inertia::render('workspaces/onboarding');
+    })->name('workspaces.onboarding');
 
-    // Canvas Sharing & Approvals
-    Route::post('canvases/{canvas:public_id}/settings', [CanvasShareController::class, 'updateSettings'])->name('canvases.settings.update');
-    Route::post('canvases/{canvas:public_id}/share-links', [CanvasShareController::class, 'generateLink'])->name('canvases.share-links.generate');
-    Route::delete('share-links/{link:public_id}', [CanvasShareController::class, 'revokeLink'])->name('canvases.share-links.revoke');
-    Route::post('canvases/{canvas:public_id}/invitations', [CanvasShareController::class, 'inviteGuest'])->name('canvases.invitations.store');
-    Route::delete('invitations/{invitation:public_id}', [CanvasShareController::class, 'revokeInvitation'])->name('canvases.invitations.revoke');
+    Route::post('workspaces', [CreateWorkspaceController::class, 'store'])->name('workspaces.store');
+    Route::post('workspaces/{workspace:public_id}/switch', WorkspaceSwitchController::class)->name('workspaces.switch');
 
-    Route::post('canvases/{canvas:public_id}/finish-review', [CanvasController::class, 'finishReview'])->name('canvases.review.finish');
-    Route::post('canvases/{canvas:public_id}/reopen-review', [CanvasController::class, 'reopenReview'])->name('canvases.review.reopen');
-    Route::post('canvases/{canvas:public_id}/refresh-public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])->name('canvases.refresh-public-iframe');
-    Route::post('canvases/{canvas:public_id}/versions', [CanvasVersionController::class, 'store'])->name('canvases.versions.store');
+    Route::middleware(['active_workspace'])->group(function () {
+        Route::get('dashboard', DashboardController::class)->name('dashboard');
+        Route::get('activity', ActivityController::class)->name('activity');
+        Route::get('notifications', [NotificationsController::class, 'index'])->name('notifications.index');
+        Route::post('notifications/{notification}/read', [NotificationsController::class, 'markRead'])->name('notifications.read');
+        Route::get('canvases/{canvas:public_id}', [CanvasController::class, 'show'])->name('canvases.show');
+        Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
+        Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
+        Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
+        Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])->name('proxy.resource');
+        Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
+            ->name('canvases.review.comment-threads.store');
+        Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
+            ->name('review.comment-threads.comments.store');
+        Route::patch('review/comments/{comment:public_id}', [CanvasController::class, 'updateComment'])
+            ->name('review.comments.update');
+        Route::delete('review/comments/{comment:public_id}', [CanvasController::class, 'deleteComment'])
+            ->name('review.comments.delete');
+        Route::post('review/comment-threads/{commentThread:public_id}/status', [CanvasController::class, 'updateCommentThreadStatus'])
+            ->name('review.comment-threads.status.update');
+        Route::post('review/comment-threads/{commentThread:public_id}/triage', [CanvasController::class, 'updateCommentThreadTriage'])
+            ->name('review.comment-threads.triage.update');
+        Route::post('canvases/{canvas:public_id}/review/fixture-iframe', [CanvasController::class, 'refreshFixtureIframeCompatibility'])
+            ->name('canvases.review.fixture-iframe.refresh');
+        Route::post('canvases/{canvas:public_id}/review/public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])
+            ->name('canvases.review.public-iframe.refresh');
+        Route::get('workspaces/{workspace:public_id}/search', WorkspaceSearchController::class)->name('workspaces.search');
 
-    // Export Routes
-    Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');
-    Route::get('canvases/{canvas:public_id}/export/pdf', [ExportController::class, 'pdf'])->name('canvases.export.pdf');
+        // Workspace Invitations
+        Route::post('workspaces/{workspace:public_id}/invitations', [WorkspaceInvitationController::class, 'store'])->name('workspaces.invitations.store');
+        Route::delete('workspaces/{workspace:public_id}/invitations/{invitation:public_id}', [WorkspaceInvitationController::class, 'destroy'])->name('workspaces.invitations.destroy');
+        Route::post('workspaces/{workspace:public_id}/invitations/{invitation:public_id}/resend', [WorkspaceInvitationController::class, 'resend'])->name('workspaces.invitations.resend');
+
+        Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
+        Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
+        Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
+        Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
+        Route::get('projects/{project:public_id}', [ProjectController::class, 'show'])->name('projects.show');
+        Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
+        Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
+        Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
+
+        // Canvas Sharing & Approvals
+        Route::post('canvases/{canvas:public_id}/settings', [CanvasShareController::class, 'updateSettings'])->name('canvases.settings.update');
+        Route::post('canvases/{canvas:public_id}/share-links', [CanvasShareController::class, 'generateLink'])->name('canvases.share-links.generate');
+        Route::delete('share-links/{link:public_id}', [CanvasShareController::class, 'revokeLink'])->name('canvases.share-links.revoke');
+        Route::post('canvases/{canvas:public_id}/invitations', [CanvasShareController::class, 'inviteGuest'])->name('canvases.invitations.store');
+        Route::delete('invitations/{invitation:public_id}', [CanvasShareController::class, 'revokeInvitation'])->name('canvases.invitations.revoke');
+
+        Route::post('canvases/{canvas:public_id}/finish-review', [CanvasController::class, 'finishReview'])->name('canvases.review.finish');
+        Route::post('canvases/{canvas:public_id}/reopen-review', [CanvasController::class, 'reopenReview'])->name('canvases.review.reopen');
+        Route::post('canvases/{canvas:public_id}/refresh-public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])->name('canvases.refresh-public-iframe');
+        Route::post('canvases/{canvas:public_id}/versions', [CanvasVersionController::class, 'store'])->name('canvases.versions.store');
+
+        // Export Routes
+        Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');
+        Route::get('canvases/{canvas:public_id}/export/pdf', [ExportController::class, 'pdf'])->name('canvases.export.pdf');
+    }); // End active_workspace middleware
 });
 
 // Guest Access Routes
@@ -83,6 +102,12 @@ Route::middleware(['web'])->group(function () {
     Route::get('guest/c/{token}', [GuestAccessController::class, 'show'])->name('guest.canvases.show');
     Route::post('guest/c/{token}/unlock', [GuestAccessController::class, 'unlock'])->name('guest.canvases.unlock');
     Route::post('guest/c/{token}/identify', [GuestAccessController::class, 'identify'])->name('guest.canvases.identify');
+});
+
+Route::middleware(['web'])->group(function () {
+    Route::get('workspaces/invitations/{invitation:public_id}/accept', AcceptWorkspaceInvitationController::class)
+        ->name('workspaces.invitations.accept')
+        ->middleware('signed');
 });
 
 if (app()->environment('local', 'testing')) {

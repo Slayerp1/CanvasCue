@@ -7,6 +7,7 @@ use App\Domain\Canvases\Actions\ExportCanvasToPdf;
 use App\Http\Controllers\Controller;
 use App\Models\Canvas;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 class ExportController extends Controller
@@ -15,7 +16,7 @@ class ExportController extends Controller
 
     public function csv(Canvas $canvas, ExportCanvasToCsv $exportCanvasToCsv)
     {
-        $this->authorize('view', $canvas);
+        Gate::authorize('view', $canvas);
 
         $csvContent = $exportCanvasToCsv->execute($canvas);
 
@@ -29,7 +30,7 @@ class ExportController extends Controller
 
     public function pdf(Canvas $canvas, ExportCanvasToPdf $exportCanvasToPdf)
     {
-        $this->authorize('view', $canvas);
+        Gate::authorize('view', $canvas);
 
         $pdf = $exportCanvasToPdf->execute($canvas);
 

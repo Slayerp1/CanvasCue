@@ -13,8 +13,6 @@ class WorkspaceMember extends Model
 
     public const ROLE_MEMBER = 'member';
 
-    public const ROLE_REVIEWER = 'reviewer';
-
     public $timestamps = false;
 
     protected $fillable = [

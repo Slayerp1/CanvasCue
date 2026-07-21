@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use App\Models\WorkspaceMember;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
@@ -77,8 +76,8 @@ test('public iframe refresh records blocked target headers without rendering sou
 });
 
 test('reviewer and outsider cannot refresh public iframe compatibility', function () {
-    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_REVIEWER);
-    $outsider = User::factory()->create();
+    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_MEMBER);
+    $outsider = createOutsider();
 
     $this
         ->actingAs($reviewer)

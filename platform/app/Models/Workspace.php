@@ -55,6 +55,12 @@ class Workspace extends Model
         return $this->hasMany(WorkspaceMember::class);
     }
 
+    /** @return HasMany<WorkspaceInvitation, Workspace> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(WorkspaceInvitation::class);
+    }
+
     /** @return HasMany<Project, Workspace> */
     public function projects(): HasMany
     {

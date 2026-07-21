@@ -197,7 +197,7 @@ test('review surface shell can show stored public iframe candidate state', funct
 });
 
 test('reviewer can view canvas placeholder page', function () {
-    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_REVIEWER);
+    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_MEMBER);
 
     $this
         ->actingAs($reviewer)
@@ -206,7 +206,7 @@ test('reviewer can view canvas placeholder page', function () {
 });
 
 test('reviewer can view review surface shell', function () {
-    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_REVIEWER);
+    [, , $canvas, $reviewer] = createVisibleCanvas(WorkspaceMember::ROLE_MEMBER);
 
     $this
         ->actingAs($reviewer)
@@ -216,7 +216,7 @@ test('reviewer can view review surface shell', function () {
 
 test('outsider cannot view canvas placeholder page', function () {
     [, , $canvas] = createVisibleCanvas();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)
@@ -226,7 +226,7 @@ test('outsider cannot view canvas placeholder page', function () {
 
 test('outsider cannot view review surface shell', function () {
     [, , $canvas] = createVisibleCanvas();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)

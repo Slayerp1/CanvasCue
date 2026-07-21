@@ -7,7 +7,7 @@ use App\Models\User;
 use App\Models\WorkspaceMember;
 
 test('authorized workspace user can reply to a comment thread', function () {
-    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_REVIEWER);
+    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_MEMBER);
     $mentioned = User::factory()->create([
         'name' => 'Mention Target',
         'email' => 'mention.target@example.com',
@@ -15,7 +15,7 @@ test('authorized workspace user can reply to a comment thread', function () {
     WorkspaceMember::query()->create([
         'workspace_id' => $canvas->workspace_id,
         'user_id' => $mentioned->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
     $thread = CommentThread::factory()->create([
@@ -122,7 +122,7 @@ test('comment author can edit and delete their own comment', function () {
 });
 
 test('canvas manager can edit and delete another users comment', function () {
-    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_REVIEWER);
+    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_MEMBER);
     $thread = CommentThread::factory()->create([
         'workspace_id' => $canvas->workspace_id,
         'project_id' => $canvas->project_id,
@@ -238,7 +238,7 @@ test('thread creator can move thread through supported statuses', function () {
     WorkspaceMember::query()->create([
         'workspace_id' => $canvas->workspace_id,
         'user_id' => $assignee->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
     $thread = CommentThread::factory()->create([
@@ -314,7 +314,7 @@ test('authorized thread manager can assign and prioritize a thread', function ()
     WorkspaceMember::query()->create([
         'workspace_id' => $canvas->workspace_id,
         'user_id' => $assignee->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
     $thread = CommentThread::factory()->create([
@@ -363,7 +363,7 @@ test('authorized thread manager can assign and prioritize a thread', function ()
 
 test('triage rejects assignees outside the workspace and unsupported priorities', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
     $thread = CommentThread::factory()->create([
         'workspace_id' => $canvas->workspace_id,
         'project_id' => $canvas->project_id,
@@ -404,7 +404,7 @@ test('outsider cannot reply to or update another workspace thread', function () 
         'canvas_id' => $canvas->id,
         'created_by_user_id' => $owner->id,
     ]);
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)
@@ -442,7 +442,7 @@ test('outsider cannot edit or delete another workspace comment', function () {
         'comment_thread_id' => $thread->id,
         'author_user_id' => $owner->id,
     ]);
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)

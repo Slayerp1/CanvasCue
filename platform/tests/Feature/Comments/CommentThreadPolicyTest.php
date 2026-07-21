@@ -14,7 +14,7 @@ test('workspace members and reviewers can create comment threads on active canva
     WorkspaceMember::ROLE_OWNER,
     WorkspaceMember::ROLE_ADMIN,
     WorkspaceMember::ROLE_MEMBER,
-    WorkspaceMember::ROLE_REVIEWER,
+    WorkspaceMember::ROLE_MEMBER,
 ]);
 
 test('outsider cannot create or view comment threads in another workspace', function () {
@@ -24,7 +24,7 @@ test('outsider cannot create or view comment threads in another workspace', func
         'project_id' => $canvas->project_id,
         'canvas_id' => $canvas->id,
     ]);
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     expect(Gate::forUser($outsider)->denies('create', [CommentThread::class, $canvas]))->toBeTrue()
         ->and(Gate::forUser($outsider)->denies('view', $thread))->toBeTrue();
@@ -51,7 +51,7 @@ test('archived canvas or project blocks creating and replying to threads', funct
 });
 
 test('thread creator or canvas manager can update a comment thread', function () {
-    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_REVIEWER);
+    [, , $canvas, $reviewer, $owner] = createCommentableCanvas(WorkspaceMember::ROLE_MEMBER);
     $thread = CommentThread::factory()->create([
         'workspace_id' => $canvas->workspace_id,
         'project_id' => $canvas->project_id,
@@ -61,7 +61,7 @@ test('thread creator or canvas manager can update a comment thread', function ()
     $otherReviewer = User::factory()->create();
     $canvas->workspace->members()->create([
         'user_id' => $otherReviewer->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
 

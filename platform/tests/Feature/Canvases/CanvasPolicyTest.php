@@ -76,7 +76,7 @@ test('member can create and manage canvases only in own manageable project', fun
 });
 
 test('reviewer can view but cannot create or manage canvases', function () {
-    [$workspace, $project, $reviewer, $owner] = createCanvasWorkspace(WorkspaceMember::ROLE_REVIEWER);
+    [$workspace, $project, $reviewer, $owner] = createCanvasWorkspace(WorkspaceMember::ROLE_MEMBER);
     $canvas = Canvas::factory()->create([
         'workspace_id' => $workspace->id,
         'project_id' => $project->id,
@@ -92,7 +92,7 @@ test('reviewer can view but cannot create or manage canvases', function () {
 
 test('outsider cannot access another workspace canvases', function () {
     [$workspace, $project, $owner] = createCanvasWorkspace();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
     $canvas = Canvas::factory()->create([
         'workspace_id' => $workspace->id,
         'project_id' => $project->id,

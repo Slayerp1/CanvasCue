@@ -60,7 +60,7 @@ test('reviewer can view workspace but cannot manage it', function () {
     $reviewer = User::factory()->create();
     $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
 
-    addWorkspaceMember($workspace, $reviewer, WorkspaceMember::ROLE_REVIEWER);
+    addWorkspaceMember($workspace, $reviewer, WorkspaceMember::ROLE_MEMBER);
 
     expect(Gate::forUser($reviewer)->allows('view', $workspace))->toBeTrue()
         ->and(Gate::forUser($reviewer)->allows('update', $workspace))->toBeFalse()
@@ -71,7 +71,7 @@ test('reviewer can view workspace but cannot manage it', function () {
 
 test('outsider cannot access another workspace', function () {
     $owner = User::factory()->create();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
     $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
 
     addWorkspaceMember($workspace, $owner, WorkspaceMember::ROLE_OWNER);

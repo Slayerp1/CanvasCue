@@ -10,7 +10,7 @@ test('guests are redirected away from notifications page', function () {
 });
 
 test('notifications page lists authenticated users notifications', function () {
-    $user = User::factory()->create();
+    $user = createOutsider();
     $otherUser = User::factory()->create();
 
     DatabaseNotification::query()->create([
@@ -63,7 +63,7 @@ test('notifications page lists authenticated users notifications', function () {
 });
 
 test('authenticated user can mark own notification as read', function () {
-    $user = User::factory()->create();
+    $user = createOutsider();
     $notification = DatabaseNotification::query()->create([
         'id' => '33333333-3333-4333-8333-333333333333',
         'type' => CommentThreadActivityNotification::class,
@@ -87,7 +87,7 @@ test('authenticated user can mark own notification as read', function () {
 });
 
 test('authenticated user cannot mark another users notification as read', function () {
-    $user = User::factory()->create();
+    $user = createOutsider();
     $otherUser = User::factory()->create();
     $notification = DatabaseNotification::query()->create([
         'id' => '44444444-4444-4444-8444-444444444444',

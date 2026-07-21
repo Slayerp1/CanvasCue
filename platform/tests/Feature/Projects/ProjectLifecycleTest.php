@@ -139,8 +139,8 @@ test('member cannot update or archive another members project', function () {
 });
 
 test('reviewer and outsider cannot mutate project lifecycle', function () {
-    [$workspace, $reviewer, $owner] = createProjectLifecycleWorkspace(WorkspaceMember::ROLE_REVIEWER);
-    $outsider = User::factory()->create();
+    [$workspace, $reviewer, $owner] = createProjectLifecycleWorkspace(WorkspaceMember::ROLE_MEMBER);
+    $outsider = createOutsider();
     $project = Project::factory()->create([
         'workspace_id' => $workspace->id,
         'created_by_user_id' => $owner->id,

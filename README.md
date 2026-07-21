@@ -4,7 +4,7 @@ CanvasCue is a self-hosted visual website feedback and approval platform inspire
 
 ## Project status
 
-CanvasCue is in Phase 0: foundation and repository setup. The Laravel/React application scaffold exists, but product-domain features are not implemented yet.
+CanvasCue is in Phase 2: Canvas dashboard, URL safety, quotas, and renderer jobs. Phase 1 is complete. Phase 2 is next.
 
 ## Documentation
 

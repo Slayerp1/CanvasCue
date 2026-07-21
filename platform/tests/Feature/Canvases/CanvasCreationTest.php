@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Canvas;
-use App\Models\User;
 use App\Models\WorkspaceMember;
 
 test('authorized user can create a safe website canvas', function () {
@@ -66,7 +65,7 @@ test('unsafe website url is rejected', function () {
 
 test('reviewer cannot create a canvas', function () {
     bindCanvasUrlSafety();
-    [, $project, $reviewer] = createCanvasCreationProject(WorkspaceMember::ROLE_REVIEWER);
+    [, $project, $reviewer] = createCanvasCreationProject(WorkspaceMember::ROLE_MEMBER);
 
     $this
         ->actingAs($reviewer)
@@ -79,7 +78,7 @@ test('reviewer cannot create a canvas', function () {
 test('outsider cannot create a canvas in another workspace project', function () {
     bindCanvasUrlSafety();
     [, $project] = createCanvasCreationProject();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)

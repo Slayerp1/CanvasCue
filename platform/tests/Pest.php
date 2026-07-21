@@ -122,3 +122,16 @@ function createCommentableCanvas(string $role = WorkspaceMember::ROLE_OWNER, ?Us
 
     return [$workspace, $project, $canvas, $user, $owner];
 }
+
+function createOutsider(): User
+{
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_user_id' => $user->id]);
+    $workspace->members()->create([
+        'user_id' => $user->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+
+    return $user;
+}

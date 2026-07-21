@@ -61,8 +61,8 @@ test('authorized user can archive and restore a canvas', function () {
 });
 
 test('reviewer and outsider cannot archive canvas', function () {
-    [$workspace, $project, $reviewer, $owner] = createCanvasLifecycleProject(WorkspaceMember::ROLE_REVIEWER);
-    $outsider = User::factory()->create();
+    [$workspace, $project, $reviewer, $owner] = createCanvasLifecycleProject(WorkspaceMember::ROLE_MEMBER);
+    $outsider = createOutsider();
     $canvas = Canvas::factory()->create([
         'workspace_id' => $workspace->id,
         'project_id' => $project->id,

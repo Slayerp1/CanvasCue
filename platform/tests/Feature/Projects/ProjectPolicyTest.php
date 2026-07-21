@@ -103,28 +103,9 @@ test('archived project can be restored but not updated or archived again', funct
         ->and(Gate::forUser($owner)->allows('restore', $project))->toBeTrue();
 });
 
-test('reviewer can view workspace projects but cannot create or manage them', function () {
-    [$workspace, $owner] = createProjectWorkspace();
-    $reviewer = User::factory()->create();
-    addProjectWorkspaceMember($workspace, $reviewer, WorkspaceMember::ROLE_REVIEWER);
-
-    $project = Project::factory()->create([
-        'workspace_id' => $workspace->id,
-        'created_by_user_id' => $owner->id,
-    ]);
-
-    expect(Gate::forUser($reviewer)->allows('viewAny', [Project::class, $workspace]))->toBeTrue()
-        ->and(Gate::forUser($reviewer)->allows('view', $project))->toBeTrue()
-        ->and(Gate::forUser($reviewer)->allows('create', [Project::class, $workspace]))->toBeFalse()
-        ->and(Gate::forUser($reviewer)->allows('update', $project))->toBeFalse()
-        ->and(Gate::forUser($reviewer)->allows('archive', $project))->toBeFalse()
-        ->and(Gate::forUser($reviewer)->allows('restore', $project))->toBeFalse()
-        ->and(Gate::forUser($reviewer)->allows('delete', $project))->toBeFalse();
-});
-
 test('outsider cannot access another workspace projects', function () {
     [$workspace, $owner] = createProjectWorkspace();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
     $project = Project::factory()->create([
         'workspace_id' => $workspace->id,
         'created_by_user_id' => $owner->id,

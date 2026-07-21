@@ -189,7 +189,6 @@ class BuildReviewSurfaceState
                 WorkspaceMember::ROLE_OWNER,
                 WorkspaceMember::ROLE_ADMIN,
                 WorkspaceMember::ROLE_MEMBER,
-                WorkspaceMember::ROLE_REVIEWER,
             ])
             ->orderBy('role')
             ->get()
@@ -215,7 +214,6 @@ class BuildReviewSurfaceState
                 WorkspaceMember::ROLE_OWNER,
                 WorkspaceMember::ROLE_ADMIN,
                 WorkspaceMember::ROLE_MEMBER,
-                WorkspaceMember::ROLE_REVIEWER,
             ])
             ->orderBy('role')
             ->get()

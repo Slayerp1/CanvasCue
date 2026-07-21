@@ -534,6 +534,6 @@ CanvasCue is ready for a first serious customer only when this full workflow pas
 
 ## 22. Immediate Next Tasks
 
-1. Begin Phase 1 (Identity, workspaces, and projects) implementation.
-2. Develop workspace, project, and user models.
-3. Start implementing Phase 1 endpoints and UI components.
+1. Begin Phase 2 (Canvas dashboard and URL creation) implementation.
+2. Develop Canvas database schema and policies.
+3. Implement SSRF-safe URL validator.

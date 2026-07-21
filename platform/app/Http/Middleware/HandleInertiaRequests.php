@@ -38,11 +38,24 @@ class HandleInertiaRequests extends Middleware
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
+        $memberships = $request->user()?->workspaceMemberships()->with('workspace:id,public_id,name,slug')->get();
+        if (! $memberships) {
+            return parent::share($request);
+        }
+
+        $workspaces = $memberships->map(fn ($m) => [
+            'id' => $m->workspace->public_id,
+            'name' => $m->workspace->name,
+            'slug' => $m->workspace->slug,
+            'role' => $m->role,
+        ])->toArray();
+
         return array_merge(parent::share($request), [
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
+                'workspaces' => $workspaces,
             ],
             'currentWorkspace' => fn () => $this->currentWorkspace($request),
             'unreadNotificationCount' => fn () => $request->user()
@@ -56,11 +69,15 @@ class HandleInertiaRequests extends Middleware
      */
     private function currentWorkspace(Request $request): ?array
     {
-        $membership = $request->user()
-            ?->workspaceMemberships()
-            ->with('workspace:id,public_id,name,slug')
-            ->oldest('workspace_members.id')
-            ->first();
+        $activeId = $request->session()->get('active_workspace_id');
+        $query = $request->user()?->workspaceMemberships()->with('workspace:id,public_id,name,slug');
+
+        if ($activeId) {
+            $membership = clone $query;
+            $membership = $membership->where('workspace_id', $activeId)->first();
+        } else {
+            $membership = $query?->oldest('workspace_members.id')->first();
+        }
 
         if ($membership === null || $membership->workspace === null) {
             return null;

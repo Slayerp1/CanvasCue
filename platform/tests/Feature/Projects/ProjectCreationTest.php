@@ -67,25 +67,9 @@ test('workspace member can create a project', function () {
     ]);
 });
 
-test('reviewer cannot create a project', function () {
-    [$workspace, $reviewer] = createProjectCreationWorkspace(WorkspaceMember::ROLE_REVIEWER);
-
-    $this
-        ->actingAs($reviewer)
-        ->post(route('workspaces.projects.store', $workspace->public_id), [
-            'name' => 'Blocked Project',
-        ])
-        ->assertForbidden();
-
-    $this->assertDatabaseMissing('projects', [
-        'workspace_id' => $workspace->id,
-        'name' => 'Blocked Project',
-    ]);
-});
-
 test('outsider cannot create a project in another workspace', function () {
     [$workspace] = createProjectCreationWorkspace();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)

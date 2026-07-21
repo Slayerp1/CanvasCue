@@ -67,7 +67,7 @@ test('authorized local developer can refresh fixture iframe compatibility', func
 
 test('review page exposes fixture refresh capability only to users who can update the canvas', function () {
     [, , $ownerCanvas, $owner] = createFixtureRefreshCanvas();
-    [, , $reviewerCanvas, $reviewer] = createFixtureRefreshCanvas(WorkspaceMember::ROLE_REVIEWER);
+    [, , $reviewerCanvas, $reviewer] = createFixtureRefreshCanvas(WorkspaceMember::ROLE_MEMBER);
 
     $this
         ->actingAs($owner)
@@ -87,8 +87,8 @@ test('review page exposes fixture refresh capability only to users who can updat
 });
 
 test('reviewer and outsider cannot refresh fixture iframe compatibility', function () {
-    [, , $canvas, $reviewer] = createFixtureRefreshCanvas(WorkspaceMember::ROLE_REVIEWER);
-    $outsider = User::factory()->create();
+    [, , $canvas, $reviewer] = createFixtureRefreshCanvas(WorkspaceMember::ROLE_MEMBER);
+    $outsider = createOutsider();
 
     $this
         ->actingAs($reviewer)

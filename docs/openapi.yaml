@@ -9,7 +9,44 @@ info:
 servers:
   - url: /api/v1
     description: First-party application API
-paths: {}
+paths:
+  /workspaces/{workspace_id}/invitations:
+    post:
+      summary: Create Workspace Invitation
+      description: Invites a new member to the workspace via email.
+      security:
+        - SessionCookie: []
+      parameters:
+        - name: workspace_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - role
+              properties:
+                email:
+                  type: string
+                  format: email
+                role:
+                  type: string
+                  enum: [admin, member]
+      responses:
+        '201':
+          description: Invitation created
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
     ErrorEnvelope:

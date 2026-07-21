@@ -18,7 +18,7 @@ it('allows workspace reviewers to export csv', function () {
     $workspace = Workspace::factory()->create();
     $workspace->members()->create([
         'user_id' => $user->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
 
@@ -48,7 +48,7 @@ it('allows workspace reviewers to export csv', function () {
 });
 
 it('denies outsiders from exporting csv', function () {
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $workspace = Workspace::factory()->create();
     $project = Project::factory()->create(['workspace_id' => $workspace->id]);
@@ -67,7 +67,7 @@ it('allows workspace reviewers to export pdf', function () {
     $workspace = Workspace::factory()->create();
     $workspace->members()->create([
         'user_id' => $user->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
 

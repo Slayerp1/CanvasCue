@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureActiveWorkspace;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -21,6 +22,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->validateCsrfTokens(except: [
             '_testing/*',
+        ]);
+        $middleware->alias([
+            'active_workspace' => EnsureActiveWorkspace::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -1782,7 +1782,7 @@ Tickets 21 onward should cover guest links, invitations, passwords, deadlines, n
 - [ ] Product name/legal review complete
 - [ ] MarkLayer license resolved
 - [x] Phase 0 complete
-- [ ] Phase 1 complete
+- [x] Phase 1 complete
 - [ ] Phase 2 complete
 - [ ] Phase 3 complete
 - [ ] Phase 4 complete

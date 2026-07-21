@@ -53,7 +53,7 @@ test('authorized workspace user can persist a draft anchor as a comment thread',
     ]);
 })->with([
     WorkspaceMember::ROLE_OWNER,
-    WorkspaceMember::ROLE_REVIEWER,
+    WorkspaceMember::ROLE_MEMBER,
 ]);
 
 test('initial comment mentions create records and notify mentioned workspace users', function () {
@@ -69,7 +69,7 @@ test('initial comment mentions create records and notify mentioned workspace use
     WorkspaceMember::query()->create([
         'workspace_id' => $canvas->workspace_id,
         'user_id' => $mentioned->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
 
@@ -115,7 +115,7 @@ test('review page exposes safe mention suggestions for workspace members', funct
     WorkspaceMember::query()->create([
         'workspace_id' => $canvas->workspace_id,
         'user_id' => $member->id,
-        'role' => WorkspaceMember::ROLE_REVIEWER,
+        'role' => WorkspaceMember::ROLE_MEMBER,
         'joined_at' => now(),
     ]);
 
@@ -124,11 +124,11 @@ test('review page exposes safe mention suggestions for workspace members', funct
         ->get(route('canvases.review', $canvas->public_id))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('canvas.review.mentionSuggestions.0.id', $owner->public_id)
-            ->where('canvas.review.mentionSuggestions.1.id', $member->public_id)
-            ->where('canvas.review.mentionSuggestions.1.name', 'Design Reviewer')
-            ->where('canvas.review.mentionSuggestions.1.token', 'design.reviewer')
-            ->missing('canvas.review.mentionSuggestions.1.email')
+            ->where('canvas.review.mentionSuggestions.1.id', $owner->public_id)
+            ->where('canvas.review.mentionSuggestions.0.id', $member->public_id)
+            ->where('canvas.review.mentionSuggestions.0.name', 'Design Reviewer')
+            ->where('canvas.review.mentionSuggestions.0.token', 'design.reviewer')
+            ->missing('canvas.review.mentionSuggestions.0.email')
         );
 });
 
@@ -374,7 +374,7 @@ test('comment thread persistence validates body and anchor payload', function ()
 
 test('outsider and archived canvases cannot persist comment threads', function () {
     [, , $canvas, $owner] = createCommentableCanvas();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)

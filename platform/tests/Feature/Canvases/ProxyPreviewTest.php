@@ -2,7 +2,6 @@
 
 use App\Domain\Canvases\Services\TargetHttpClient;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
-use App\Models\User;
 use Illuminate\Support\Facades\Http;
 
 function bindProxyTargetClient(array $ips = ['example.com' => ['93.184.216.34']]): void
@@ -97,7 +96,7 @@ test('proxy preview blocks unsafe redirects before fetching destination', functi
 
 test('outsider cannot load proxy preview for another workspace canvas', function () {
     [, , $canvas] = createVisibleCanvas();
-    $outsider = User::factory()->create();
+    $outsider = createOutsider();
 
     $this
         ->actingAs($outsider)
