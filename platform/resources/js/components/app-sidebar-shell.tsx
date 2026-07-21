@@ -1,10 +1,11 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { CommandPalette } from '@/components/command-palette';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type SharedData } from '@/types';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { Archive, Bell, ChevronDown, Home, Plus, Search } from 'lucide-react';
@@ -214,7 +215,9 @@ function WorkspaceSwitcher({
     workspaces: NonNullable<SharedData['auth']['workspaces']>;
 }) {
     const [createOpen, setCreateOpen] = useState(false);
+    const [inviteOpen, setInviteOpen] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm({ name: '' });
+    const invitationForm = useForm({ email: '', role: 'member' });
 
     const submit: FormEventHandler = (event) => {
         event.preventDefault();
@@ -225,6 +228,19 @@ function WorkspaceSwitcher({
             },
         });
     };
+
+    const invite: FormEventHandler = (event) => {
+        event.preventDefault();
+        if (!currentWorkspace) return;
+        invitationForm.post(`/workspaces/${currentWorkspace.id}/invitations`, {
+            onSuccess: () => {
+                setInviteOpen(false);
+                invitationForm.reset();
+            },
+        });
+    };
+
+    const canManageInvitations = currentWorkspace?.role === 'owner' || currentWorkspace?.role === 'admin';
 
     return (
         <div className="mx-4 mt-2 rounded-lg border border-[#dedbd8] bg-white p-3">
@@ -255,6 +271,53 @@ function WorkspaceSwitcher({
                 </DropdownMenuContent>
             </DropdownMenu>
             {currentWorkspace && <div className="mt-1 text-xs text-[#8c8782] capitalize">{currentWorkspace.role}</div>}
+
+            {canManageInvitations && (
+                <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
+                    <DialogTrigger asChild>
+                        <button
+                            type="button"
+                            className="mt-3 w-full rounded-md border border-[#d7d2ce] px-2 py-1.5 text-left text-xs font-medium hover:bg-[#f7f6f5]"
+                        >
+                            Invite member
+                        </button>
+                    </DialogTrigger>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Invite workspace member</DialogTitle>
+                        </DialogHeader>
+                        <form onSubmit={invite} className="mt-4 grid gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="invitation-email">Email address</Label>
+                                <Input
+                                    id="invitation-email"
+                                    type="email"
+                                    value={invitationForm.data.email}
+                                    onChange={(event) => invitationForm.setData('email', event.target.value)}
+                                    disabled={invitationForm.processing}
+                                    required
+                                />
+                                {invitationForm.errors.email && <div className="text-destructive text-sm">{invitationForm.errors.email}</div>}
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="invitation-role">Role</Label>
+                                <Select value={invitationForm.data.role} onValueChange={(role) => invitationForm.setData('role', role)}>
+                                    <SelectTrigger id="invitation-role">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="member">Member</SelectItem>
+                                        <SelectItem value="admin">Admin</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <Button type="submit" disabled={invitationForm.processing}>
+                                Send invitation
+                            </Button>
+                        </form>
+                    </DialogContent>
+                </Dialog>
+            )}
 
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
                 <DialogContent>
