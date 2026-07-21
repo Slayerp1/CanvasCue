@@ -1,9 +1,14 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { CommandPalette } from '@/components/command-palette';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { type SharedData } from '@/types';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, useForm, usePage } from '@inertiajs/react';
 import { Archive, Bell, ChevronDown, Home, Plus, Search } from 'lucide-react';
-import { ReactNode, useState } from 'react';
+import { FormEventHandler, ReactNode, useState } from 'react';
 
 export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'archive' | 'project';
 
@@ -15,7 +20,7 @@ interface AppSidebarShellProps {
 }
 
 export function AppSidebarShell({ activePage, children, fullHeight = true }: AppSidebarShellProps) {
-    const { auth, unreadNotificationCount = 0 } = usePage<SharedData>().props;
+    const { auth, currentWorkspace, unreadNotificationCount = 0 } = usePage<SharedData>().props;
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
 
@@ -83,6 +88,9 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                         </svg>
                     </button>
                 </div>
+
+                {/* Active workspace */}
+                {isSidebarOpen && <WorkspaceSwitcher currentWorkspace={currentWorkspace} workspaces={auth.workspaces ?? []} />}
 
                 {/* Main Nav */}
                 <nav className={`mt-2 grid gap-0.5 text-sm ${isSidebarOpen ? 'px-3' : 'px-2'}`} aria-label="Main navigation">
@@ -194,6 +202,83 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
 
             {/* Command palette */}
             <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
+        </div>
+    );
+}
+
+function WorkspaceSwitcher({
+    currentWorkspace,
+    workspaces,
+}: {
+    currentWorkspace: SharedData['currentWorkspace'];
+    workspaces: NonNullable<SharedData['auth']['workspaces']>;
+}) {
+    const [createOpen, setCreateOpen] = useState(false);
+    const { data, setData, post, processing, errors, reset } = useForm({ name: '' });
+
+    const submit: FormEventHandler = (event) => {
+        event.preventDefault();
+        post(route('workspaces.store'), {
+            onSuccess: () => {
+                setCreateOpen(false);
+                reset();
+            },
+        });
+    };
+
+    return (
+        <div className="mx-4 mt-2 rounded-lg border border-[#dedbd8] bg-white p-3">
+            <div className="mb-1 text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">Workspace</div>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <button
+                        type="button"
+                        className="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-sm font-medium hover:bg-[#f7f6f5]"
+                        aria-label="Select workspace"
+                    >
+                        <span className="min-w-0 truncate">{currentWorkspace?.name ?? 'Select workspace'}</span>
+                        <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
+                    </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="w-56">
+                    {workspaces.map((workspace) => (
+                        <DropdownMenuItem key={workspace.id} asChild>
+                            <Link href={`/workspaces/${workspace.id}/switch`} method="post" as="button" className="w-full text-left">
+                                {workspace.name}
+                                {currentWorkspace?.id === workspace.id ? ' (Current)' : ''}
+                            </Link>
+                        </DropdownMenuItem>
+                    ))}
+                    <DropdownMenuItem onSelect={() => setCreateOpen(true)}>
+                        <Plus className="size-4" /> Create new workspace
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {currentWorkspace && <div className="mt-1 text-xs text-[#8c8782] capitalize">{currentWorkspace.role}</div>}
+
+            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Create new workspace</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={submit} className="mt-4 grid gap-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="workspace-name">Workspace name</Label>
+                            <Input
+                                id="workspace-name"
+                                value={data.name}
+                                onChange={(event) => setData('name', event.target.value)}
+                                disabled={processing}
+                                autoFocus
+                            />
+                            {errors.name && <div className="text-destructive text-sm">{errors.name}</div>}
+                        </div>
+                        <Button type="submit" disabled={processing}>
+                            Create workspace
+                        </Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
