@@ -175,6 +175,17 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         setDraftAnchor(null);
 
         function handleMessage(event: MessageEvent<BridgeMessage>) {
+            const iframe = document.querySelector('iframe');
+
+            if (!iframe || event.source !== iframe.contentWindow) {
+                setBridgeState((current) => ({
+                    ...current,
+                    status: 'ignored',
+                    message: 'Ignored a bridge message from an unexpected frame.',
+                }));
+                return;
+            }
+
             if (event.origin !== expectedOrigin) {
                 setBridgeState((current) => ({
                     ...current,
@@ -202,8 +213,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 const selection = parsed.selection;
                 if (!selection) return;
 
-                const iframeEl = document.querySelector('iframe');
-                const iframeRect = iframeEl ? iframeEl.getBoundingClientRect() : { width: 1, height: 1 };
+                const iframeRect = iframe.getBoundingClientRect();
 
                 // If we didn't get a valid rect from bridge (fallback), use raw coords roughly, or just center of iframe
                 const rect = selection.rect;
@@ -246,7 +256,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         window.addEventListener('message', handleMessage);
 
         return () => window.removeEventListener('message', handleMessage);
-    }, [frameSrc, mode, canRenderTargetFrame, bridgeState.path, bridgeState.title, bridgeState.scroll]);
+    }, [frameSrc, mode, canRenderTargetFrame]);
 
     // Sync mode with iframe
     useEffect(() => {
@@ -300,6 +310,25 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         setActiveThreadId(null);
         commentThreadForm.setData('anchor', null);
         commentThreadForm.clearErrors();
+    }
+
+    function initializeTargetBridge(event: React.SyntheticEvent<HTMLIFrameElement>) {
+        const iframe = event.currentTarget;
+        const targetOrigin = expectedBridgeOrigin(frameSrc);
+
+        if (!targetOrigin || !iframe.contentWindow) {
+            return;
+        }
+
+        iframe.contentWindow.postMessage(
+            {
+                channel: 'canvascue.parent',
+                version: 1,
+                type: 'bridge:init',
+                payload: {},
+            },
+            targetOrigin,
+        );
     }
 
     function submitCommentThread(event: React.FormEvent<HTMLFormElement>) {
@@ -380,6 +409,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                         <div className="text-muted-foreground text-sm">
                             Target status: <span className="font-medium uppercase">{canvas.review.target.status}</span>
                         </div>
+                        <div data-testid="bridge-event" className="sr-only" aria-live="polite">
+                            {bridgeState.type ?? bridgeState.status} {bridgeState.path ?? ''} {bridgeState.message}
+                        </div>
                     </div>
 
                     <div className="flex flex-1 overflow-auto bg-white">
@@ -396,10 +428,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                 <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
                                     {canRenderTargetFrame ? (
                                         <iframe
+                                            data-testid="fixture-frame"
                                             title={`${canvas.title} review preview`}
                                             src={frameSrc ?? undefined}
                                             sandbox={frameSandbox.join(' ')}
                                             referrerPolicy="no-referrer"
+                                            onLoad={initializeTargetBridge}
                                             className="absolute inset-0 h-full w-full border-0 bg-white"
                                         />
                                     ) : (
@@ -524,11 +558,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
                                     {mode === 'comment' && (
                                         <div
+                                            data-testid="comment-overlay"
                                             className="absolute inset-0 z-10"
                                             onClick={captureDraftAnchor}
                                             style={{
                                                 cursor: mode === 'comment' && canRenderTargetFrame ? 'crosshair' : 'auto',
-                                                pointerEvents: 'none',
+                                                pointerEvents: 'auto',
                                             }}
                                         >
                                             <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
@@ -545,7 +580,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                 >
                                                     <div className="bg-primary ring-background absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4" />
                                                     <div className="absolute top-[-20px] left-6 w-[340px] overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
-                                                        <form onSubmit={submitCommentThread}>
+                                                        <form data-testid="draft-anchor-form" onSubmit={submitCommentThread}>
                                                             <div className="border-b border-[#f1f1f1] bg-[#fdfdfd] p-1.5">
                                                                 <Button
                                                                     type="submit"
@@ -814,6 +849,26 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </div>
 
                 <div className="flex items-center gap-2">
+                    {canvas.review.capabilities.refreshFixtureIframe && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                            disabled={fixtureRefreshForm.processing}
+                            onClick={() =>
+                                fixtureRefreshForm.post(route('canvases.review.fixture-iframe.refresh', canvas.id), {
+                                    preserveScroll: true,
+                                })
+                            }
+                        >
+                            {fixtureRefreshForm.processing ? (
+                                <LoaderCircle className="mr-2 size-4 animate-spin" />
+                            ) : (
+                                <RefreshCw className="mr-2 size-4" />
+                            )}
+                            Refresh fixture iframe
+                        </Button>
+                    )}
                     {canvas.review.capabilities.refreshPublicIframe && (
                         <Button
                             type="button"
@@ -1379,7 +1434,13 @@ function isViewport(value: unknown): value is { width: number; height: number } 
         typeof value === 'object' &&
         value !== null &&
         typeof (value as { width?: unknown }).width === 'number' &&
-        typeof (value as { height?: unknown }).height === 'number'
+        typeof (value as { height?: unknown }).height === 'number' &&
+        Number.isFinite((value as { width: number }).width) &&
+        Number.isFinite((value as { height: number }).height) &&
+        (value as { width: number }).width > 0 &&
+        (value as { height: number }).height > 0 &&
+        (value as { width: number }).width <= 10000 &&
+        (value as { height: number }).height <= 10000
     );
 }
 
@@ -1388,7 +1449,11 @@ function isScroll(value: unknown): value is { x: number; y: number } {
         typeof value === 'object' &&
         value !== null &&
         typeof (value as { x?: unknown }).x === 'number' &&
-        typeof (value as { y?: unknown }).y === 'number'
+        typeof (value as { y?: unknown }).y === 'number' &&
+        Number.isFinite((value as { x: number }).x) &&
+        Number.isFinite((value as { y: number }).y) &&
+        Math.abs((value as { x: number }).x) <= 100000 &&
+        Math.abs((value as { y: number }).y) <= 100000
     );
 }
 

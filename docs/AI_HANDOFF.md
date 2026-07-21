@@ -6,7 +6,7 @@
 
 ## Outcome
 
-Phase 1 and Phase 2 are implemented and verified. Phase 2 now includes transactional quota reservation, renderer API tests, real dashboard canvas data, reconciled canvas API documentation, migration fresh/rollback verification, and local renderer setup documentation.
+Phase 1, Phase 2, and Phase 3 are implemented and verified. Phase 3 now includes an explicit `bridge:init` handshake, iframe source/origin validation, and Laravel review integration coverage.
 
 ## Active phase/issue
 
@@ -55,11 +55,11 @@ Local MySQL, Redis, Mailpit, queue, Reverb, renderer, and review-fixture setup h
 
 ## Known limitations
 
-Phase 2 work is not complete. Production-grade renderer consumption, hardened proxying, quotas, and the remaining canvas dashboard behavior are next. Existing prototype compatibility and fixture limitations remain documented in the development plans.
+Phase 3 review shell and fixture-only bridge are complete. The repository also contains pre-existing Phase 4 comment-thread behavior; that behavior is outside the Phase 3 bridge contract. Arbitrary external targets, proxy hardening, and browser-extension fallback remain later scope.
 
 ## Next recommended issue
 
-Begin Phase 3 by reading `docs/REVIEW_TARGET_BRIDGE.md` and implementing the review shell, direct iframe compatibility state, Browse/Comment mode toggle, viewport presets, and strict target bridge messaging. Do not enable arbitrary proxying or browser-extension fallback.
+Begin Phase 4 by reviewing the existing comment-thread behavior against the Phase 4 acceptance criteria. Do not enable arbitrary proxying or browser-extension fallback.
 
 ## Required handoff format
 

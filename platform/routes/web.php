@@ -134,8 +134,21 @@ if (app()->environment('local', 'testing')) {
             'project_id' => $project->id,
             'created_by_user_id' => $user->id,
             'title' => 'E2E Target Bridge Canvas',
-            'source_url' => 'http://127.0.0.1:8787/bridge-target',
-            'normalized_url' => 'http://127.0.0.1:8787/bridge-target',
+            'source_url' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8000',
+            'normalized_url' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8000',
+            'settings' => [
+                'review_surface' => [
+                    'iframe' => [
+                        'state' => 'candidate',
+                        'canAttempt' => true,
+                        'src' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8000',
+                        'checkedUrl' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8000',
+                        'reason' => 'fixture_test_setup',
+                        'safeMessage' => 'Deterministic fixture compatibility is enabled for this test canvas.',
+                        'sandbox' => ['allow-scripts', 'allow-forms', 'allow-same-origin'],
+                    ],
+                ],
+            ],
         ]);
 
         Auth::login($user);

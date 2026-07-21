@@ -54,11 +54,29 @@
                             },
                         },
                     },
-                    window.location.origin,
+                    // The parent enforces both expected origin and iframe source before accepting this message.
+                    '*',
                 );
             }
 
-            window.addEventListener('load', () => publish('target:ready'));
+            window.addEventListener('message', (event) => {
+                if (event.source !== window.parent || !event.data || event.data.channel !== 'canvascue.parent' || event.data.version !== 1 || event.data.type !== 'bridge:init') {
+                    return;
+                }
+
+                publish('target:ready');
+            });
+
+            // Give the parent review shell time to attach its validated message listener.
+            window.addEventListener('load', () => {
+                let attempts = 0;
+                const announce = () => {
+                    publish('target:ready');
+                    attempts += 1;
+                    if (attempts < 10) window.setTimeout(announce, 250);
+                };
+                window.setTimeout(announce, 50);
+            });
             window.addEventListener('resize', () => publish('target:viewport'));
             window.addEventListener(
                 'scroll',
