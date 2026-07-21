@@ -2,12 +2,10 @@ import { useEffect, useState } from 'react';
 
 export type Appearance = 'light' | 'dark' | 'system';
 
-const prefersDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
-
 const applyTheme = (appearance: Appearance) => {
-    const isDark = appearance === 'dark' || (appearance === 'system' && prefersDark());
-
-    document.documentElement.classList.toggle('dark', isDark);
+    // CanvasCue uses a light-only product theme: white surfaces and dark text.
+    // Keep the appearance API for compatibility, but never apply a dark class.
+    document.documentElement.classList.remove('dark');
 };
 
 const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
@@ -18,8 +16,9 @@ const handleSystemThemeChange = () => {
 };
 
 export function initializeTheme() {
-    const savedAppearance = (localStorage.getItem('appearance') as Appearance) || 'system';
+    const savedAppearance = (localStorage.getItem('appearance') as Appearance) || 'light';
 
+    localStorage.setItem('appearance', 'light');
     applyTheme(savedAppearance);
 
     // Add the event listener for system theme changes...
@@ -37,7 +36,7 @@ export function useAppearance() {
 
     useEffect(() => {
         const savedAppearance = localStorage.getItem('appearance') as Appearance | null;
-        updateAppearance(savedAppearance || 'system');
+        updateAppearance('light');
 
         return () => mediaQuery.removeEventListener('change', handleSystemThemeChange);
     }, []);
