@@ -40,20 +40,21 @@ class WorkspaceInvitationController extends Controller
         $token = Str::random(40);
         $tokenHash = hash('sha256', $token);
 
-        // Revoke any existing pending invitations for this email
-        $workspace->invitations()
-            ->pending()
-            ->where('email', $validated['email'])
-            ->update(['revoked_at' => now()]);
-
-        // Create new invitation
-        $invitation = $workspace->invitations()->create([
+        // The schema allows only one invitation record per workspace/email.
+        // Reuse an existing record so resending/reinviting cannot violate the
+        // unique constraint after a previous invitation was revoked.
+        $invitation = $workspace->invitations()->firstOrNew([
+            'email' => $validated['email'],
+        ]);
+        $invitation->fill([
             'email' => $validated['email'],
             'role' => $validated['role'],
             'token_hash' => $tokenHash,
             'invited_by_user_id' => $request->user()->id,
             'expires_at' => now()->addDays(7),
+            'revoked_at' => null,
         ]);
+        $invitation->save();
 
         $acceptUrl = URL::signedRoute('workspaces.invitations.accept', [
             'invitation' => $invitation->public_id,
