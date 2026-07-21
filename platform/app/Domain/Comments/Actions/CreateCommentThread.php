@@ -10,6 +10,7 @@ use App\Models\Canvas;
 use App\Models\CanvasVersion;
 use App\Models\CommentThread;
 use App\Models\User;
+use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -71,7 +72,13 @@ class CreateCommentThread
             $payload = app(BuildReviewSurfaceState::class)
                 ->threadPayload($thread->load('comments'), null);
 
-            CommentThreadCreated::dispatch($thread, $canvas->public_id, $payload);
+            try {
+                CommentThreadCreated::dispatch($thread, $canvas->public_id, $payload);
+            } catch (BroadcastException $exception) {
+                // Realtime is an enhancement; a missing local Reverb/Pusher server
+                // must not prevent the comment from being persisted.
+                report($exception);
+            }
 
             return $thread;
         });

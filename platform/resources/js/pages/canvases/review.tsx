@@ -242,14 +242,27 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 return; // don't update general bridge state for a click
             }
 
-            setBridgeState({
-                status: 'connected',
-                type: parsed.type,
-                path: parsed.path,
-                title: parsed.title,
-                viewport: parsed.viewport,
-                scroll: parsed.scroll,
-                message: 'Local fixture bridge is reporting target state.',
+            setBridgeState((current) => {
+                // The fixture retries target:ready while the parent listener
+                // attaches. Do not let those retries overwrite newer scroll,
+                // viewport, or click state.
+                if (parsed.type === 'target:click') {
+                    return current;
+                }
+
+                if (parsed.type === 'target:ready' && current.type && current.type !== 'target:ready') {
+                    return current;
+                }
+
+                return {
+                    status: 'connected',
+                    type: parsed.type,
+                    path: parsed.path,
+                    title: parsed.title,
+                    viewport: parsed.viewport,
+                    scroll: parsed.scroll,
+                    message: 'Local fixture bridge is reporting target state.',
+                };
             });
         }
 

@@ -16,14 +16,31 @@ export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'arch
 interface AppSidebarShellProps {
     activePage: AppSidebarActivePage;
     children: ReactNode;
+    projects?: Array<{ id: string; name: string; color: string | null; archivedAt: string | null }>;
     /** Optional: fill whole viewport height (default true) */
     fullHeight?: boolean;
 }
 
-export function AppSidebarShell({ activePage, children, fullHeight = true }: AppSidebarShellProps) {
+export function AppSidebarShell({ activePage, children, projects = [], fullHeight = true }: AppSidebarShellProps) {
     const { auth, currentWorkspace, unreadNotificationCount = 0 } = usePage<SharedData>().props;
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+    const [createProjectOpen, setCreateProjectOpen] = useState(false);
+    const projectForm = useForm({ name: '', description: '' });
+
+    const createProject: FormEventHandler = (event) => {
+        event.preventDefault();
+
+        if (!currentWorkspace) return;
+
+        projectForm.post(route('workspaces.projects.store', currentWorkspace.id), {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCreateProjectOpen(false);
+                projectForm.reset();
+            },
+        });
+    };
 
     const navItems: NavItemDef[] = [
         {
@@ -133,6 +150,7 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                             <span>Projects</span>
                             <button
                                 type="button"
+                                onClick={() => setCreateProjectOpen(true)}
                                 className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
                                 aria-label="Create project"
                             >
@@ -140,28 +158,47 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
                             </button>
                         </div>
 
-                        <div className="mt-10 text-center text-[#6f6964]">
-                            <div className="mx-auto grid size-9 place-items-center rounded-lg border-2 border-dashed border-[#b8b2ac]">
-                                <svg
-                                    width="18"
-                                    height="18"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className="opacity-70"
-                                >
-                                    <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
-                                </svg>
+                        {projects.length > 0 ? (
+                            <nav className="mt-3 grid gap-1" aria-label="Projects">
+                                {projects.map((project) => (
+                                    <Link
+                                        key={project.id}
+                                        href={route('projects.show', project.id)}
+                                        className="flex items-center gap-2 rounded-md px-2 py-2 text-[13px] text-[#4b4642] transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                                    >
+                                        <span
+                                            className="size-2 shrink-0 rounded-full"
+                                            style={{ backgroundColor: project.color ?? '#2563ff' }}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="truncate">{project.name}</span>
+                                    </Link>
+                                ))}
+                            </nav>
+                        ) : (
+                            <div className="mt-10 text-center text-[#6f6964]">
+                                <div className="mx-auto grid size-9 place-items-center rounded-lg border-2 border-dashed border-[#b8b2ac]">
+                                    <svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="opacity-70"
+                                    >
+                                        <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                                    </svg>
+                                </div>
+                                <p className="mt-3 text-[13px] leading-5">
+                                    No projects found.
+                                    <br />
+                                    Click the + button above to create one.
+                                </p>
                             </div>
-                            <p className="mt-3 text-[13px] leading-5">
-                                No projects found.
-                                <br />
-                                Click the + button above to create one.
-                            </p>
-                        </div>
+                        )}
                     </div>
                 )}
 
@@ -203,6 +240,41 @@ export function AppSidebarShell({ activePage, children, fullHeight = true }: App
 
             {/* Command palette */}
             <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
+
+            <Dialog open={createProjectOpen} onOpenChange={setCreateProjectOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Create project</DialogTitle>
+                    </DialogHeader>
+                    <form onSubmit={createProject} className="mt-4 grid gap-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="project-name">Project name</Label>
+                            <Input
+                                id="project-name"
+                                value={projectForm.data.name}
+                                onChange={(event) => projectForm.setData('name', event.target.value)}
+                                disabled={projectForm.processing}
+                                autoFocus
+                                required
+                            />
+                            {projectForm.errors.name && <div className="text-destructive text-sm">{projectForm.errors.name}</div>}
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="project-description">Description (optional)</Label>
+                            <Input
+                                id="project-description"
+                                value={projectForm.data.description}
+                                onChange={(event) => projectForm.setData('description', event.target.value)}
+                                disabled={projectForm.processing}
+                            />
+                            {projectForm.errors.description && <div className="text-destructive text-sm">{projectForm.errors.description}</div>}
+                        </div>
+                        <Button type="submit" disabled={projectForm.processing || !currentWorkspace}>
+                            {projectForm.processing ? 'Creating…' : 'Create project'}
+                        </Button>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

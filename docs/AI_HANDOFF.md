@@ -10,7 +10,7 @@ Phase 1, Phase 2, and Phase 3 are implemented and verified. Phase 3 now includes
 
 ## Active phase/issue
 
-Phase 3 — Review surface, Browse/Comment modes, and target bridge.
+Phase 3 — Review surface, Browse/Comment modes, and target bridge — complete. The bridge preserves scroll/viewport events when fixture ready announcements arrive, and comment creation tolerates an unavailable local realtime broadcaster.
 
 ## Files changed
 
@@ -44,6 +44,7 @@ Phase 1 implementation spans workspace controllers, middleware, invitation model
 - `npx tsc --noEmit` — passed
 - `npm run build` — passed
 - `npm run test:e2e:review-fixtures` — 3 tests passed
+- `npx playwright test tests/e2e/laravel-review.spec.ts` — 2 tests passed
 - `git diff --check` — passed
 - `RENDERER_API_TOKEN=test-token npm test` — 4 tests passed
 - `npm run build` from `services/renderer` — passed

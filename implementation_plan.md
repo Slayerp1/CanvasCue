@@ -1,193 +1,254 @@
-# Phase 3 Implementation Plan
+# Phase 4 Implementation Plan
 
-## Review surface, Browse/Comment modes, and target bridge
+## Anchored comment threads, replies, triage, and pin rendering
 
-This is the implementation contract for Antigravity. Follow it together with `AGENTS.md`, `docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md`, `docs/PHASE_WISE_DEVELOPMENT_PLAN.md`, `docs/REVIEW_TARGET_BRIDGE.md`, and the accepted ADRs. Preserve the completed Phase 1 and Phase 2 behavior.
+This is the implementation contract for Antigravity. Follow it with
+AGENTS.md, docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md, docs/AI_HANDOFF.md,
+docs/REVIEW_TARGET_BRIDGE.md, and accepted ADRs.
 
-## Current status
+Phase 3 is complete and verified. Preserve its review shell, Browse/Comment
+toggle, iframe safety checks, bridge validation, viewport presets, and fixture
+coverage. Extend the existing comment implementation; do not create a second
+comment system.
 
-- Phase 1 and Phase 2 are complete and pushed to `main`.
-- Canvas creation, URL safety, quotas, render jobs, dashboard data, and renderer API tests already exist.
-- A partial review shell and fixture bridge already exist. Inspect and extend them; do not create parallel review implementations.
-- The bridge is intentionally fixture-only for this phase. Do not enable arbitrary external bridge messaging, authenticated browsing, or production proxying.
+## Goal
 
-## Goal and vertical slice
+Deliver this authenticated vertical slice:
 
-Deliver this authenticated flow:
+Open canvas -> click target in Comment mode -> write comment -> persist anchored
+thread -> render pin -> reopen thread -> reply -> assign/label/prioritize ->
+change status -> filter/sort/deep-link
 
-`Open authorized canvas -> review shell loads -> select viewport -> Browse target fixture -> switch to Comment -> click target -> capture UI-only draft anchor -> navigate/scroll -> parent displays route/title/viewport/scroll state -> unsupported target shows safe fallback`
+## Current baseline
+
+Already present and must be inspected before editing:
+
+- CommentThread, Comment, labels, assignments, statuses, policies, and migrations.
+- Comment-thread creation, replies, edit/delete, status transitions, triage,
+  filtering, sorting, and deep links.
+- UI-only draft anchor capture in the Phase 3 review surface.
+- Server-side canvas and workspace authorization.
+- Direct iframe safety and fixture bridge protocol.
+- Comment-related feature tests and review E2E coverage.
+
+Treat existing behavior as a baseline. Fix gaps and add coverage rather than
+rewriting working domain logic.
 
 ## Scope
 
-### 1. Review shell
+### 1. Persist the draft anchor
 
-- Keep server-side `CanvasPolicy` authorization on every review/show route.
-- Render the target area, sidebar/status area, and bottom toolbar using existing CanvasCue-owned Radix wrappers.
-- Preserve 14px application typography and keyboard navigation.
-- Show loading, empty, target-blocked, renderer-failed, permission-denied, and retry/refresh states.
-- Do not persist comments or anchors in Phase 3; draft anchors are UI-only until Phase 4.
-- Do not expose internal IDs, credentials, cookies, local storage, comment bodies, or sensitive query parameters.
+- Submit the Phase 3 draft anchor with the initial comment body.
+- Persist schemaVersion, strategy, normalized coordinates, viewport, route,
+  title, scroll position, and safe selection context.
+- Validate all anchor fields server-side; never trust client coordinates or IDs.
+- Reject empty bodies, malformed anchors, archived canvases, unauthorized
+  users, and cross-workspace references.
+- Use stable machine-readable validation/authorization errors.
+- Keep public IDs opaque and never expose sequential database IDs.
 
-### 2. Browse and Comment modes
+### 2. Thread and comment panel
 
-- Browse mode allows normal target interaction and navigation.
-- Comment mode intercepts eligible target clicks for draft-anchor capture without submitting or persisting a comment.
-- Switching modes must be visible, keyboard accessible, and reflected in the target frame/bridge message.
-- Prevent accidental navigation or form submission only where required for fixture-safe click capture; do not claim universal target compatibility.
-- Clearly explain when Comment mode is unavailable for a blocked or unsupported target.
+- Show total comments and per-status counts.
+- Open a thread from its pin, sidebar row, or deep link.
+- Display initial comment, replies, author, timestamp, status, priority,
+  assignee, labels, edited state, and deleted state.
+- Add loading, empty, permission-denied, validation-error, and retry states.
+- Keep the panel keyboard accessible with visible focus states and correct
+  dialog/list semantics.
+- Preserve 14px application typography and existing CanvasCue visual language.
 
-### 3. Viewport presets
+### 3. Replies
 
-Implement deterministic presets:
+- Add a reply composer to an existing authorized thread.
+- Persist replies in chronological order.
+- Enforce thread/canvas/workspace authorization server-side.
+- Block replies on archived canvases or deleted/invalid threads.
+- Support submit, loading, validation failure, cancel, and retry states.
+- Do not expose private workspace data to unauthorized viewers.
 
-- Desktop: 1440×900
-- Tablet: 768×1024
-- Mobile: 390×844
+### 4. Thread triage
 
-Requirements:
+Implement the existing domain contract in the UI:
 
-- Resize the review viewport without leaking state between canvases.
-- Recalculate normalized coordinates when viewport changes.
-- Report viewport changes to the target bridge.
-- Provide accessible labels, selected state, and keyboard operation.
-- Cover responsive layout and overflow behavior in fixture tests.
+- Statuses: open, in_progress, in_review, resolved.
+- Priority: normal and priority/high state as supported by existing models.
+- Assignee selection limited to eligible members of the current workspace/project.
+- Labels limited to authorized workspace/project labels.
+- Filter by status and sort by latest, oldest, and priority.
+- Preserve selected thread and filters in query parameters where routes support it.
+- Show optimistic updates only when rollback is implemented; otherwise refresh
+  after a successful server response.
 
-### 4. Direct iframe compatibility
+### 5. Pin rendering and anchor resolution
 
-- Use the existing compatibility probe/state where possible.
-- Load a direct iframe only when the stored/probed headers permit it.
-- Revalidate target URLs through the existing safety service; do not bypass SSRF checks.
-- For blocked `X-Frame-Options`/CSP or failed targets, show a diagnostic with the supported fallback state.
-- Do not enable arbitrary rewriting proxy behavior or authenticated-site support in this phase.
+- Render one pin per visible thread for the selected canvas version.
+- Position pins using normalized coordinates plus viewport/scroll metadata.
+- Highlight the selected/deep-linked thread.
+- Keep pins usable in Browse and Comment modes without stealing target
+  interaction when Browse mode is active.
+- Recalculate positions on viewport preset changes, iframe resize, and bridge
+  scroll/viewport messages.
+- Keep unresolved pins visible in the sidebar and mark them orphaned; never
+  silently delete or discard an annotation.
+- Do not claim selector/text resolution until it is implemented and tested.
 
-### 5. Target bridge protocol
+### 6. Anchor robustness
 
-Use `docs/REVIEW_TARGET_BRIDGE.md` as the protocol authority.
+Retain the existing normalized anchor and add the next safe strategies where
+the current data model permits:
 
-Every accepted message must have:
+- route/path;
+- viewport and scroll;
+- rectangle/normalized coordinates;
+- safe text context or DOM fingerprint only if captured without credentials,
+  form values, cookies, local storage, or full DOM snapshots.
 
-```json
-{
-  "channel": "canvascue.target-bridge",
-  "version": 1,
-  "type": "target:ready|target:viewport|target:scroll",
-  "payload": {}
-}
-```
+Resolution must be deterministic in fixture tests. If resolution fails, keep
+the thread accessible and display an orphan diagnostic.
 
-Parent requirements:
+### 7. Mentions and activity
 
-- Derive the expected origin from the server-provided fixture iframe source.
-- Accept only approved fixture origins/ports: `127.0.0.1` or `localhost`, ports `8787` and `8788`.
-- Reject wrong origins, channels, versions, event types, missing fields, invalid URLs, non-finite numbers, oversized values, and messages from another frame.
-- Validate payloads at runtime; TypeScript types alone are insufficient.
-- Check `event.source === iframe.contentWindow` before accepting target messages.
-- Never trust bridge data for authorization or persistence.
-- Do not log raw message payloads.
+- Preserve existing mention validation and notification behavior.
+- Ensure comment/thread activity is recorded only after successful persistence.
+- Do not broadcast sensitive comment bodies or reviewer data to guests.
+- If realtime is unavailable locally, comment persistence must still succeed.
 
-Target responsibilities:
+## API and route requirements
 
-- Send `target:ready` after load.
-- Report route/path, title, viewport, and scroll state.
-- Send viewport and scroll updates with throttling/debouncing.
-- Use strict parent origin when posting messages.
-- Never include credentials, cookies, local storage, full DOM snapshots, form values, or sensitive query parameters.
+Inspect existing routes and use them where correct. Add or adjust only what is
+needed for:
 
-### 6. Draft anchor capture
+- create comment thread;
+- reply to thread;
+- edit/delete own comment or authorized managed comment;
+- update thread status;
+- assign/triage thread;
+- list/filter/sort/deep-link review data.
 
-- In Comment mode, capture a UI-only draft anchor from fixture clicks.
-- Store normalized `x`/`y`, route/path, viewport dimensions, scroll position, and a safe target descriptor.
-- Do not persist it or create a comment thread in this phase.
-- Render a temporary pin/highlight with a clear cancel/reset action.
-- Add a Phase 4 handoff note describing the payload needed for selector/fingerprint/text anchors.
+For every changed endpoint:
 
-### 7. Fixtures and end-to-end coverage
+- use Form Requests for validation;
+- authorize with policies server-side;
+- return stable redirects/JSON errors consistent with existing conventions;
+- update docs/openapi.yaml when the endpoint is part of the documented API;
+- add a negative cross-tenant test.
 
-Use deterministic local fixtures only. Cover:
+## Security requirements
 
-- compatible iframe target;
-- iframe blocked by `X-Frame-Options`;
-- iframe blocked by CSP frame ancestors;
-- bridge ready/viewport/scroll messages;
-- wrong origin/source/channel/version/type/payload rejection;
-- Browse navigation and scroll;
-- Comment-mode click capture;
-- viewport preset switching;
-- unsupported/failed target diagnostic;
-- tenant authorization denial for another workspace’s canvas.
+- Workspace A must not read, create, update, reply to, assign, or delete
+  Workspace B threads/comments.
+- Reviewers may only perform actions allowed by the existing policy.
+- Never trust canvas, project, workspace, thread, label, or assignee identifiers
+  supplied by the browser.
+- Never log raw comment bodies, credentials, cookies, tokens, or sensitive
+  target URL parameters.
+- Keep direct iframe/bridge/SSRF behavior unchanged.
+- Do not enable arbitrary proxying, authenticated browsing, or extension
+  fallback as part of Phase 4.
+
+## Tests to add or update
+
+### Backend
+
+- creates a thread with a valid anchor and initial comment;
+- rejects malformed/oversized coordinates and missing viewport data;
+- rejects unauthorized and cross-workspace thread creation;
+- persists and lists replies chronologically;
+- rejects replies to archived/unauthorized threads;
+- enforces edit/delete ownership and manager permissions;
+- validates status transitions, priority, labels, and assignees;
+- rejects labels/assignees outside the authorized workspace/project;
+- filters and sorts safely;
+- preserves orphaned threads when anchor resolution fails;
+- verifies activity/notification behavior without leaking sensitive data.
+
+### Frontend
+
+- draft anchor opens the composer with correct coordinates;
+- successful submission renders a pin and updates the count;
+- validation and server errors are visible and recoverable;
+- reply composer works with loading/empty/error states;
+- status, priority, label, and assignee controls update the thread;
+- filters, sorting, selected pin, and deep links remain synchronized;
+- keyboard and screen-reader behavior passes for panel, composer, pins, and menus.
+
+### Playwright
+
+Use deterministic local fixtures only:
+
+- click in Comment mode and persist a thread;
+- Browse mode does not create a thread from normal target clicks;
+- pin opens the correct thread;
+- reply appears after submission;
+- status/filter/sort/assignee/label interactions work;
+- viewport/scroll changes reposition pins;
+- orphaned anchor remains visible in the sidebar;
+- unauthorized canvas/thread access is rejected.
 
 ## Likely files
 
-- `platform/app/Http/Controllers/Canvases/CanvasController.php`
-- `platform/app/Domain/Canvases/Actions/BuildReviewSurfaceState.php`
-- `platform/app/Domain/Canvases/Services/DirectIframeCompatibility.php`
-- `platform/resources/js/pages/canvases/review.tsx`
-- `platform/resources/js/components/review/*`
-- `platform/resources/js/lib/*bridge*` or a CanvasCue-owned bridge schema module
-- `fixtures/` target fixture pages and bridge script
-- `platform/tests/Feature/Canvases/*Review*`
-- `platform/tests/Unit/Canvases/*Bridge*`
-- `platform/tests/e2e/review-fixtures.spec.ts`
-- `docs/REVIEW_TARGET_BRIDGE.md`, `docs/openapi.yaml`, and `docs/AI_HANDOFF.md`
-
-Inspect existing routes, review pages, bridge code, fixture servers, and tests before editing. Keep controllers thin and keep message validation in a testable frontend/domain module.
+- platform/app/Domain/Comments/*
+- platform/app/Events/*Comment*
+- platform/app/Http/Controllers/Canvases/CanvasController.php
+- platform/app/Http/Requests/Comments/*
+- platform/app/Policies/*
+- platform/app/Models/Comment.php
+- platform/app/Models/CommentThread.php
+- platform/resources/js/pages/canvases/review.tsx
+- platform/resources/js/components/canvases/*
+- platform/resources/js/components/comments/*
+- platform/tests/Feature/Comments/*
+- platform/tests/Feature/Canvases/*
+- platform/tests/e2e/laravel-review.spec.ts
+- docs/AI_HANDOFF.md
+- docs/openapi.yaml when API behavior changes
 
 ## Explicit non-scope
 
-Do not implement:
+Do not implement in Phase 4:
 
-- persisted comments, replies, statuses, labels, assignments, pins, or anchor resolution;
-- realtime collaboration or Reverb/Echo changes;
+- Reverb/Echo realtime collaboration;
 - guest links, guest invitations, passwords, deadlines, or approvals;
-- arbitrary external iframe bridge support;
-- general-purpose proxying, form submission proxying, or browser-extension fallback;
-- uploads, attachments, drawing tools, versions comparison, billing, or production deployment;
+- arbitrary external proxying or browser-extension fallback;
+- uploads, attachments, drawing tools, versions comparison, billing, or
+  production deployment;
 - Pastel code/assets or MarkLayer code without documented provenance.
 
 ## Verification commands
 
-From `platform/`:
+Run from platform/:
 
-```bash
-php artisan test
-./vendor/bin/pint --test
-npm run format:check
-npx tsc --noEmit
-npm run build
-npm run test:e2e:review-fixtures
-git diff --check
-```
+    ./vendor/bin/pint --test
+    php artisan test
+    npm run format:check
+    npx tsc --noEmit
+    npm run build
+    npx playwright test tests/e2e/laravel-review.spec.ts
+    npm run test:e2e:review-fixtures
+    git diff --check
 
-Additional checks:
+If a command cannot run, report the exact command and blocker. Do not claim it
+passed. Update docs/AI_HANDOFF.md with files, tests, security behavior,
+known limitations, and the next recommended issue before finishing.
 
-- Run focused review/bridge tests and all fixture tests.
-- Run MySQL migration checks only if schema changes are introduced.
-- Verify keyboard-only operation for mode toggle, viewport presets, sidebar, dialogs, and draft-anchor reset.
-- Verify screen-reader names/roles/states and visible focus indicators.
-- Confirm no raw bridge payloads, credentials, cookies, or sensitive URLs appear in logs or page props.
-- Confirm Workspace A cannot view Workspace B review surfaces or fixture state.
+## Phase 4 exit criteria
 
-If a command cannot run, report the exact command and blocker. Do not claim it passed.
+Phase 4 is complete only when:
 
-## Phase 3 exit criteria
+- an authorized user can persist a valid anchored thread from Comment mode;
+- pins render and open the correct persisted thread;
+- replies persist and display chronologically;
+- statuses, priority, labels, assignees, filtering, and sorting work;
+- edit/delete permissions are enforced server-side;
+- orphaned anchors remain accessible and are visibly diagnosed;
+- cross-workspace negative tests pass for every tenant-owned operation;
+- loading, empty, error, permission, keyboard, and accessibility states pass;
+- backend, frontend, and Playwright checks pass;
+- documentation and handoff are current;
+- no Phase 5+ behavior or unrelated generated files are included.
 
-Phase 3 is complete only when:
-
-- an authorized user can open a review surface for an active canvas;
-- compatible local fixtures load through the direct iframe path;
-- Browse mode permits normal fixture navigation and scrolling;
-- Comment mode captures a UI-only draft anchor without persisting a comment;
-- Desktop, tablet, and mobile presets work and report correct viewport metadata;
-- route, title, viewport, and scroll bridge messages are validated and displayed;
-- invalid bridge messages are rejected by origin, source, schema, and value checks;
-- blocked iframe and failed target states show clear safe diagnostics;
-- keyboard and accessibility checks pass;
-- tenant-isolation negative tests pass;
-- all required backend, frontend, and Playwright checks pass;
-- documentation and `docs/AI_HANDOFF.md` are current;
-- no Phase 4+ behavior or unrelated generated files are included.
-
-## Required final report
+## Required handoff to the user
 
 Outcome:
 Active phase/issue:
@@ -195,13 +256,8 @@ Files changed:
 Migrations added:
 API changes:
 Security/authorization behavior:
-Bridge protocol behavior:
-Browse/Comment behavior:
-Viewport behavior:
-Fixture and accessibility checks:
+Thread and anchor behavior:
 Tests run and results:
 Manual checks:
-Documentation updates:
-Phase 3 status:
 Known limitations:
 Next recommended issue:

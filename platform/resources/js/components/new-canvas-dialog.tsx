@@ -3,7 +3,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useForm } from '@inertiajs/react';
 import { X } from 'lucide-react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, useEffect, useState } from 'react';
 
 interface NewCanvasDialogProps {
     open: boolean;
@@ -17,7 +17,14 @@ type NewCanvasForm = {
 };
 
 export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProps) {
-    const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id ?? '');
+    const creatableProjects = projects.filter((project) => project.canCreateCanvas);
+    const [selectedProjectId, setSelectedProjectId] = useState<string>(creatableProjects[0]?.id ?? '');
+
+    useEffect(() => {
+        if (!creatableProjects.some((project) => project.id === selectedProjectId)) {
+            setSelectedProjectId(creatableProjects[0]?.id ?? '');
+        }
+    }, [creatableProjects, selectedProjectId]);
 
     const {
         data,
@@ -58,6 +65,11 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
         }
 
         setErrors({});
+        if (!selectedProjectId) {
+            setErrors({ source_url: 'Choose a project before creating a canvas.' });
+            return;
+        }
+
         post(route('projects.canvases.store', selectedProjectId), {
             preserveScroll: true,
             onSuccess: handleClose,

@@ -535,6 +535,7 @@ HTML;
         $canvas->loadMissing('project.workspace');
 
         return $this->isLocalFixtureRefreshEnvironment()
+            && in_array(strtolower((string) parse_url($canvas->normalized_url, PHP_URL_HOST)), ['127.0.0.1', 'localhost'], true)
             && Gate::forUser($request->user())->allows('update', $canvas);
     }
 

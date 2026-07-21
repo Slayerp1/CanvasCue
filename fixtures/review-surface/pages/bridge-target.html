@@ -69,13 +69,7 @@
 
             // Give the parent review shell time to attach its validated message listener.
             window.addEventListener('load', () => {
-                let attempts = 0;
-                const announce = () => {
-                    publish('target:ready');
-                    attempts += 1;
-                    if (attempts < 10) window.setTimeout(announce, 250);
-                };
-                window.setTimeout(announce, 50);
+                window.setTimeout(() => publish('target:ready'), 50);
             });
             window.addEventListener('resize', () => publish('target:viewport'));
             window.addEventListener(

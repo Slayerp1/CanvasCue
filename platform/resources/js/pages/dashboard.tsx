@@ -42,7 +42,7 @@ export default function Dashboard() {
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
 
     return (
-        <AppSidebarShell activePage="home">
+        <AppSidebarShell activePage="home" projects={projects}>
             <Head title="Home" />
 
             <div className="px-6 py-10 lg:px-12">
