@@ -2,7 +2,7 @@
 
 **Status:** Active execution guide  
 **Last updated:** 2026-07-18  
-**Workspace:** `/Users/chetandhargalkar/Documents/CanvasCue`  
+**Preferred local checkout:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`  
 **Master specification:** `docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md`
 
 CanvasCue is a self-hosted, Pastel-style website feedback and approval platform. It lets teams create a canvas from a website URL, share it with clients or guests, browse the website, pin comments directly on the page, discuss feedback, track status, and approve review rounds.
@@ -27,6 +27,7 @@ This file is the practical phase-by-phase build plan. The full product, security
 | Backend | PHP 8.2+ and Laravel 12 | Core app, APIs, auth, policies, queues, mail |
 | Frontend | React 19, TypeScript, Inertia 2 | Dashboard, review UI, comment panel |
 | Styling | Tailwind CSS 4 | Product UI and design system |
+| UI primitives | Radix UI | Required foundation for product UI through CanvasCue-owned wrappers |
 | Database | MySQL 8 | Permanent product data |
 | Cache/queues | Redis 7 | Background jobs, cache, rate limits, realtime presence |
 | Realtime | Laravel Reverb and Echo | Live comments, presence, cursors |
@@ -231,6 +232,7 @@ Deliverables:
 - Formatter, linting, type checking, backend tests, and build checks.
 - Local service plan for MySQL, Redis, Mailpit, Reverb, and renderer.
 - Third-party software manifest for any MarkLayer reuse.
+- Radix UI component convention and 14px typography baseline.
 
 Acceptance criteria:
 
@@ -532,10 +534,6 @@ CanvasCue is ready for a first serious customer only when this full workflow pas
 
 ## 22. Immediate Next Tasks
 
-1. Finish Phase 0 docs and ADRs.
-2. Add local development setup for MySQL, Redis, Mailpit, Reverb, and renderer.
-3. Decide whether early demo deployment will target GoDaddy shared hosting or a VPS.
-4. Create `docs/OPEN_QUESTIONS.md`.
-5. Create `docs/THIRD_PARTY_SOFTWARE.md`.
-6. Add initial CI checks.
-7. Start Phase 1 only after Phase 0 exit criteria are demonstrable.
+1. Begin Phase 1 (Identity, workspaces, and projects) implementation.
+2. Develop workspace, project, and user models.
+3. Start implementing Phase 1 endpoints and UI components.

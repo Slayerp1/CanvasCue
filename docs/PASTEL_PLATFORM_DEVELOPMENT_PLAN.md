@@ -11,7 +11,7 @@
 **Reference product:** Pastel (`usepastel.com`)
 
 **Open-source reference:** MarkLayer (`thevrus/MarkLayer`)
-**Project workspace:** `/Users/chetandhargalkar/Documents/CanvasCue`
+**Preferred local checkout:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 
 ---
 
@@ -506,7 +506,7 @@ Laravel application
 |---|---|---|
 | Backend | Current stable Laravel version | Use PHP version supported by that release |
 | Frontend | React + TypeScript + Vite | Laravel can serve the SPA or use Inertia if selected by ADR |
-| Styling | Tailwind CSS | Central design tokens required |
+| Styling | Tailwind CSS | Central design tokens required; global base font size is 14px |
 | Database | MySQL 8+ | UUID/ULID public identifiers |
 | Cache/queue | Redis | Database queue allowed only for earliest local setup |
 | Real time | Laravel Reverb/Echo | Private and presence channels |
@@ -1781,7 +1781,7 @@ Tickets 21 onward should cover guest links, invitations, passwords, deadlines, n
 - [ ] Assumptions confirmed
 - [ ] Product name/legal review complete
 - [ ] MarkLayer license resolved
-- [ ] Phase 0 complete
+- [x] Phase 0 complete
 - [ ] Phase 1 complete
 - [ ] Phase 2 complete
 - [ ] Phase 3 complete
@@ -1837,7 +1837,7 @@ This section is the implementation baseline. Dependency patch versions must be l
 | Language | TypeScript | 5.x, strict mode | Typed browser application and shared annotation contracts |
 | Bundler | Vite | Current version supported by the starter kit | Development server and production assets |
 | Styling | Tailwind CSS | 4.x | Token-based responsive design system |
-| UI primitives | Radix/shadcn-style owned components | Source-owned, selectively adopted | Accessible dialogs, menus, forms, and overlays |
+| UI primitives | Radix UI with CanvasCue-owned wrappers | Required foundation for all product UI; wrappers remain source-owned | Accessible dialogs, menus, forms, popovers, and overlays |
 | Icons | Lucide React | Locked package version | Consistent accessible icon set |
 
 Use Laravel's first-party React starter as the foundation. Keep authentication session-based for the first-party web application. Do not split the frontend into a separate deployment until a measured need justifies the added CSRF, CORS, deployment, and contract complexity.

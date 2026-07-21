@@ -24,9 +24,11 @@ When instructions conflict, use this order:
 
 ## Workspace boundary
 
-The authorized repository is:
+The preferred local checkout for this repository is:
 
-`/Users/chetandhargalkar/Documents/CanvasCue`
+`/Users/chetandhargalkar/Desktop/github/CanvasCue`
+
+Treat the current repository root as the authorized workspace when this repo is cloned elsewhere.
 
 Do not modify the unrelated WordPress project at `/Applications/XAMPP/xamppfiles/htdocs/cyientdlm`.
 
@@ -68,6 +70,8 @@ Create missing directories only when required by the active phase or issue.
 
 - Backend: PHP 8.2+ and Laravel 12 modular monolith.
 - Frontend: React 19, TypeScript strict mode, Inertia 2, Vite, Tailwind CSS 4.
+- UI components: use Radix UI primitives throughout the product through CanvasCue-owned wrappers; do not introduce a second primitive library.
+- Typography: the global application base font size is 14px.
 - Database: MySQL 8 as system of record.
 - Cache and queues: Redis 7.
 - Real time: Laravel Reverb and Echo using private/presence channels.

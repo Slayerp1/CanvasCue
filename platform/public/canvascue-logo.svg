@@ -1,0 +1,15 @@
+<svg width="420" height="96" viewBox="0 0 420 96" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">CanvasCue</title>
+  <desc id="desc">Canvas frame with a location pin and CanvasCue wordmark</desc>
+  <g aria-hidden="true">
+    <path d="M16 28C16 21.373 21.373 16 28 16H78" stroke="#14213D" stroke-width="10" stroke-linecap="round"/>
+    <path d="M16 28V68C16 74.627 21.373 80 28 80H54" stroke="#14213D" stroke-width="10" stroke-linecap="round"/>
+    <path d="M80 68V28C80 21.373 74.627 16 68 16" stroke="#14213D" stroke-width="10" stroke-linecap="round"/>
+    <path d="M80 68C80 74.627 74.627 80 68 80H42" stroke="#14213D" stroke-width="10" stroke-linecap="round"/>
+    <path d="M48 28C34.745 28 24 38.745 24 52C24 69.5 48 84 48 84C48 84 72 69.5 72 52C72 38.745 61.255 28 48 28Z" fill="#12B8C9"/>
+    <circle cx="48" cy="51" r="9" fill="white"/>
+    <circle cx="77" cy="16" r="8" fill="#FF5A45"/>
+  </g>
+  <text x="112" y="63" fill="#14213D" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="42" font-weight="700" letter-spacing="-1.5">Canvas</text>
+  <text x="270" y="63" fill="#12B8C9" font-family="Inter, ui-sans-serif, system-ui, sans-serif" font-size="42" font-weight="700" letter-spacing="-1.5">Cue</text>
+</svg>
