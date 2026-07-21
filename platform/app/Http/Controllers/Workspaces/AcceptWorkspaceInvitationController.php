@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Workspaces;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Http\Controllers\Controller;
 use App\Models\WorkspaceInvitation;
 use Illuminate\Http\RedirectResponse;
@@ -56,12 +57,13 @@ class AcceptWorkspaceInvitationController extends Controller
                 ]
             );
 
-            // Record activity
-            $invitation->workspace->activities()->create([
-                'user_id' => $user->id,
-                'action' => 'workspace_member_joined',
-                'description' => 'User joined the workspace via invitation.',
-            ]);
+            app(RecordActivity::class)->handle(
+                $invitation->workspace_id,
+                $user,
+                $invitation,
+                'workspace_member_joined',
+                ['role' => $invitation->role],
+            );
 
             // Switch active workspace to this new one
             $request->session()->put('active_workspace_id', $invitation->workspace_id);
