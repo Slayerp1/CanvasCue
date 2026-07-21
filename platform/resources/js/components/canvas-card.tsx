@@ -1,122 +1,275 @@
-import { Copy, ExternalLink, MessageCircle, MoreHorizontal, Share2, UserRound } from 'lucide-react';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuShortcut,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { type MockCanvas } from '@/data/mock-canvases';
+import {
+    Archive,
+    Check,
+    Copy,
+    ExternalLink,
+    FolderInput,
+    MessageSquare,
+    MoreHorizontal,
+    Settings,
+    Share,
+    Trash2,
+    UserRoundCheck,
+} from 'lucide-react';
 import { useState } from 'react';
 
-type CanvasCardProps = {
-    title?: string;
-    url?: string;
-    date?: string;
-    comments?: number;
-    thumbnailUrl?: string;
-    onDuplicate?: () => void;
-};
+export interface CanvasCardProps {
+    canvas: MockCanvas;
+    onOpen?: (canvas: MockCanvas) => void;
+    onCopyLink?: (canvas: MockCanvas) => void;
+    onShare?: (canvas: MockCanvas) => void;
+    onSettings?: (canvas: MockCanvas) => void;
+    onMove?: (canvas: MockCanvas) => void;
+    onArchive?: (canvas: MockCanvas) => void;
+    onDelete?: (canvas: MockCanvas) => void;
+    onDuplicate?: (canvas: MockCanvas) => void;
+}
 
-const statuses = [
-    ['Resolved', 0, 'bg-emerald-500'],
-    ['Active', 1, 'bg-blue-500'],
-    ['In Progress', 0, 'bg-orange-500'],
-    ['In Review', 0, 'bg-purple-500'],
-] as const;
+export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onDelete, onDuplicate }: CanvasCardProps) {
+    const [isCopied, setIsCopied] = useState(false);
 
-export function CanvasCard({
-    title = 'Homepage - Bhailal',
-    url = 'staging.screenroot.com/bhailal',
-    date = 'Jul 8',
-    comments = 1,
-    thumbnailUrl = 'https://user-assets.usepastel.com/screenshot/xfRhEMqoANlGTiq7.jpg',
-    onDuplicate,
-}: CanvasCardProps) {
-    const [menuOpen, setMenuOpen] = useState(false);
-    const [statusOpen, setStatusOpen] = useState(false);
+    const date = canvas.createdAt
+        ? new Date(canvas.createdAt).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+          })
+        : '';
+
+    const handleCopy = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onCopyLink?.(canvas);
+        setIsCopied(true);
+        setTimeout(() => setIsCopied(false), 2000);
+    };
+
+    const previewUrl = canvas.thumbnailUrl ?? 'https://user-assets.usepastel.com/screenshot/xfRhEMqoANlGTiq7.jpg';
 
     return (
         <article className="mb-7 inline-block w-full max-w-[380px] align-top">
-            <div className="group relative h-60 w-full overflow-hidden bg-[#eee]" data-testid="canvas-card-image">
-                <div className="absolute top-1/2 left-1/2 h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-1/2 -translate-y-1/2 bg-transparent">
-                    <img src={thumbnailUrl} alt="Canvas thumbnail" className="absolute inset-0 h-full w-full cursor-pointer object-cover" />
-                </div>
-                <div className="absolute inset-0 z-10 bg-[rgba(68,64,60,0.8)] opacity-0 transition-opacity duration-200 ease-in-out group-focus-within:opacity-100 group-hover:opacity-100">
-                    <a href="#open-canvas" className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div className="draggable-card-wrapper can-drag" draggable="true">
+                <div className="canvas-image group relative h-60 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2">
+                    {/* Inner Image Frame */}
+                    <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">
+                        <img
+                            src={previewUrl}
+                            alt={`Thumbnail for ${canvas.title}`}
+                            className="absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover opacity-100 transition-opacity"
+                        />
+                    </div>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span className="absolute right-4 bottom-4 z-20 flex flex-col">
+                                    <span className="mb-1.5 flex size-7 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-blue-500">
+                                        <UserRoundCheck size={17} strokeWidth={2} />
+                                    </span>
+                                </span>
+                            </TooltipTrigger>
+                            {canvas.approvalCount ? (
+                                <TooltipContent
+                                    side="left"
+                                    align="center"
+                                    sideOffset={8}
+                                    className="flex items-center gap-1.5 rounded-md border-gray-200 bg-white px-2 py-1 text-[12px] text-[#292625] shadow-[0_3px_10px_rgba(0,0,0,0.12)]"
+                                >
+                                    <Check className="size-3.5 text-emerald-500" strokeWidth={2.5} />
+                                    {canvas.approvalCount} approval{canvas.approvalCount === 1 ? '' : 's'}
+                                </TooltipContent>
+                            ) : null}
+                        </Tooltip>
+                    </TooltipProvider>
+
+                    {/* Hover Overlay */}
+                    <div className="pointer-events-none absolute inset-0 h-full w-full text-center opacity-0 transition-opacity duration-200 ease-in-out group-focus-within:pointer-events-auto group-focus-within:z-10 group-focus-within:bg-[rgba(68,64,60,0.8)] group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:z-10 group-hover:bg-[rgba(68,64,60,0.8)] group-hover:opacity-100">
                         <button
                             type="button"
-                            className="flex items-center rounded-xl bg-white px-7 py-5 text-xl font-medium text-[#292625] shadow-lg"
+                            onClick={() => onOpen?.(canvas)}
+                            className="absolute top-1/2 left-1/2 inline-flex h-[36px] -translate-x-1/2 -translate-y-1/2 items-center gap-2 rounded bg-white px-4 text-[14px] font-semibold text-[#111] shadow transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-white motion-reduce:transition-none"
                         >
-                            <ExternalLink className="mr-2" size={25} />
+                            <ExternalLink className="-mt-0.5 size-4" strokeWidth={2.5} />
                             Open canvas
                         </button>
-                    </a>
-                    <div className="absolute top-3 right-3 flex gap-1">
-                        <button
-                            type="button"
-                            aria-label="Copy canvas link"
-                            onClick={onDuplicate}
-                            className="grid size-14 place-items-center rounded-2xl bg-[#282625] text-white shadow transition hover:bg-[#3d3a38] focus-visible:ring-2 focus-visible:ring-blue-500"
-                        >
-                            <Copy size={26} />
-                        </button>
-                        <button
-                            type="button"
-                            aria-label="Share canvas"
-                            className="grid size-14 place-items-center rounded-2xl bg-[#282625] text-white shadow transition hover:bg-[#3d3a38] focus-visible:ring-2 focus-visible:ring-blue-500"
-                        >
-                            <Share2 size={26} />
-                        </button>
-                        <button
-                            type="button"
-                            aria-label="More options"
-                            onClick={() => setMenuOpen(!menuOpen)}
-                            className="grid size-14 place-items-center rounded-2xl bg-[#282625] text-white shadow transition hover:bg-[#3d3a38] focus-visible:ring-2 focus-visible:ring-blue-500"
-                        >
-                            <MoreHorizontal size={27} />
-                        </button>
+
+                        {/* Quick Action Buttons (Top Right) */}
+                        <div className="absolute top-3 right-3 flex items-center gap-1">
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={handleCopy}
+                                            className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                            aria-label="Copy canvas link"
+                                        >
+                                            <Copy className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom" className="border-0 bg-[#1a1a1a] px-2 py-1 text-[12px] text-white">
+                                        Copy link
+                                    </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onShare?.(canvas);
+                                            }}
+                                            className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                            aria-label="Share canvas"
+                                        >
+                                            <Share className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
+                                        </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom" className="border-0 bg-[#1a1a1a] px-2 py-1 text-[12px] text-white">
+                                        Share canvas
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button
+                                                    type="button"
+                                                    className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                                    aria-label="More options"
+                                                >
+                                                    <MoreHorizontal className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
+                                                </button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent
+                                                align="end"
+                                                className="w-48 rounded-xl border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg"
+                                            >
+                                                <DropdownMenuItem
+                                                    onClick={() => onSettings?.(canvas)}
+                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                >
+                                                    <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
+                                                    <DropdownMenuShortcut>S</DropdownMenuShortcut>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    onClick={() => onMove?.(canvas)}
+                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                >
+                                                    <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
+                                                    <DropdownMenuShortcut>M</DropdownMenuShortcut>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuSeparator className="my-1 bg-[#e5e5e5]" />
+                                                <DropdownMenuItem
+                                                    onClick={() => onArchive?.(canvas)}
+                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                >
+                                                    <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
+                                                    <DropdownMenuShortcut>A</DropdownMenuShortcut>
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
+                                                    onClick={() => onDelete?.(canvas)}
+                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
+                                                >
+                                                    <Trash2 className="mr-2 size-4" /> Delete canvas <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="bottom" className="border-0 bg-[#1a1a1a] px-2 py-1 text-[12px] text-white">
+                                        More options
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        </div>
+
+                        {/* URL bottom center */}
+                        <span className="absolute right-0 bottom-4 left-0 mx-auto text-[13px] font-medium text-white">{canvas.domain}</span>
                     </div>
-                    {menuOpen && (
-                        <div className="absolute top-20 right-3 z-20 w-40 rounded-lg bg-white p-2 text-sm text-[#292625] shadow-xl">
-                            <button type="button" className="w-full rounded px-3 py-2 text-left hover:bg-gray-100">
-                                Rename
-                            </button>
-                            <button type="button" className="w-full rounded px-3 py-2 text-left hover:bg-gray-100">
-                                Archive
-                            </button>
-                        </div>
-                    )}
-                    <span className="absolute right-0 bottom-4 left-0 text-center text-base text-white">{url}...</span>
-                </div>
-                <div className="absolute right-4 bottom-4 z-20 flex items-center gap-2">
-                    <button
-                        type="button"
-                        aria-label="Show review statuses"
-                        onClick={() => setStatusOpen(!statusOpen)}
-                        onMouseEnter={() => setStatusOpen(true)}
-                        className="grid size-7 place-items-center rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-visible:ring-2 focus-visible:ring-blue-500"
-                    >
-                        <UserRound size={17} />
-                    </button>
-                    {statusOpen && (
-                        <div
-                            onMouseLeave={() => setStatusOpen(false)}
-                            className="absolute right-0 bottom-10 z-30 w-[250px] rounded-2xl border border-gray-200 bg-white px-5 py-3 text-[18px] text-[#292625] shadow-[0_12px_30px_rgba(0,0,0,0.16)]"
-                        >
-                            {statuses.map(([label, count, color]) => (
-                                <div key={label} className="flex items-center gap-3 py-1.5">
-                                    <span className={`size-3.5 rounded-full ${color}`} /> <span>{label}</span>
-                                    <span className="ml-auto text-gray-500">{count}</span>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-                <div className="absolute bottom-4 left-1/2 z-20 -translate-x-1/2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm text-[#292625] shadow">
-                    <span className="mr-2 text-pink-500">↻</span>1 change request
                 </div>
             </div>
-            <div className="flex justify-between pt-2">
+
+            {/* Details Below */}
+            <div className="flex justify-between pt-2" data-testid="canvas-card-details">
                 <div className="flex flex-col">
-                    <h3 className="max-w-[360px] truncate text-left text-lg font-medium text-gray-800">{title}</h3>
-                    <p className="flex items-center text-left text-base text-gray-500">
-                        <span>{date}</span>&nbsp;·&nbsp;Website&nbsp;·&nbsp;
-                        <MessageCircle size={20} className="mr-1" aria-label="comments" />
-                        {comments}
-                    </p>
+                    <div className="flex items-center text-left">
+                        <h3 className="text-left text-sm font-medium text-gray-800">
+                            <button
+                                type="button"
+                                className="max-w-[280px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out hover:bg-gray-100 focus:bg-gray-100 focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:bg-gray-100"
+                                onClick={() => onOpen?.(canvas)}
+                                title={canvas.title}
+                            >
+                                {canvas.title}
+                            </button>
+                        </h3>
+                    </div>
+                    <div className="flex items-center text-left">
+                        <div className="flex items-center text-[13px] text-[#8c8782]">
+                            <span>{date}</span>
+                            &nbsp;·&nbsp;Website&nbsp;·&nbsp;
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <span
+                                            className="flex cursor-help items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                                            role="img"
+                                            tabIndex={0}
+                                            aria-label={`${canvas.commentsCount} comments`}
+                                        >
+                                            <MessageSquare className="-mt-0.5 mr-0.5 size-3" strokeWidth={2} />
+                                            {canvas.commentsCount}
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                        side="top"
+                                        align="center"
+                                        sideOffset={6}
+                                        className="w-[190px] rounded-lg border-gray-200 bg-white px-2.5 py-1 text-[12px] text-[#292625] shadow-[0_6px_18px_rgba(0,0,0,0.14)]"
+                                    >
+                                        <div className="flex items-center justify-between py-0.5">
+                                            <span className="flex items-center gap-2">
+                                                <span className="size-2.5 rounded-full bg-emerald-500" />
+                                                Resolved
+                                            </span>
+                                            <span className="text-gray-500">{canvas.statuses?.resolved ?? 0}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between py-0.5">
+                                            <span className="flex items-center gap-2">
+                                                <span className="size-2.5 rounded-full bg-blue-500" />
+                                                Active
+                                            </span>
+                                            <span className="text-gray-500">{canvas.statuses?.active ?? 0}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between py-0.5">
+                                            <span className="flex items-center gap-2">
+                                                <span className="size-2.5 rounded-full bg-orange-500" />
+                                                In Progress
+                                            </span>
+                                            <span className="text-gray-500">{canvas.statuses?.inProgress ?? 0}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between py-0.5">
+                                            <span className="flex items-center gap-2">
+                                                <span className="size-2.5 rounded-full bg-purple-500" />
+                                                In Review
+                                            </span>
+                                            <span className="text-gray-500">{canvas.statuses?.inReview ?? 0}</span>
+                                        </div>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        </div>
+                    </div>
                 </div>
             </div>
         </article>

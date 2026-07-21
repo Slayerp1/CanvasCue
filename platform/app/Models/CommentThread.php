@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\CommentThreadFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Str;
+
+class CommentThread extends Model
+{
+    /** @use HasFactory<CommentThreadFactory> */
+    use HasFactory;
+
+    public const STATUS_OPEN = 'open';
+
+    public const STATUS_IN_PROGRESS = 'in_progress';
+
+    public const STATUS_IN_REVIEW = 'in_review';
+
+    public const STATUS_RESOLVED = 'resolved';
+
+    public const STATUS_ARCHIVED = 'archived';
+
+    public const STATUSES = [
+        self::STATUS_OPEN,
+        self::STATUS_IN_PROGRESS,
+        self::STATUS_IN_REVIEW,
+        self::STATUS_RESOLVED,
+    ];
+
+    protected $fillable = [
+        'public_id',
+        'workspace_id',
+        'project_id',
+        'canvas_id',
+        'canvas_version_id',
+        'created_by_user_id',
+        'assigned_to_user_id',
+        'status',
+        'priority',
+        'title',
+        'anchor',
+        'resolved_at',
+        'archived_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'anchor' => 'array',
+            'resolved_at' => 'datetime',
+            'archived_at' => 'datetime',
+        ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (CommentThread $commentThread): void {
+            $commentThread->public_id ??= (string) Str::ulid();
+            $commentThread->status ??= self::STATUS_OPEN;
+            $commentThread->anchor ??= [];
+        });
+    }
+
+    /** @return BelongsTo<Workspace, CommentThread> */
+    public function workspace(): BelongsTo
+    {
+        return $this->belongsTo(Workspace::class);
+    }
+
+    /** @return BelongsTo<Project, CommentThread> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    /** @return BelongsTo<Canvas, CommentThread> */
+    public function canvas(): BelongsTo
+    {
+        return $this->belongsTo(Canvas::class);
+    }
+
+    /** @return BelongsTo<CanvasVersion, CommentThread> */
+    public function canvasVersion(): BelongsTo
+    {
+        return $this->belongsTo(CanvasVersion::class);
+    }
+
+    /** @return BelongsTo<User, CommentThread> */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
+    }
+
+    /** @return BelongsTo<User, CommentThread> */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to_user_id');
+    }
+
+    /** @return HasMany<Comment, CommentThread> */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    /** @return HasOne<Comment, CommentThread> */
+    public function firstComment(): HasOne
+    {
+        return $this->hasOne(Comment::class)->oldestOfMany();
+    }
+}

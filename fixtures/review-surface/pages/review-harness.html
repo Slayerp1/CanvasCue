@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>CanvasCue Review Harness</title>
+        <style>
+            body {
+                margin: 0;
+                font-family:
+                    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                background: #0a0a0a;
+                color: #fafafa;
+            }
+
+            main {
+                margin: 24px auto;
+                max-width: 960px;
+                padding: 0 16px;
+            }
+
+            .toolbar {
+                align-items: center;
+                display: flex;
+                gap: 8px;
+                margin: 16px 0;
+            }
+
+            button {
+                border: 1px solid #525252;
+                border-radius: 999px;
+                background: #171717;
+                color: #fafafa;
+                cursor: pointer;
+                padding: 8px 14px;
+            }
+
+            button[aria-pressed="true"] {
+                background: #fafafa;
+                color: #0a0a0a;
+            }
+
+            .frame-stage {
+                border: 1px solid #404040;
+                border-radius: 16px;
+                height: 520px;
+                overflow: hidden;
+                position: relative;
+            }
+
+            iframe {
+                border: 0;
+                height: 100%;
+                width: 100%;
+            }
+
+            .comment-overlay {
+                align-items: center;
+                background: rgba(14, 165, 233, 0.16);
+                color: #bae6fd;
+                display: none;
+                inset: 0;
+                justify-content: center;
+                position: absolute;
+            }
+
+            .comment-overlay[data-active="true"] {
+                display: flex;
+            }
+
+            .last-click {
+                color: #a3a3a3;
+                min-height: 24px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Review Fixture Harness</h1>
+            <p>Deterministic browser harness for Browse and Comment mode smoke tests.</p>
+
+            <div class="toolbar" aria-label="Review mode controls">
+                <button type="button" data-mode-button="browse" aria-pressed="true">Browse</button>
+                <button type="button" data-mode-button="comment" aria-pressed="false">Comment</button>
+                <button type="button" data-testid="bridge-target-button">Load bridge target</button>
+                <span class="last-click" data-testid="last-comment-click"></span>
+            </div>
+            <output class="last-click" data-testid="bridge-event">No bridge event received</output>
+
+            <section class="frame-stage" aria-label="Review target">
+                <iframe
+                    data-testid="fixture-frame"
+                    title="Frame allowed fixture"
+                    src="/static-frame-allowed"
+                    sandbox="allow-same-origin allow-scripts allow-forms allow-popups"
+                ></iframe>
+                <div class="comment-overlay" data-testid="comment-overlay" data-active="false">
+                    Comment mode overlay
+                </div>
+            </section>
+        </main>
+
+        <script>
+            const browseButton = document.querySelector('[data-mode-button="browse"]');
+            const commentButton = document.querySelector('[data-mode-button="comment"]');
+            const bridgeTargetButton = document.querySelector('[data-testid="bridge-target-button"]');
+            const frame = document.querySelector('[data-testid="fixture-frame"]');
+            const overlay = document.querySelector('[data-testid="comment-overlay"]');
+            const bridgeEvent = document.querySelector('[data-testid="bridge-event"]');
+            const lastClick = document.querySelector('[data-testid="last-comment-click"]');
+
+            function setMode(mode) {
+                const isCommenting = mode === 'comment';
+
+                browseButton.setAttribute('aria-pressed', String(!isCommenting));
+                commentButton.setAttribute('aria-pressed', String(isCommenting));
+                overlay.setAttribute('data-active', String(isCommenting));
+            }
+
+            browseButton.addEventListener('click', () => setMode('browse'));
+            commentButton.addEventListener('click', () => setMode('comment'));
+            bridgeTargetButton.addEventListener('click', () => {
+                frame.src = '/bridge-target';
+            });
+            overlay.addEventListener('click', (event) => {
+                const rect = overlay.getBoundingClientRect();
+                const x = Math.round(event.clientX - rect.left);
+                const y = Math.round(event.clientY - rect.top);
+
+                lastClick.textContent = `Draft anchor at ${x}, ${y}`;
+            });
+
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin) {
+                    return;
+                }
+
+                if (!event.data || event.data.channel !== 'canvascue.target-bridge' || event.data.version !== 1) {
+                    return;
+                }
+
+                bridgeEvent.textContent = `${event.data.type} ${event.data.payload.path} ${event.data.payload.viewport.width}x${event.data.payload.viewport.height} scroll:${event.data.payload.scroll.x},${event.data.payload.scroll.y}`;
+            });
+        </script>
+    </body>
+</html>

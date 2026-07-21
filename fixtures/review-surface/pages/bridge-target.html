@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bridge Target Fixture</title>
+        <style>
+            body {
+                font-family:
+                    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+                margin: 0;
+            }
+
+            main {
+                min-height: 1400px;
+                padding: 32px;
+            }
+
+            .spacer {
+                height: 720px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Bridge Target Fixture</h1>
+            <p>This page emits CanvasCue fixture bridge messages for route, viewport, and scroll state.</p>
+            <button type="button" data-testid="scroll-button">Scroll target page</button>
+            <div class="spacer"></div>
+            <p id="below-fold">Below-fold fixture content</p>
+        </main>
+
+        <script>
+            const channel = 'canvascue.target-bridge';
+            const version = 1;
+
+            function publish(type) {
+                window.parent.postMessage(
+                    {
+                        channel,
+                        version,
+                        type,
+                        payload: {
+                            href: window.location.href,
+                            path: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+                            title: document.title,
+                            viewport: {
+                                width: window.innerWidth,
+                                height: window.innerHeight,
+                            },
+                            scroll: {
+                                x: Math.round(window.scrollX),
+                                y: Math.round(window.scrollY),
+                            },
+                        },
+                    },
+                    window.location.origin,
+                );
+            }
+
+            window.addEventListener('load', () => publish('target:ready'));
+            window.addEventListener('resize', () => publish('target:viewport'));
+            window.addEventListener(
+                'scroll',
+                () => {
+                    window.clearTimeout(window.__canvasCueScrollTimer);
+                    window.__canvasCueScrollTimer = window.setTimeout(() => publish('target:scroll'), 80);
+                },
+                { passive: true },
+            );
+
+            document.querySelector('[data-testid="scroll-button"]').addEventListener('click', () => {
+                document.querySelector('#below-fold').scrollIntoView();
+            });
+        </script>
+    </body>
+</html>

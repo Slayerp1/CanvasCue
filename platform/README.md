@@ -1,6 +1,6 @@
 # CanvasCue Platform
 
-This directory contains the Laravel 12, React 19, TypeScript, Inertia, Vite, Tailwind CSS, and Radix UI application. Product UI components must use Radix primitives through CanvasCue-owned wrappers. The global application base font size is 14px.
+This directory contains the Laravel 12, React 19, TypeScript, Inertia, Vite, and Tailwind CSS application.
 
 ## Local Setup
 
@@ -14,7 +14,7 @@ cp .env.example .env
 php artisan key:generate
 ```
 
-For quick Laravel scaffold testing, SQLite can be used. For real CanvasCue development, use MySQL 8.
+For quick Laravel scaffold testing, SQLite can be used. For real CanvasCue development, use MySQL 8. On the current machine, MySQL is provided by XAMPP and project files remain outside XAMPP.
 
 ## MySQL Setup
 
@@ -41,9 +41,9 @@ php artisan migrate
 composer run dev
 ```
 
-This runs Laravel and Vite. Reverb and Redis-backed queues should be run in separate terminal tabs (e.g., `php artisan queue:work`, `php artisan reverb:start`).
+This runs Laravel, the queue listener, logs, and Vite together. Reverb, Redis-backed queues, and the renderer worker will be wired in later Phase 0/Phase 5 work.
 
-Note: The Playwright renderer worker is an external service located in `../services/renderer`. Do NOT grant the renderer service direct database access.
+Open `http://127.0.0.1:8000`. `http://localhost:5173` is Vite only and should not be used as the application URL.
 
 ## Checks
 

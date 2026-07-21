@@ -1,6 +1,6 @@
 # ADR-001: Modular Monolith Plus Renderer Worker
 
-**Status:** Accepted  
+**Status:** Accepted
 **Date:** 2026-07-18
 
 ## Context
@@ -17,4 +17,3 @@ Build the core product as a Laravel modular monolith under `platform/`. Isolate 
 - Renderer work can be sandboxed, scaled, and secured separately.
 - The renderer must not receive database credentials or unrestricted internal network access.
 - Service extraction is deferred until real scale or team ownership justifies it.
-

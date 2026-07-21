@@ -1,6 +1,6 @@
 # CanvasCue Third-Party Software Manifest
 
-**Status:** Active manifest  
+**Status:** Active manifest
 **Last updated:** 2026-07-18
 
 This file records third-party software and source-code reuse decisions for CanvasCue. It is required before copying any non-generated external code into this repository.
@@ -46,4 +46,3 @@ Before any MarkLayer code reuse, add:
 - license and notice obligations
 - modification notes
 - legal review status if commercial distribution is planned
-

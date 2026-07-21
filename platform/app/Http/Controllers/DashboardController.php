@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Canvas;
+use App\Models\Project;
+use App\Models\Workspace;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class DashboardController extends Controller
+{
+    public function __invoke(Request $request): Response
+    {
+        $workspace = $this->currentWorkspace($request);
+        $canvasFilter = $this->canvasFilter($request);
+
+        return Inertia::render('dashboard', [
+            'projects' => fn () => $workspace ? $this->projects($workspace, $canvasFilter) : [],
+            'projectCount' => fn () => $workspace ? $workspace->projects()->count() : 0,
+            'canvasCount' => fn () => $workspace ? $workspace->canvases()->count() : 0,
+            'canvasFilter' => $canvasFilter,
+            'canCreateProjects' => fn () => $workspace
+                ? Gate::forUser($request->user())->allows('create', [Project::class, $workspace])
+                : false,
+            'workspaceMembers' => fn () => $workspace ? $this->workspaceMembers($workspace) : [],
+        ]);
+    }
+
+    private function currentWorkspace(Request $request): ?Workspace
+    {
+        $membership = $request->user()
+            ?->workspaceMemberships()
+            ->with('workspace')
+            ->oldest('workspace_members.id')
+            ->first();
+
+        return $membership?->workspace;
+    }
+
+    private function workspaceMembers(Workspace $workspace): array
+    {
+        return $workspace->members()
+            ->with('user:id,public_id,name,email')
+            ->get()
+            ->map(fn ($membership) => [
+                'id' => $membership->user->public_id,
+                'name' => $membership->user->name,
+                'email' => $membership->user->email,
+                'role' => $membership->role,
+            ])
+            ->all();
+    }
+
+    private function canvasFilter(Request $request): string
+    {
+        $filter = $request->query('canvas_filter', 'active');
+
+        return in_array($filter, ['active', 'archived', 'all'], true) ? $filter : 'active';
+    }
+
+    /**
+     * @return array<int, array{id: string, name: string, description: string|null, color: string|null, visibility: string, archivedAt: string|null, createdAt: string|null, canvasCount: int, canvases: array<int, array{id: string, title: string, normalizedUrl: string, status: string, archivedAt: string|null, createdAt: string|null, canArchive: bool, canRestore: bool}>, canUpdate: bool, canArchive: bool, canRestore: bool, canCreateCanvas: bool}>
+     */
+    private function projects(Workspace $workspace, string $canvasFilter): array
+    {
+        $user = request()->user();
+
+        return $workspace->projects()
+            ->withCount('canvases')
+            ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
+                ->withCount('versions')
+                ->latest()
+                ->limit(5)
+                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at']),
+                'members.user:id,public_id,name'])
+            ->latest()
+            ->limit(10)
+            ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
+            ->map(fn (Project $project): array => [
+                'id' => $project->public_id,
+                'name' => $project->name,
+                'description' => $project->description,
+                'color' => $project->color,
+                'visibility' => $project->visibility,
+                'members' => $project->visibility === Project::VISIBILITY_RESTRICTED
+                    ? $project->members->map(fn ($member) => [
+                        'id' => $member->user->public_id,
+                        'name' => $member->user->name,
+                    ])->all()
+                    : [],
+                'archivedAt' => $project->archived_at?->toISOString(),
+                'createdAt' => $project->created_at?->toISOString(),
+                'canvasCount' => $project->canvases_count,
+                'canvases' => $project->canvases->map(fn (Canvas $canvas): array => [
+                    'id' => $canvas->public_id,
+                    'title' => $canvas->title,
+                    'normalizedUrl' => $canvas->normalized_url,
+                    'status' => $canvas->status,
+                    'versionsCount' => $canvas->versions_count ?? 1,
+                    'archivedAt' => $canvas->archived_at?->toISOString(),
+                    'createdAt' => $canvas->created_at?->toISOString(),
+                    'canArchive' => Gate::forUser($user)->allows('archive', $canvas),
+                    'canRestore' => Gate::forUser($user)->allows('restore', $canvas),
+                ])->all(),
+                'canUpdate' => Gate::forUser($user)->allows('update', $project),
+                'canArchive' => Gate::forUser($user)->allows('archive', $project),
+                'canRestore' => Gate::forUser($user)->allows('restore', $project),
+                'canCreateCanvas' => Gate::forUser($user)->allows('create', [Canvas::class, $project]),
+            ])
+            ->all();
+    }
+
+    private function applyCanvasFilter($query, string $canvasFilter)
+    {
+        return match ($canvasFilter) {
+            'archived' => $query->whereNotNull('archived_at'),
+            'all' => $query,
+            default => $query->whereNull('archived_at'),
+        };
+    }
+}

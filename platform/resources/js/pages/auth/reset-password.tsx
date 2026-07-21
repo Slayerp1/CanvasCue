@@ -14,7 +14,7 @@ interface ResetPasswordProps {
 }
 
 interface ResetPasswordForm {
-    [key: string]: unknown;
+    [key: string]: string;
     token: string;
     email: string;
     password: string;
@@ -22,7 +22,7 @@ interface ResetPasswordForm {
 }
 
 export default function ResetPassword({ token, email }: ResetPasswordProps) {
-    const { data, setData, post, processing, errors, reset } = useForm({
+    const { data, setData, post, processing, errors, reset } = useForm<ResetPasswordForm>({
         token: token,
         email: email,
         password: '',

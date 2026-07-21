@@ -25,6 +25,17 @@ export interface SharedData {
     name: string;
     quote: { message: string; author: string };
     auth: Auth;
+    currentWorkspace: Workspace | null;
+    projects?: Project[];
+    projectCount?: number;
+    canvasCount?: number;
+    canvasFilter?: 'active' | 'archived' | 'all';
+    canCreateProjects?: boolean;
+    activities?: Activity[];
+    activityCount?: number;
+    notifications?: AppNotification[];
+    unreadNotificationCount?: number;
+    workspaceMembers?: WorkspaceMember[];
     [key: string]: unknown;
 }
 
@@ -37,4 +48,305 @@ export interface User {
     created_at: string;
     updated_at: string;
     [key: string]: unknown; // This allows for additional properties...
+}
+
+export interface WorkspaceMember {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+}
+
+export interface Workspace {
+    id: string;
+    name: string;
+    slug: string;
+    role: string;
+}
+
+export interface Project {
+    id: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: string;
+    members?: { id: string; name: string }[];
+    archivedAt: string | null;
+    createdAt: string | null;
+    canvasCount: number;
+    canvases: Canvas[];
+    canUpdate: boolean;
+    canArchive: boolean;
+    canRestore: boolean;
+    canCreateCanvas: boolean;
+}
+
+export interface Canvas {
+    id: string;
+    title: string;
+    normalizedUrl: string;
+    status: string;
+    archivedAt: string | null;
+    createdAt: string | null;
+    canArchive: boolean;
+    canRestore: boolean;
+}
+
+export interface Activity {
+    id: string;
+    eventType: string;
+    label: string;
+    createdAt: string | null;
+    actor: {
+        name: string;
+        email: string;
+    } | null;
+    context?: {
+        canvas_title?: string;
+        project_name?: string;
+        canvas_public_id?: string;
+        thread_public_id?: string;
+    } | null;
+    properties: Record<string, string | number | boolean | null>;
+}
+
+export interface AppNotification {
+    id: string;
+    label: string;
+    eventType: string | null;
+    actorName: string | null;
+    createdAt: string | null;
+    readAt: string | null;
+    isRead: boolean;
+    canvasId: string | null;
+    threadId: string | null;
+    properties: Record<string, string | number | boolean | null>;
+}
+
+export interface CanvasInProject extends Canvas {
+    versionsCount: number;
+}
+
+export interface ProjectDetail {
+    id: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: string;
+    archivedAt: string | null;
+    createdAt: string | null;
+    canvasCount: number;
+    canvases: CanvasInProject[];
+    canUpdate: boolean;
+    canArchive: boolean;
+    canRestore: boolean;
+    canCreateCanvas: boolean;
+}
+
+export interface CanvasDetail {
+    id: string;
+    title: string;
+    type: string;
+    status: string;
+    sourceUrl: string;
+    normalizedUrl: string;
+    archivedAt: string | null;
+    createdAt: string | null;
+    project: {
+        id: string;
+        name: string;
+    };
+    workspace: {
+        id: string;
+        name: string;
+    };
+    renderJobs: RenderJob[];
+}
+
+export interface CanvasReview {
+    id: string;
+    title: string;
+    status: string;
+    sourceUrl: string;
+    normalizedUrl: string;
+    project: {
+        id: string;
+        name: string;
+    };
+    workspace: {
+        id: string;
+        name: string;
+    };
+    versions: Array<{
+        id: string;
+        versionNumber: number;
+        status: string;
+        createdAt: string;
+    }>;
+    currentVersion: {
+        id: string;
+        versionNumber: number;
+    };
+    review: {
+        mode: 'browse' | 'comment';
+        viewport: 'desktop' | 'tablet' | 'mobile';
+        target: {
+            strategy: string;
+            status: string;
+            message: string | null;
+            finalUrl: string | null;
+            iframe: {
+                state: 'not_enabled' | 'candidate' | 'blocked' | 'unknown';
+                canAttempt: boolean;
+                src: string | null;
+                reason: string;
+                safeMessage: string;
+                sandbox: string[];
+            };
+            proxy: {
+                state: 'not_available' | 'available';
+                canAttempt: boolean;
+                src: string | null;
+                reason: string;
+                safeMessage: string;
+                sandbox: string[];
+            };
+        };
+        counts: {
+            totalThreads: number;
+            active: number;
+            inProgress: number;
+            inReview: number;
+            resolved: number;
+        };
+        threadFilter: ReviewThreadFilter;
+        threadSort: ReviewThreadSort;
+        highlightedThreadId: string | null;
+        threads: ReviewThread[];
+        assignees: ReviewAssignee[];
+        mentionSuggestions: ReviewMentionSuggestion[];
+        capabilities: {
+            refreshFixtureIframe: boolean;
+            refreshPublicIframe: boolean;
+        };
+        viewportPresets: ViewportPreset[];
+    };
+}
+
+export interface ReviewThread {
+    id: string;
+    title: string | null;
+    status: ReviewThreadStatus;
+    priority: ReviewThreadPriority;
+    createdAt: string | null;
+    creator: {
+        name: string;
+    };
+    assignee: {
+        id: string;
+        name: string;
+    } | null;
+    anchor: ReviewDraftAnchor;
+    firstComment: {
+        body: string;
+        authorName: string;
+        createdAt: string | null;
+        isDeleted: boolean;
+    } | null;
+    comments: ReviewThreadComment[];
+}
+
+export type ReviewThreadStatus = 'open' | 'in_progress' | 'in_review' | 'resolved';
+export type ReviewThreadFilter = ReviewThreadStatus | 'all';
+export type ReviewThreadSort = 'latest' | 'oldest' | 'priority';
+export type ReviewThreadPriority = 'low' | 'normal' | 'high' | 'urgent';
+
+export interface ReviewAssignee {
+    id: string;
+    name: string;
+    role: string;
+}
+
+export interface ReviewMentionSuggestion {
+    id: string;
+    name: string;
+    role: string;
+    token: string;
+}
+
+export interface ReviewThreadComment {
+    id: string;
+    body: string;
+    authorName: string;
+    createdAt: string | null;
+    editedAt: string | null;
+    deletedAt: string | null;
+    isDeleted: boolean;
+    kind: string | null;
+    canUpdate: boolean;
+    canDelete: boolean;
+}
+
+export interface ReviewTargetBridgeState {
+    status: 'waiting' | 'connected' | 'ignored' | 'unavailable';
+    type: 'target:ready' | 'target:viewport' | 'target:scroll' | null;
+    path: string | null;
+    title: string | null;
+    viewport: {
+        width: number;
+        height: number;
+    } | null;
+    scroll: {
+        x: number;
+        y: number;
+    } | null;
+    message: string;
+}
+
+export interface ReviewDraftAnchor {
+    normalized: {
+        x: number;
+        y: number;
+    };
+    viewport: {
+        width: number;
+        height: number;
+    };
+    route: {
+        path: string | null;
+        title: string | null;
+    };
+    scroll: {
+        x: number;
+        y: number;
+    } | null;
+    selection?: {
+        rect: {
+            x: number;
+            y: number;
+            width: number;
+            height: number;
+        };
+        text: string | null;
+        selector: string;
+    };
+}
+
+export interface ViewportPreset {
+    id: 'desktop' | 'tablet' | 'mobile';
+    label: string;
+    width: number;
+    height: number;
+}
+
+export interface RenderJob {
+    id: string;
+    type: string;
+    status: string;
+    targetUrl: string;
+    errorCode: string | null;
+    safeMessage: string | null;
+    createdAt: string | null;
+    startedAt: string | null;
+    finishedAt: string | null;
 }

@@ -1,6 +1,6 @@
 # ADR-005: REST APIs With OpenAPI
 
-**Status:** Accepted  
+**Status:** Accepted
 **Date:** 2026-07-18
 
 ## Context
@@ -17,4 +17,3 @@ Use versioned REST JSON APIs under `/api/v1` and document them with OpenAPI 3.1.
 - JSON errors use stable machine-readable codes.
 - OpenAPI must be updated when API contracts change.
 - GraphQL is deferred until repeated client composition issues justify the added complexity.
-

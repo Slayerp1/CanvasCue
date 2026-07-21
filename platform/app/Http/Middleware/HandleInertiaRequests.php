@@ -39,12 +39,38 @@ class HandleInertiaRequests extends Middleware
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
         return array_merge(parent::share($request), [
-            ...parent::share($request),
             'name' => config('app.name'),
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $request->user(),
             ],
+            'currentWorkspace' => fn () => $this->currentWorkspace($request),
+            'unreadNotificationCount' => fn () => $request->user()
+                ? $request->user()->unreadNotifications()->count()
+                : 0,
         ]);
+    }
+
+    /**
+     * @return array{id: string, name: string, slug: string, role: string}|null
+     */
+    private function currentWorkspace(Request $request): ?array
+    {
+        $membership = $request->user()
+            ?->workspaceMemberships()
+            ->with('workspace:id,public_id,name,slug')
+            ->oldest('workspace_members.id')
+            ->first();
+
+        if ($membership === null || $membership->workspace === null) {
+            return null;
+        }
+
+        return [
+            'id' => $membership->workspace->public_id,
+            'name' => $membership->workspace->name,
+            'slug' => $membership->workspace->slug,
+            'role' => $membership->role,
+        ];
     }
 }

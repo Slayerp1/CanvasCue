@@ -1,6 +1,6 @@
 # ADR-002: Laravel, React, and Inertia
 
-**Status:** Accepted  
+**Status:** Accepted
 **Date:** 2026-07-18
 
 ## Context
@@ -17,4 +17,3 @@ Use Laravel 12 with PHP 8.2+, React 19, TypeScript, Inertia 2, Vite, and Tailwin
 - The React review UI can evolve without a separate frontend deployment.
 - API endpoints still use versioned REST JSON where external or asynchronous clients need contracts.
 - Major framework changes require a new ADR.
-

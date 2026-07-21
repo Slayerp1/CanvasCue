@@ -1,5 +1,11 @@
 <?php
 
+use App\Domain\Canvases\Services\WebsiteUrlSafety;
+use App\Models\Canvas;
+use App\Models\Project;
+use App\Models\User;
+use App\Models\Workspace;
+use App\Models\WorkspaceMember;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +53,72 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+function bindCanvasUrlSafety(array $ips = ['example.com' => ['93.184.216.34']]): void
+{
+    app()->instance(WebsiteUrlSafety::class, new WebsiteUrlSafety(fn (string $host): array => $ips[$host] ?? []));
+}
+
+function createCanvasCreationProject(string $role = WorkspaceMember::ROLE_OWNER, ?User $projectCreator = null): array
+{
+    $owner = User::factory()->create();
+    $user = $role === WorkspaceMember::ROLE_OWNER ? $owner : User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
+
+    $workspace->members()->create([
+        'user_id' => $owner->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+
+    if ($user->isNot($owner)) {
+        $workspace->members()->create([
+            'user_id' => $user->id,
+            'role' => $role,
+            'joined_at' => now(),
+        ]);
+    }
+
+    $creator = $projectCreator ?? $owner;
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $creator->id,
+    ]);
+
+    return [$workspace, $project, $user, $owner];
+}
+
+function createCommentableCanvas(string $role = WorkspaceMember::ROLE_OWNER, ?User $canvasCreator = null): array
+{
+    $owner = User::factory()->create();
+    $user = $role === WorkspaceMember::ROLE_OWNER ? $owner : User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
+
+    $workspace->members()->create([
+        'user_id' => $owner->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+
+    if ($user->isNot($owner)) {
+        $workspace->members()->create([
+            'user_id' => $user->id,
+            'role' => $role,
+            'joined_at' => now(),
+        ]);
+    }
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+    $canvas = Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'created_by_user_id' => $canvasCreator?->id ?? $owner->id,
+        'status' => Canvas::STATUS_ACTIVE,
+    ]);
+
+    return [$workspace, $project, $canvas, $user, $owner];
 }

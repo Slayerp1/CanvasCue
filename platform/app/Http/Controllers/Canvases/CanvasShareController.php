@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Http\Controllers\Canvases;
+
+use App\Domain\Canvases\Actions\GenerateCanvasShareLink;
+use App\Domain\Canvases\Actions\InviteGuestToCanvas;
+use App\Domain\Canvases\Actions\RevokeCanvasInvitation;
+use App\Domain\Canvases\Actions\RevokeCanvasShareLink;
+use App\Domain\Canvases\Actions\UpdateCanvasAccessSettings;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Canvases\InviteGuestRequest;
+use App\Http\Requests\Canvases\UpdateCanvasAccessSettingsRequest;
+use App\Models\Canvas;
+use App\Models\CanvasInvitation;
+use App\Models\CanvasShareLink;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+
+class CanvasShareController extends Controller
+{
+    public function updateSettings(
+        UpdateCanvasAccessSettingsRequest $request,
+        Canvas $canvas,
+        UpdateCanvasAccessSettings $action
+    ): RedirectResponse {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $action->handle(
+            canvas: $canvas,
+            actor: $request->user(),
+            guestAccessMode: $request->validated('guest_access_mode'),
+            guestCommentingEnabled: $request->validated('guest_commenting_enabled'),
+            password: $request->validated('password'),
+            feedbackDeadlineAt: $request->validated('feedback_deadline_at') ? new \DateTimeImmutable($request->validated('feedback_deadline_at')) : null
+        );
+
+        return back()->with('status', 'canvas-settings-updated');
+    }
+
+    public function generateLink(
+        Request $request,
+        Canvas $canvas,
+        GenerateCanvasShareLink $action
+    ): RedirectResponse {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $expiresAt = $request->input('expires_in_days') ? now()->addDays((int) $request->input('expires_in_days')) : null;
+
+        $action->handle($canvas, $request->user(), $expiresAt);
+
+        return back()->with('status', 'share-link-generated');
+    }
+
+    public function revokeLink(
+        Request $request,
+        CanvasShareLink $link,
+        RevokeCanvasShareLink $action
+    ): RedirectResponse {
+        $link->loadMissing('canvas');
+        Gate::forUser($request->user())->authorize('update', $link->canvas);
+
+        $action->handle($link, $request->user());
+
+        return back()->with('status', 'share-link-revoked');
+    }
+
+    public function inviteGuest(
+        InviteGuestRequest $request,
+        Canvas $canvas,
+        InviteGuestToCanvas $action
+    ): RedirectResponse {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $expiresAt = $request->validated('expires_in_days') ? now()->addDays((int) $request->validated('expires_in_days')) : now()->addDays(7);
+
+        $action->handle(
+            canvas: $canvas,
+            inviter: $request->user(),
+            email: $request->validated('email'),
+            message: $request->validated('message'),
+            expiresAt: $expiresAt
+        );
+
+        return back()->with('status', 'guest-invited');
+    }
+
+    public function revokeInvitation(
+        Request $request,
+        CanvasInvitation $invitation,
+        RevokeCanvasInvitation $action
+    ): RedirectResponse {
+        $invitation->loadMissing('canvas');
+        Gate::forUser($request->user())->authorize('update', $invitation->canvas);
+
+        $action->handle($invitation, $request->user());
+
+        return back()->with('status', 'invitation-revoked');
+    }
+}

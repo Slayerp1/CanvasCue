@@ -1,6 +1,6 @@
 # ADR-004: Layered Website Compatibility
 
-**Status:** Accepted  
+**Status:** Accepted
 **Date:** 2026-07-18
 
 ## Context
@@ -20,4 +20,3 @@ Use compatibility layers in this order:
 - The product must show clear unsupported-site diagnostics.
 - Proxy mode is not production-ready until network isolation and security fixtures pass.
 - Extension work waits until auth, canvas APIs, and anchor contracts are stable.
-

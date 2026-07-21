@@ -42,4 +42,3 @@ components:
       type: apiKey
       in: cookie
       name: canvascue_session
-

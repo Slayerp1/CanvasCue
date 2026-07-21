@@ -1,6 +1,6 @@
 # ADR-003: MySQL As System Of Record
 
-**Status:** Accepted  
+**Status:** Accepted
 **Date:** 2026-07-18
 
 ## Context
@@ -17,4 +17,3 @@ Use MySQL 8 as the permanent database. SQLite may be used only for isolated loca
 - Tenant-owned tables need indexed workspace scoping.
 - Flexible browser metadata can use JSON columns.
 - Redis remains separate for temporary/cache/queue/realtime data.
-

@@ -11,9 +11,11 @@ import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/utils';
 import { type BreadcrumbItem, type NavItem, type SharedData } from '@/types';
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, Folder, LayoutGrid, Menu, Search } from 'lucide-react';
+import { BookOpen, FolderKanban, LayoutGrid, Menu, Search } from 'lucide-react';
+import { useState } from 'react';
 import AppLogo from './app-logo';
 import AppLogoIcon from './app-logo-icon';
+import { CommandPalette } from './command-palette';
 
 const mainNavItems: NavItem[] = [
     {
@@ -25,14 +27,14 @@ const mainNavItems: NavItem[] = [
 
 const rightNavItems: NavItem[] = [
     {
-        title: 'Repository',
-        url: 'https://github.com/laravel/react-starter-kit',
-        icon: Folder,
+        title: 'Product plan',
+        url: 'https://github.com/chetan3460/CanvasCue/blob/main/docs/PHASE_WISE_DEVELOPMENT_PLAN.md',
+        icon: BookOpen,
     },
     {
-        title: 'Documentation',
-        url: 'https://laravel.com/docs/starter-kits',
-        icon: BookOpen,
+        title: 'GitHub',
+        url: 'https://github.com/chetan3460/CanvasCue',
+        icon: FolderKanban,
     },
 ];
 
@@ -46,6 +48,7 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
     const page = usePage<SharedData>();
     const { auth } = page.props;
     const getInitials = useInitials();
+    const [searchOpen, setSearchOpen] = useState(false);
     return (
         <>
             <div className="border-sidebar-border/80 border-b">
@@ -126,7 +129,7 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
 
                     <div className="ml-auto flex items-center space-x-2">
                         <div className="relative flex items-center space-x-1">
-                            <Button variant="ghost" size="icon" className="group h-9 w-9 cursor-pointer">
+                            <Button variant="ghost" size="icon" className="group h-9 w-9 cursor-pointer" onClick={() => setSearchOpen(true)}>
                                 <Search className="!size-5 opacity-80 group-hover:opacity-100" />
                             </Button>
                             <div className="hidden lg:flex">
@@ -177,6 +180,7 @@ export function AppHeader({ breadcrumbs = [] }: AppHeaderProps) {
                     </div>
                 </div>
             )}
+            <CommandPalette open={searchOpen} setOpen={setSearchOpen} />
         </>
     );
 }
