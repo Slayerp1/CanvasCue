@@ -22,7 +22,7 @@ class CreateCommentThread
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
     ) {}
 
-    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null): CommentThread
+    public function handle(Canvas $canvas, User $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null, array $labels = []): CommentThread
     {
         $canvas->loadMissing('project');
         $normalizedAnchor = $this->normalizeAnchor($anchor);
@@ -33,8 +33,9 @@ class CreateCommentThread
         }
 
         $version = $version ?? $canvas->versions()->orderByDesc('version_number')->first();
+        $cleanLabels = array_values(array_filter(array_unique(array_map('trim', $labels))));
 
-        return DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version): CommentThread {
+        return DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version, $cleanLabels): CommentThread {
             $thread = CommentThread::query()->create([
                 'workspace_id' => $canvas->workspace_id,
                 'project_id' => $canvas->project_id,
@@ -43,6 +44,7 @@ class CreateCommentThread
                 'created_by_user_id' => $author->id,
                 'status' => CommentThread::STATUS_OPEN,
                 'title' => $title ? trim($title) : null,
+                'labels' => $cleanLabels,
                 'anchor' => $normalizedAnchor,
             ]);
 

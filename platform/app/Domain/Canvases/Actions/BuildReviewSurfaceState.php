@@ -22,6 +22,7 @@ class BuildReviewSurfaceState
         string $threadSort = 'latest',
         ?User $viewer = null,
         ?CanvasVersion $version = null,
+        string $threadLabelFilter = '',
     ): array {
         $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
         $threadSort = in_array($threadSort, ['latest', 'oldest', 'priority'], true) ? $threadSort : 'latest';
@@ -29,7 +30,8 @@ class BuildReviewSurfaceState
         $iframeState = $this->iframeState($canvas);
         $proxyState = $this->proxyState($canvas, $iframeState);
         $counts = $this->threadCounts($canvas, $version);
-        $threads = $this->threads($canvas, $version, $threadFilter, $threadSort, $viewer);
+        $threads = $this->threads($canvas, $version, $threadFilter, $threadSort, $viewer, $threadLabelFilter);
+        $availableLabels = $this->availableLabels($canvas);
 
         return [
             'mode' => 'browse',
@@ -51,8 +53,10 @@ class BuildReviewSurfaceState
             ],
             'threadFilter' => $threadFilter,
             'threadSort' => $threadSort,
+            'threadLabelFilter' => $threadLabelFilter,
             'highlightedThreadId' => $highlightedThreadId,
             'threads' => $threads,
+            'availableLabels' => $availableLabels,
             'assignees' => $this->assignees($canvas),
             'availableLabels' => WorkspaceLabel::query()
                 ->where('workspace_id', $canvas->workspace_id)
@@ -89,11 +93,12 @@ class BuildReviewSurfaceState
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function threads(Canvas $canvas, ?CanvasVersion $version, string $threadFilter, string $threadSort, ?User $viewer): array
+    private function threads(Canvas $canvas, ?CanvasVersion $version, string $threadFilter, string $threadSort, ?User $viewer, string $threadLabelFilter = ''): array
     {
         return $canvas->commentThreads()
             ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
             ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
+            ->when($threadLabelFilter !== '', fn ($query) => $query->whereJsonContains('labels', $threadLabelFilter))
             ->when(
                 $threadSort === 'priority',
                 fn ($query) => $query
@@ -116,6 +121,25 @@ class BuildReviewSurfaceState
                 return $this->threadPayload($thread, $viewer);
             })
             ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function availableLabels(Canvas $canvas): array
+    {
+        $tenantLabels = $canvas->workspace
+            ->commentThreads()
+            ->whereNotNull('labels')
+            ->pluck('labels')
+            ->flatten()
+            ->filter()
+            ->map(fn ($label) => (string) $label)
+            ->unique()
+            ->values()
+            ->all();
+
+        return array_values(array_unique(array_merge(['bug', 'design', 'copy', 'ux'], $tenantLabels)));
     }
 
     public function threadPayload(CommentThread $thread, ?User $viewer): array

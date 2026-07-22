@@ -30,10 +30,14 @@ async function processJob(job: RenderJob) {
     const page = await context.newPage();
 
     console.log(`[Job ${job.job_id}] Navigating to ${job.url}...`);
-    const response = await page.goto(job.url, { 
-      waitUntil: 'networkidle',
-      timeout: 30000 
+    const response = await page.goto(job.url, {
+      waitUntil: 'domcontentloaded',
+      timeout: 30000,
     });
+
+    // Many production sites keep analytics, chat, or polling requests open
+    // indefinitely. DOM readiness is sufficient for a useful thumbnail.
+    await page.waitForTimeout(1500);
 
     if (!response) {
       throw new Error('Failed to load page: No response received');

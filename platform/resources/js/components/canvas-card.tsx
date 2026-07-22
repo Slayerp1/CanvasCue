@@ -20,6 +20,7 @@ import {
     Share,
     Trash2,
     UserRoundCheck,
+    LoaderCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -67,8 +68,9 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 className="absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover opacity-100 transition-opacity"
                             />
                         ) : (
-                            <div className="grid h-full w-full place-items-center rounded bg-gradient-to-br from-slate-100 to-slate-200 text-sm text-slate-500">
-                                Preview unavailable
+                            <div className="flex flex-col items-center justify-center h-full w-full rounded bg-slate-50 text-sm text-slate-500">
+                                <LoaderCircle className="size-6 animate-spin text-slate-400 mb-2" strokeWidth={2.5} />
+                                <span className="text-[12px] font-medium text-slate-400 select-none">Generating preview...</span>
                             </div>
                         )}
                     </div>

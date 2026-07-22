@@ -42,6 +42,7 @@ class CommentThread extends Model
         'assigned_to_user_id',
         'status',
         'priority',
+        'labels',
         'title',
         'labels',
         'anchor',

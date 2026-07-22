@@ -32,12 +32,18 @@ class ProjectController extends Controller
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
             ->withCount('versions')
+            ->with('thumbnailAsset')
             ->latest()
-            ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at'])
+            ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
             ->map(fn (Canvas $canvas) => [
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
                 'normalizedUrl' => $canvas->normalized_url,
+                'thumbnailUrl' => $canvas->thumbnailAsset
+                    ? ($canvas->thumbnailAsset->disk === 'public'
+                        ? "/storage/{$canvas->thumbnailAsset->path}"
+                        : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                    : null,
                 'status' => $canvas->status,
                 'versionsCount' => $canvas->versions_count ?? 1,
                 'archivedAt' => $canvas->archived_at?->toISOString(),

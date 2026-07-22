@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -72,9 +73,10 @@ class DashboardController extends Controller
             ->withCount('canvases')
             ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
                 ->withCount('versions')
+                ->with('thumbnailAsset')
                 ->latest()
                 ->limit(5)
-                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at']),
+                ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id']),
                 'members.user:id,public_id,name'])
             ->latest()
             ->limit(10)
@@ -98,6 +100,11 @@ class DashboardController extends Controller
                     'id' => $canvas->public_id,
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
+                    'thumbnailUrl' => $canvas->thumbnailAsset
+                        ? ($canvas->thumbnailAsset->disk === 'public'
+                            ? "/storage/{$canvas->thumbnailAsset->path}"
+                            : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                        : null,
                     'status' => $canvas->status,
                     'versionsCount' => $canvas->versions_count ?? 1,
                     'archivedAt' => $canvas->archived_at?->toISOString(),
