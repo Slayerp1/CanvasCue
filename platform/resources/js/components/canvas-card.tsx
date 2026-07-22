@@ -52,26 +52,32 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         setTimeout(() => setIsCopied(false), 2000);
     };
 
-    const previewUrl = canvas.thumbnailUrl ?? 'https://user-assets.usepastel.com/screenshot/xfRhEMqoANlGTiq7.jpg';
+    const previewUrl = canvas.thumbnailUrl;
 
     return (
-        <article className="mb-7 inline-block w-full max-w-[380px] align-top">
+        <article className="mb-5 inline-block w-full max-w-[320px] align-top">
             <div className="draggable-card-wrapper can-drag" draggable="true">
-                <div className="canvas-image group relative h-60 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2">
+                <div className="canvas-image group relative h-44 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2">
                     {/* Inner Image Frame */}
                     <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">
-                        <img
-                            src={previewUrl}
-                            alt={`Thumbnail for ${canvas.title}`}
-                            className="absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover opacity-100 transition-opacity"
-                        />
+                        {previewUrl ? (
+                            <img
+                                src={previewUrl}
+                                alt={`Thumbnail for ${canvas.title}`}
+                                className="absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover opacity-100 transition-opacity"
+                            />
+                        ) : (
+                            <div className="grid h-full w-full place-items-center rounded bg-gradient-to-br from-slate-100 to-slate-200 text-sm text-slate-500">
+                                Preview unavailable
+                            </div>
+                        )}
                     </div>
                     <TooltipProvider>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <span className="absolute right-4 bottom-4 z-20 flex flex-col">
-                                    <span className="mb-1.5 flex size-7 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-blue-500">
-                                        <UserRoundCheck size={17} strokeWidth={2} />
+                                    <span className="mb-1.5 flex size-6 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-blue-500">
+                                        <UserRoundCheck size={15} strokeWidth={2} />
                                     </span>
                                 </span>
                             </TooltipTrigger>
@@ -206,7 +212,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <h3 className="text-left text-sm font-medium text-gray-800">
                             <button
                                 type="button"
-                                className="max-w-[280px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out hover:bg-gray-100 focus:bg-gray-100 focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:bg-gray-100"
+                                className="max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out hover:bg-gray-100 focus:bg-gray-100 focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:bg-gray-100"
                                 onClick={() => onOpen?.(canvas)}
                                 title={canvas.title}
                             >

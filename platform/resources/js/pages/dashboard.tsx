@@ -3,7 +3,7 @@ import { CanvasCard } from '@/components/canvas-card';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronDown, Globe, HelpCircle, Plus } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 export default function Dashboard() {
     const { projects = [], canvasFilter = 'active' } = usePage<{
@@ -103,9 +103,9 @@ export default function Dashboard() {
                                 <EmptyCanvasState onNewCanvas={() => setIsNewCanvasOpen(true)} />
                             ) : (
                                 <div
-                                    className="mt-6 grid gap-x-5"
+                                    className="mt-5 grid gap-x-4"
                                     style={{
-                                        gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+                                        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
                                     }}
                                 >
                                     {canvases.map((canvas) => (
