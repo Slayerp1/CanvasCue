@@ -447,6 +447,7 @@ HTML;
                 actor: $request->user(),
                 assignee: $assignee,
                 priority: $request->validated('priority'),
+                labels: $request->validated('labels', []),
             );
         } catch (\InvalidArgumentException $exception) {
             throw ValidationException::withMessages([

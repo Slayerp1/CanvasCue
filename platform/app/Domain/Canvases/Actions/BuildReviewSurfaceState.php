@@ -8,6 +8,7 @@ use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\RenderJob;
 use App\Models\User;
+use App\Models\WorkspaceLabel;
 use App\Models\WorkspaceMember;
 use Illuminate\Support\Str;
 
@@ -53,6 +54,15 @@ class BuildReviewSurfaceState
             'highlightedThreadId' => $highlightedThreadId,
             'threads' => $threads,
             'assignees' => $this->assignees($canvas),
+            'availableLabels' => WorkspaceLabel::query()
+                ->where('workspace_id', $canvas->workspace_id)
+                ->orderBy('name')
+                ->get(['public_id', 'name', 'color'])
+                ->map(fn (WorkspaceLabel $label): array => [
+                    'id' => $label->public_id,
+                    'name' => $label->name,
+                    'color' => $label->color,
+                ])->all(),
             'mentionSuggestions' => $this->mentionSuggestions($canvas),
             'viewportPresets' => [
                 ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
@@ -117,6 +127,7 @@ class BuildReviewSurfaceState
             'title' => $thread->title,
             'status' => $thread->status,
             'priority' => $thread->priority ?? 'normal',
+            'labels' => array_values(array_filter($thread->labels ?? [], static fn ($label): bool => is_string($label) && $label !== '')),
             'createdAt' => $thread->created_at?->toISOString(),
             'creator' => [
                 'name' => $thread->creator?->name ?? 'Unknown user',

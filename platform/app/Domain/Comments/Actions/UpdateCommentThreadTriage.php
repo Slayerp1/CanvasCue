@@ -8,6 +8,7 @@ use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Events\CommentThreadTriageUpdated;
 use App\Models\CommentThread;
 use App\Models\User;
+use App\Models\WorkspaceLabel;
 use InvalidArgumentException;
 
 class UpdateCommentThreadTriage
@@ -32,7 +33,7 @@ class UpdateCommentThreadTriage
         self::PRIORITY_URGENT,
     ];
 
-    public function handle(CommentThread $thread, User $actor, ?User $assignee, string $priority): CommentThread
+    public function handle(CommentThread $thread, User $actor, ?User $assignee, string $priority, array $labels = []): CommentThread
     {
         if (! in_array($priority, self::PRIORITIES, true)) {
             throw new InvalidArgumentException('Unsupported comment thread priority.');
@@ -47,9 +48,18 @@ class UpdateCommentThreadTriage
         $previousAssigneePublicId = $thread->assignee?->public_id;
         $previousPriority = $thread->priority;
 
+        $normalizedLabels = array_values(array_unique(array_filter(array_map(static fn (string $label): string => trim($label), $labels))));
+        foreach ($normalizedLabels as $label) {
+            WorkspaceLabel::query()->firstOrCreate([
+                'workspace_id' => $thread->workspace_id,
+                'name' => $label,
+            ]);
+        }
+
         $thread->forceFill([
             'assigned_to_user_id' => $assignee?->id,
             'priority' => $priority,
+            'labels' => $normalizedLabels,
         ])->save();
 
         $properties = [

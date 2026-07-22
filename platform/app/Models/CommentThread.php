@@ -43,6 +43,7 @@ class CommentThread extends Model
         'status',
         'priority',
         'title',
+        'labels',
         'anchor',
         'resolved_at',
         'archived_at',
@@ -52,6 +53,7 @@ class CommentThread extends Model
     {
         return [
             'anchor' => 'array',
+            'labels' => 'array',
             'resolved_at' => 'datetime',
             'archived_at' => 'datetime',
         ];

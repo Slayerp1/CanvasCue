@@ -225,6 +225,7 @@ export interface CanvasReview {
         highlightedThreadId: string | null;
         threads: ReviewThread[];
         assignees: ReviewAssignee[];
+        availableLabels: Array<{ id: string; name: string; color: string | null }>;
         mentionSuggestions: ReviewMentionSuggestion[];
         capabilities: {
             refreshFixtureIframe: boolean;
@@ -239,6 +240,7 @@ export interface ReviewThread {
     title: string | null;
     status: ReviewThreadStatus;
     priority: ReviewThreadPriority;
+    labels: string[];
     createdAt: string | null;
     creator: {
         name: string;

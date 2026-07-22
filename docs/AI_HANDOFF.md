@@ -6,15 +6,15 @@
 
 ## Outcome
 
-Phase 1, Phase 2, and Phase 3 are implemented and verified. Phase 3 now includes an explicit `bridge:init` handshake, iframe source/origin validation, and Laravel review integration coverage.
+Phase 1 through Phase 4 are implemented and verified. Phase 4 now includes persisted labels, reply/triage controls, route-mismatch orphan diagnostics, and review E2E coverage.
 
 ## Active phase/issue
 
-Phase 3 — Review surface, Browse/Comment modes, and target bridge — complete. The bridge preserves scroll/viewport events when fixture ready announcements arrive, and comment creation tolerates an unavailable local realtime broadcaster.
+Phase 5 — Real-time collaboration is next. Phase 4 comment threads, replies, triage, labels, filtering, sorting, and orphan diagnostics are complete.
 
 ## Files changed
 
-Current continuation changed `implementation_plan.md`, the usage-counter migration/model/quota service, canvas creation transaction handling, OpenAPI canvas schemas, local renderer documentation, quota tests, renderer API tests, and dashboard wiring to server-provided canvas data. The Playwright worker remains under `services/renderer/`.
+Current continuation changed `implementation_plan.md`, the Phase 4 review surface, comment persistence/triage behavior, labels migration, local renderer documentation, and review E2E coverage. The Playwright worker remains under `services/renderer/`.
 
 Phase 1 implementation spans workspace controllers, middleware, invitation model/policy/mail/migration, onboarding UI, workspace tests, existing tenant-aware controllers/models/pages, API documentation, and project status documentation. See `git show --stat` for the complete committed file list.
 
@@ -45,6 +45,7 @@ Phase 1 implementation spans workspace controllers, middleware, invitation model
 - `npm run build` — passed
 - `npm run test:e2e:review-fixtures` — 3 tests passed
 - `npx playwright test tests/e2e/laravel-review.spec.ts` — 2 tests passed
+- `php artisan migrate --force` — labels migration applied
 - `git diff --check` — passed
 - `RENDERER_API_TOKEN=test-token npm test` — 4 tests passed
 - `npm run build` from `services/renderer` — passed
@@ -56,11 +57,11 @@ Local MySQL, Redis, Mailpit, queue, Reverb, renderer, and review-fixture setup h
 
 ## Known limitations
 
-Phase 3 review shell and fixture-only bridge are complete. The repository also contains pre-existing Phase 4 comment-thread behavior; that behavior is outside the Phase 3 bridge contract. Arbitrary external targets, proxy hardening, and browser-extension fallback remain later scope.
+Phase 4 does not include realtime collaboration, guest sharing, browser-extension fallback, or arbitrary proxying. Those remain later phases.
 
 ## Next recommended issue
 
-Begin Phase 4 by reviewing the existing comment-thread behavior against the Phase 4 acceptance criteria. Do not enable arbitrary proxying or browser-extension fallback.
+Begin Phase 5 with Laravel Reverb/Echo channel authorization and reliable reconnect behavior. Do not enable arbitrary proxying or browser-extension fallback.
 
 ## Required handoff format
 

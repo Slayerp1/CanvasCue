@@ -1,4 +1,4 @@
-# Phase 4 Implementation Plan
+# Phase 4 Completion Implementation Plan
 
 ## Anchored comment threads, replies, triage, and pin rendering
 
@@ -10,6 +10,29 @@ Phase 3 is complete and verified. Preserve its review shell, Browse/Comment
 toggle, iframe safety checks, bridge validation, viewport presets, and fixture
 coverage. Extend the existing comment implementation; do not create a second
 comment system.
+
+## Remaining completion work
+
+Do not restart completed comment functionality. Finish only these verified gaps:
+
+1. Replace free-text-only labels with authorized workspace/project label data,
+   or document and test the approved simpler label model. Labels must be
+   tenant-scoped, validated server-side, shown in the thread panel, and covered
+   by cross-tenant negative tests.
+2. Recalculate pin positions when bridge scroll, viewport, or iframe resize
+   events arrive. Keep pins aligned with the target content across desktop,
+   tablet, and mobile presets.
+3. Add deterministic anchor resolution for the current route/normalized anchor
+   strategy. Mark unresolved threads as orphaned without deleting them, keep
+   them in the sidebar, and show a useful diagnostic.
+4. Add Phase 4 Playwright coverage for persisted creation, replies, statuses,
+   priority, labels, assignees, filters, sorting, orphan pins, and pin
+   repositioning. Do not count Phase 3 bridge-only tests as Phase 4 coverage.
+5. Run the complete verification matrix, update docs/AI_HANDOFF.md, and leave
+   no uncommitted implementation files unless explicitly requested.
+
+Antigravity must report each item as complete, partial, or blocked with exact
+file/test evidence. Do not mark Phase 4 complete if any item remains partial.
 
 ## Goal
 

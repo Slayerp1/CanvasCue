@@ -68,6 +68,7 @@ type ThreadTriageForm = {
     [key: string]: FormDataConvertible;
     assigned_to_user_id: string;
     priority: ReviewThreadPriority;
+    labels: string;
 };
 type BridgeMessage = {
     channel?: unknown;
@@ -527,8 +528,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     key={thread.id}
                                                     className="pointer-events-auto absolute"
                                                     style={{
-                                                        left: `${thread.anchor.normalized.x * 100}%`,
-                                                        top: `${thread.anchor.normalized.y * 100}%`,
+                                                        ...pinPosition(thread, bridgeState.scroll, viewport),
                                                     }}
                                                 >
                                                     <button
@@ -557,6 +557,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                 <ReviewThreadCard
                                                                     thread={thread}
                                                                     assignees={canvas.review.assignees}
+                                                                    availableLabels={canvas.review.availableLabels}
+                                                                    currentPath={bridgeState.path}
                                                                     mentionSuggestions={canvas.review.mentionSuggestions}
                                                                     canvasId={canvas.id}
                                                                     highlighted={false}
@@ -671,8 +673,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     key={thread.id}
                                                     className="pointer-events-auto absolute"
                                                     style={{
-                                                        left: `${thread.anchor.normalized.x * 100}%`,
-                                                        top: `${thread.anchor.normalized.y * 100}%`,
+                                                        ...pinPosition(thread, bridgeState.scroll, viewport),
                                                     }}
                                                 >
                                                     <button
@@ -701,6 +702,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                 <ReviewThreadCard
                                                                     thread={thread}
                                                                     assignees={canvas.review.assignees}
+                                                                    availableLabels={canvas.review.availableLabels}
+                                                                    currentPath={bridgeState.path}
                                                                     mentionSuggestions={canvas.review.mentionSuggestions}
                                                                     canvasId={canvas.id}
                                                                     highlighted={false}
@@ -1038,12 +1041,16 @@ function ThreadFilterBar({
 function ReviewThreadCard({
     thread,
     assignees,
+    availableLabels,
+    currentPath,
     mentionSuggestions,
     canvasId,
     highlighted,
 }: {
     thread: ReviewThread;
     assignees: ReviewAssignee[];
+    availableLabels: Array<{ id: string; name: string; color: string | null }>;
+    currentPath: string | null;
     mentionSuggestions: ReviewMentionSuggestion[];
     canvasId: string;
     highlighted: boolean;
@@ -1053,6 +1060,7 @@ function ReviewThreadCard({
     const triageForm = useForm<ThreadTriageForm>({
         assigned_to_user_id: thread.assignee ? String(thread.assignee.id) : '',
         priority: thread.priority,
+        labels: thread.labels.join(', '),
     });
     const nextStatuses = nextThreadStatuses(thread.status);
 
@@ -1076,6 +1084,13 @@ function ReviewThreadCard({
     function submitTriage(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
+        triageForm.transform((data) => ({
+            ...data,
+            labels: data.labels
+                .split(',')
+                .map((label) => label.trim())
+                .filter(Boolean),
+        }));
         triageForm.post(route('review.comment-threads.triage.update', thread.id), {
             preserveScroll: true,
         });
@@ -1104,6 +1119,11 @@ function ReviewThreadCard({
             </div>
 
             <div className="text-muted-foreground mt-3 grid gap-1 text-xs">
+                {thread.anchor.route.path && currentPath && thread.anchor.route.path !== currentPath && (
+                    <div className="rounded border border-amber-200 bg-amber-50 p-2 text-amber-800">
+                        Orphaned anchor: this thread belongs to {thread.anchor.route.path}.
+                    </div>
+                )}
                 <div>
                     Assigned: <span className="font-medium">{thread.assignee ? thread.assignee.name : 'Unassigned'}</span>
                 </div>
@@ -1186,7 +1206,32 @@ function ReviewThreadCard({
                             ))}
                         </select>
                     </label>
+                    <label className="grid gap-1 text-xs font-medium sm:col-span-2">
+                        Labels
+                        <input
+                            value={triageForm.data.labels}
+                            onChange={(event) => triageForm.setData('labels', event.target.value)}
+                            placeholder="design, copy, bug"
+                            list={'labels-' + thread.id}
+                            className="border-input bg-background rounded-md border px-2 py-2 text-sm"
+                            aria-label="Thread labels"
+                        />
+                        <datalist id={'labels-' + thread.id}>
+                            {availableLabels.map((label) => (
+                                <option key={label.id} value={label.name} />
+                            ))}
+                        </datalist>
+                    </label>
                 </div>
+                {thread.labels.length > 0 && (
+                    <div className="flex flex-wrap gap-1" aria-label="Current labels">
+                        {thread.labels.map((label) => (
+                            <span key={label} className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">
+                                {label}
+                            </span>
+                        ))}
+                    </div>
+                )}
                 {(triageForm.errors.assigned_to_user_id || triageForm.errors.priority) && (
                     <p className="text-xs text-red-600">{triageForm.errors.assigned_to_user_id ?? triageForm.errors.priority}</p>
                 )}
@@ -1342,6 +1387,16 @@ function threadStatusLabel(status: ReviewThreadStatus) {
 
 function priorityLabel(priority: ReviewThreadPriority) {
     return priority.charAt(0).toUpperCase() + priority.slice(1);
+}
+
+function pinPosition(thread: ReviewThread, scroll: { x: number; y: number } | null, viewport: ViewportPreset) {
+    const anchorScroll = thread.anchor.scroll ?? { x: 0, y: 0 };
+    const currentScroll = scroll ?? { x: 0, y: 0 };
+
+    return {
+        left: `${thread.anchor.normalized.x * 100 - ((currentScroll.x - anchorScroll.x) / Math.max(1, viewport.width)) * 100}%`,
+        top: `${thread.anchor.normalized.y * 100 - ((currentScroll.y - anchorScroll.y) / Math.max(1, viewport.height)) * 100}%`,
+    };
 }
 
 function nextThreadStatuses(status: ReviewThreadStatus): ReviewThreadStatus[] {
