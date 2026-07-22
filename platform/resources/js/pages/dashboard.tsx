@@ -3,7 +3,7 @@ import { CanvasCard } from '@/components/canvas-card';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { Head, router, usePage } from '@inertiajs/react';
 import { ChevronDown, Globe, HelpCircle, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function Dashboard() {
     const { projects = [], canvasFilter = 'active' } = usePage<{
@@ -40,6 +40,18 @@ export default function Dashboard() {
     );
     const [isCanvasesExpanded, setIsCanvasesExpanded] = useState(true);
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+
+    // Smart auto-refresh polling for pending thumbnails
+    useEffect(() => {
+        const hasPendingThumbnails = canvases.some((canvas) => !canvas.thumbnailUrl);
+        if (!hasPendingThumbnails) return;
+
+        const interval = setInterval(() => {
+            router.reload({ only: ['projects'] });
+        }, 2000);
+
+        return () => clearInterval(interval);
+    }, [canvases]);
 
     return (
         <AppSidebarShell activePage="home" projects={projects}>
