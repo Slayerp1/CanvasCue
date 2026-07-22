@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { UserMenuContent } from '@/components/user-menu-content';
 import { type SharedData } from '@/types';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { Archive, Bell, ChevronDown, Home, Plus, Search } from 'lucide-react';
@@ -216,22 +217,31 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                         </div>
                     )}
 
-                    <div
-                        className={`flex cursor-default items-center gap-3 border-t border-[#dedbd8] pt-4 ${!isSidebarOpen ? 'border-t-0 pt-0' : ''}`}
-                    >
-                        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2563ff] text-sm font-semibold text-white">
-                            {initials(auth.user.name)}
-                        </div>
-                        {isSidebarOpen && (
-                            <>
-                                <div className="min-w-0 flex-1">
-                                    <div className="truncate text-[14px] leading-snug font-medium text-[#111]">{auth.user.name}</div>
-                                    <div className="truncate text-[12px] leading-snug text-[#8c8782]">{auth.user.email}</div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button
+                                type="button"
+                                aria-label="Open user menu"
+                                className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
+                            >
+                                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2563ff] text-sm font-semibold text-white">
+                                    {initials(auth.user.name)}
                                 </div>
-                                <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
-                            </>
-                        )}
-                    </div>
+                                {isSidebarOpen && (
+                                    <>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="truncate text-[14px] leading-snug font-medium text-[#111]">{auth.user.name}</div>
+                                            <div className="truncate text-[12px] leading-snug text-[#8c8782]">{auth.user.email}</div>
+                                        </div>
+                                        <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
+                                    </>
+                                )}
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" side="top" className="w-64 rounded-lg bg-white p-1 text-[#262626]">
+                            <UserMenuContent user={auth.user} />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
             </aside>
 
