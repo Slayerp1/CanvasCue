@@ -26,7 +26,7 @@ export function UserMenuContent({ user: _user }: UserMenuContentProps) {
                 asChild
                 className="h-9 rounded-md px-2.5 text-[13px] text-[#262626] hover:bg-[#f3f3f3] hover:text-[#262626] focus:bg-[#f3f3f3] focus:text-[#262626] data-[highlighted]:bg-[#f3f3f3] data-[highlighted]:text-[#262626]"
             >
-                <Link className="w-full" href={route('password.edit')} as="button" prefetch onClick={cleanup}>
+                <Link className="w-full" href={route('account.edit')} as="button" prefetch onClick={cleanup}>
                     <Settings className="mr-2.5 size-4 text-[#5f5b57]" />
                     Account settings
                 </Link>

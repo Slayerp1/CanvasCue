@@ -8,6 +8,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -21,6 +22,12 @@ class ProfileController extends Controller
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'notificationPreferences' => array_merge([
+                'email_notifications_enabled' => true,
+                'email_notification_frequency' => 'every_30_minutes',
+                'client_email_notifications_enabled' => true,
+                'client_email_notification_frequency' => 'every_30_minutes',
+            ], $request->user()->notification_preferences ?? []),
         ]);
     }
 
@@ -29,13 +36,39 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $validated = $request->validated();
+        $preferences = $request->user()->notification_preferences ?? [];
+
+        foreach (['email_notifications_enabled', 'email_notification_frequency', 'client_email_notifications_enabled', 'client_email_notification_frequency'] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $preferences[$key] = $validated[$key];
+                unset($validated[$key]);
+            }
+        }
+
+        $request->user()->fill($validated);
+        $request->user()->notification_preferences = $preferences;
 
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;
         }
 
         $request->user()->save();
+
+        return to_route('profile.edit');
+    }
+
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        $request->validate(['avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048']]);
+        $user = $request->user();
+        $oldAvatar = $user->avatar;
+        $path = $request->file('avatar')->store('avatars', 'public');
+        $user->update(['avatar' => Storage::disk('public')->url($path)]);
+
+        if ($oldAvatar && str_starts_with($oldAvatar, '/storage/')) {
+            Storage::disk('public')->delete(str_replace('/storage/', '', $oldAvatar));
+        }
 
         return to_route('profile.edit');
     }

@@ -14,7 +14,7 @@ Phase 5 — Real-time collaboration is next. Phase 4 comment threads, replies, t
 
 ## Files changed
 
-Current continuation changed `implementation_plan.md`, the Phase 4 review surface, comment persistence/triage behavior, labels migration, local renderer documentation, and review E2E coverage. The Playwright worker remains under `services/renderer/`.
+Current continuation changed `implementation_plan.md`, the Phase 4 review surface, comment persistence/triage behavior, labels migration, local renderer documentation, review E2E coverage, and the profile/account settings experience. The Playwright worker remains under `services/renderer/`.
 
 Phase 1 implementation spans workspace controllers, middleware, invitation model/policy/mail/migration, onboarding UI, workspace tests, existing tenant-aware controllers/models/pages, API documentation, and project status documentation. See `git show --stat` for the complete committed file list.
 
@@ -50,6 +50,8 @@ Phase 1 implementation spans workspace controllers, middleware, invitation model
 - `RENDERER_API_TOKEN=test-token npm test` — 4 tests passed
 - `npm run build` from `services/renderer` — passed
 - MySQL migration fresh, rollback, and re-run — passed
+- Settings feature tests — 9 passed, 34 assertions
+- `npm run build` after settings changes — passed
 
 ## Manual checks
 
@@ -57,7 +59,7 @@ Local MySQL, Redis, Mailpit, queue, Reverb, renderer, and review-fixture setup h
 
 ## Known limitations
 
-Phase 4 does not include realtime collaboration, guest sharing, browser-extension fallback, or arbitrary proxying. Those remain later phases.
+Phase 4 does not include realtime collaboration, guest sharing, browser-extension fallback, or arbitrary proxying. Profile image upload and OAuth integration are also deferred.
 
 ## Next recommended issue
 

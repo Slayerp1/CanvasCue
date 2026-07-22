@@ -27,6 +27,8 @@ class User extends Authenticatable
         'password',
         'timezone',
         'locale',
+        'google_sign_in_enabled',
+        'avatar',
     ];
 
     /**
@@ -49,6 +51,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'google_sign_in_enabled' => 'boolean',
+            'notification_preferences' => 'array',
         ];
     }
 

@@ -1,16 +1,32 @@
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler } from 'react';
+import { FormEventHandler, useRef } from 'react';
 
-import DeleteUser from '@/components/delete-user';
-import HeadingSmall from '@/components/heading-small';
 import InputError from '@/components/input-error';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import { avatarColor, avatarInitials } from '@/lib/avatar';
+import { cn } from '@/lib/utils';
+import { Camera } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -19,13 +35,47 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: boolean; status?: string }) {
+type NotificationPreferences = {
+    email_notifications_enabled: boolean;
+    email_notification_frequency: string;
+    client_email_notifications_enabled: boolean;
+    client_email_notification_frequency: string;
+};
+
+export default function Profile({
+    mustVerifyEmail,
+    status,
+    notificationPreferences,
+}: {
+    mustVerifyEmail: boolean;
+    status?: string;
+    notificationPreferences: NotificationPreferences;
+}) {
     const { auth } = usePage<SharedData>().props;
 
     const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
         name: auth.user.name,
         email: auth.user.email,
+        google_sign_in_enabled: Boolean(auth.user.google_sign_in_enabled ?? true),
+        ...notificationPreferences,
     });
+    const avatarInput = useRef<HTMLInputElement>(null);
+    const avatarForm = useForm<{ avatar: File | null }>({ avatar: null });
+
+    const uploadAvatar = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        avatarForm.setData('avatar', file);
+        avatarForm.post(route('profile.avatar.update'), {
+            forceFormData: true,
+            preserveScroll: true,
+            onFinish: () => {
+                avatarForm.reset();
+                if (avatarInput.current) avatarInput.current.value = '';
+            },
+        });
+    };
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -38,41 +88,124 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
             <Head title="Profile settings" />
 
             <SettingsLayout>
-                <div className="space-y-6">
-                    <HeadingSmall title="Profile information" description="Update your name and email address" />
-
-                    <form onSubmit={submit} className="space-y-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">Name</Label>
-
-                            <Input
-                                id="name"
-                                className="mt-1 block w-full"
-                                value={data.name}
-                                onChange={(e) => setData('name', e.target.value)}
-                                required
-                                autoComplete="name"
-                                placeholder="Full name"
-                            />
-
-                            <InputError className="mt-2" message={errors.name} />
+                <div className="space-y-8">
+                    <form onSubmit={submit} className="space-y-0">
+                        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+                            <div>
+                                <Label>Profile picture</Label>
+                                <p className="text-muted-foreground mt-1 text-sm">Your avatar is displayed near comments and notifications.</p>
+                            </div>
+                            <div className="flex items-center gap-4">
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <div className="group relative size-20">
+                                                <Avatar className={cn('size-20', !auth.user.avatar && avatarColor(auth.user.name))}>
+                                                    {auth.user.avatar && <AvatarImage src={auth.user.avatar} alt={auth.user.name} />}
+                                                    <AvatarFallback className="bg-transparent text-2xl font-medium text-white">
+                                                        {avatarInitials(auth.user.name)}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <button
+                                                    type="button"
+                                                    aria-label="Upload new avatar"
+                                                    onClick={() => avatarInput.current?.click()}
+                                                    className="absolute inset-0 grid place-items-center rounded-full border-2 border-blue-500 bg-white/90 text-blue-600 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600"
+                                                >
+                                                    <Camera className="size-7" />
+                                                </button>
+                                            </div>
+                                        </TooltipTrigger>
+                                        <TooltipContent>Upload new avatar</TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                                <input
+                                    ref={avatarInput}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    className="sr-only"
+                                    onChange={uploadAvatar}
+                                />
+                            </div>
                         </div>
+                        <Separator />
 
-                        <div className="grid gap-2">
-                            <Label htmlFor="email">Email address</Label>
+                        <SettingsRow title="Password" description="Your password is used to log in to CanvasCue.">
+                            <div className="flex items-center gap-8">
+                                <ChangePasswordDialog />
+                                <button type="button" className="text-foreground text-sm font-medium hover:underline">
+                                    Remove password
+                                </button>
+                            </div>
+                        </SettingsRow>
 
-                            <Input
-                                id="email"
-                                type="email"
-                                className="mt-1 block w-full"
-                                value={data.email}
-                                onChange={(e) => setData('email', e.target.value)}
-                                required
-                                autoComplete="username"
-                                placeholder="Email address"
+                        <Separator />
+
+                        <SettingsRow title="Email notifications" description="Control how you receive emails from CanvasCue.">
+                            <NotificationControl
+                                enabled={data.email_notifications_enabled}
+                                onEnabledChange={(enabled) => setData('email_notifications_enabled', enabled)}
+                                frequency={data.email_notification_frequency}
+                                onFrequencyChange={(frequency) => setData('email_notification_frequency', frequency)}
+                                description="You will receive emails on new comments or updates."
                             />
+                        </SettingsRow>
 
-                            <InputError className="mt-2" message={errors.email} />
+                        <Separator />
+
+                        <SettingsRow title="Client email notifications" description="Control how your clients receive emails from CanvasCue.">
+                            <NotificationControl
+                                enabled={data.client_email_notifications_enabled}
+                                onEnabledChange={(enabled) => setData('client_email_notifications_enabled', enabled)}
+                                frequency={data.client_email_notification_frequency}
+                                onFrequencyChange={(frequency) => setData('client_email_notification_frequency', frequency)}
+                                description="Your clients will receive emails on new comments or updates."
+                            />
+                        </SettingsRow>
+
+                        <Separator />
+
+                        <SettingsRow title="API Token" description="Use an API token to connect CanvasCue to other tools.">
+                            <Button type="button" variant="outline">
+                                Create API token
+                            </Button>
+                        </SettingsRow>
+
+                        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+                            <div>
+                                <Label htmlFor="name">Full name</Label>
+                                <p className="text-muted-foreground mt-1 text-sm">This is shown near your comments and notifications.</p>
+                            </div>
+                            <div>
+                                <Input id="name" value={data.name} onChange={(e) => setData('name', e.target.value)} required autoComplete="name" />
+                                <InputError className="mt-2" message={errors.name} />
+                            </div>
+                        </div>
+                        <Separator />
+
+                        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+                            <div>
+                                <Label htmlFor="email">Email address</Label>
+                                <p className="text-muted-foreground mt-1 text-sm">Notification emails are sent here.</p>
+                            </div>
+                            <div>
+                                <Input id="email" type="email" value={data.email} readOnly disabled autoComplete="username" />
+                                <p className="text-muted-foreground mt-2 text-xs">Email changes are managed through your sign-in provider.</p>
+                            </div>
+                        </div>
+                        <Separator />
+
+                        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+                            <div>
+                                <Label htmlFor="google-sign-in">Sign in with Google</Label>
+                                <p className="text-muted-foreground mt-1 text-sm">Allow Google sign-in for this account.</p>
+                            </div>
+                            <Switch
+                                id="google-sign-in"
+                                checked={data.google_sign_in_enabled}
+                                onCheckedChange={(checked) => setData('google_sign_in_enabled', checked)}
+                                aria-label="Sign in with Google"
+                            />
                         </div>
 
                         {mustVerifyEmail && auth.user.email_verified_at === null && (
@@ -97,8 +230,8 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                             </div>
                         )}
 
-                        <div className="flex items-center gap-4">
-                            <Button disabled={processing}>Save</Button>
+                        <div className="flex items-center gap-4 border-t py-6">
+                            <Button disabled={processing}>Save changes</Button>
 
                             <Transition
                                 show={recentlySuccessful}
@@ -112,9 +245,142 @@ export default function Profile({ mustVerifyEmail, status }: { mustVerifyEmail: 
                         </div>
                     </form>
                 </div>
-
-                <DeleteUser />
             </SettingsLayout>
         </AppLayout>
+    );
+}
+
+function SettingsRow({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+    return (
+        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+            <div>
+                <Label>{title}</Label>
+                <p className="text-muted-foreground mt-1 text-sm">{description}</p>
+            </div>
+            <div>{children}</div>
+        </div>
+    );
+}
+
+function NotificationControl({
+    enabled,
+    onEnabledChange,
+    frequency,
+    onFrequencyChange,
+    description,
+}: {
+    enabled: boolean;
+    onEnabledChange: (value: boolean) => void;
+    frequency: string;
+    onFrequencyChange: (value: string) => void;
+    description: string;
+}) {
+    return (
+        <div className="space-y-3">
+            <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label="Enable notifications" />
+            <p className="text-muted-foreground text-sm">{description}</p>
+            <Select value={frequency} onValueChange={onFrequencyChange}>
+                <SelectTrigger className="w-64">
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="instantly">Instantly</SelectItem>
+                    <SelectItem value="every_30_minutes">Every 30 minutes</SelectItem>
+                    <SelectItem value="once_per_day">Once per day</SelectItem>
+                </SelectContent>
+            </Select>
+        </div>
+    );
+}
+
+function ChangePasswordDialog() {
+    const passwordInput = useRef<HTMLInputElement>(null);
+    const currentPasswordInput = useRef<HTMLInputElement>(null);
+    const { data, setData, errors, put, reset, processing } = useForm({ current_password: '', password: '', password_confirmation: '' });
+
+    const submit: FormEventHandler = (event) => {
+        event.preventDefault();
+        put(route('password.update'), {
+            preserveScroll: true,
+            onSuccess: () => reset(),
+            onError: (formErrors) => {
+                if (formErrors.password) {
+                    reset('password', 'password_confirmation');
+                    passwordInput.current?.focus();
+                }
+                if (formErrors.current_password) {
+                    reset('current_password');
+                    currentPasswordInput.current?.focus();
+                }
+            },
+        });
+    };
+
+    return (
+        <Dialog>
+            <DialogTrigger asChild>
+                <Button type="button" variant="outline">
+                    Change password
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-[660px] p-0">
+                <DialogHeader className="border-b px-8 py-6 text-left">
+                    <DialogTitle>Change your password</DialogTitle>
+                    <DialogDescription className="pt-4 text-sm leading-6">
+                        Enter your current password and a new password to update your credentials.
+                    </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={submit} className="space-y-5 px-8 py-6">
+                    <div className="grid gap-2">
+                        <Label htmlFor="dialog-current-password">Current password</Label>
+                        <Input
+                            id="dialog-current-password"
+                            ref={currentPasswordInput}
+                            type="password"
+                            value={data.current_password}
+                            onChange={(event) => setData('current_password', event.target.value)}
+                            placeholder="Current password"
+                            autoComplete="current-password"
+                        />
+                        <InputError message={errors.current_password} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="dialog-new-password">New password</Label>
+                        <Input
+                            id="dialog-new-password"
+                            ref={passwordInput}
+                            type="password"
+                            value={data.password}
+                            onChange={(event) => setData('password', event.target.value)}
+                            placeholder="New password"
+                            autoComplete="new-password"
+                        />
+                        <InputError message={errors.password} />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="dialog-password-confirmation">Confirm new password</Label>
+                        <Input
+                            id="dialog-password-confirmation"
+                            type="password"
+                            value={data.password_confirmation}
+                            onChange={(event) => setData('password_confirmation', event.target.value)}
+                            placeholder="Confirm new password"
+                            autoComplete="new-password"
+                        />
+                        <InputError message={errors.password_confirmation} />
+                    </div>
+                    <DialogFooter className="pt-2">
+                        <DialogClose asChild>
+                            <Button type="button" variant="outline">
+                                Cancel
+                            </Button>
+                        </DialogClose>
+                        <Button type="submit" disabled={processing}>
+                            Save changes
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
     );
 }

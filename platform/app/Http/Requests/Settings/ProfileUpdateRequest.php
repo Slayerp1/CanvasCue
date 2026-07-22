@@ -27,6 +27,11 @@ class ProfileUpdateRequest extends FormRequest
                 'max:255',
                 Rule::unique(User::class)->ignore($this->user()->id),
             ],
+            'google_sign_in_enabled' => ['sometimes', 'boolean'],
+            'email_notifications_enabled' => ['sometimes', 'boolean'],
+            'email_notification_frequency' => ['sometimes', 'in:instantly,every_30_minutes,once_per_day'],
+            'client_email_notifications_enabled' => ['sometimes', 'boolean'],
+            'client_email_notification_frequency' => ['sometimes', 'in:instantly,every_30_minutes,once_per_day'],
         ];
     }
 }

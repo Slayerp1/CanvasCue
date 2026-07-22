@@ -1,4 +1,3 @@
-import AppLogoIcon from '@/components/app-logo-icon';
 import { CommandPalette } from '@/components/command-palette';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -80,10 +79,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             href={route('dashboard')}
                             className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
                         >
-                            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white shadow-sm">
-                                <AppLogoIcon className="size-5" />
-                            </span>
-                            <span className="text-[18px] font-semibold tracking-tight whitespace-nowrap text-[#111]">CanvasCue</span>
+                            <img src="/canvascue-logo.svg" alt="CanvasCue" className="tw-1yg2r0y mt-1.5 h-[26px] w-auto outline-none select-none" />
                         </Link>
                     )}
                     <button

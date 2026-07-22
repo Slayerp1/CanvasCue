@@ -17,6 +17,7 @@ export default function Dashboard() {
                 id: string;
                 title: string;
                 normalizedUrl: string;
+                thumbnailUrl?: string;
                 status: string;
                 archivedAt: string | null;
                 createdAt: string | null;

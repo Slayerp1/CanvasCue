@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 test('profile page is displayed', function () {
     $user = User::factory()->create();
@@ -10,6 +12,63 @@ test('profile page is displayed', function () {
         ->get('/settings/profile');
 
     $response->assertOk();
+});
+
+test('account settings page is displayed', function () {
+    $this->actingAs(User::factory()->create())
+        ->get('/settings/account')
+        ->assertSuccessful();
+});
+
+test('user can upload a profile avatar', function () {
+    Storage::fake('public');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->post('/settings/profile/avatar', ['avatar' => UploadedFile::fake()->image('avatar.png')])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/settings/profile');
+
+    expect($user->refresh()->avatar)->toStartWith('/storage/avatars/');
+    Storage::disk('public')->assertExists(str_replace('/storage/', '', $user->avatar));
+});
+
+test('google sign in preference can be updated', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->patch('/settings/profile', [
+            'name' => $user->name,
+            'email' => $user->email,
+            'google_sign_in_enabled' => false,
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/settings/profile');
+
+    expect($user->refresh()->google_sign_in_enabled)->toBeFalse();
+});
+
+test('notification preferences can be updated', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->patch('/settings/profile', [
+            'name' => $user->name,
+            'email' => $user->email,
+            'email_notifications_enabled' => false,
+            'email_notification_frequency' => 'instantly',
+            'client_email_notifications_enabled' => true,
+            'client_email_notification_frequency' => 'once_per_day',
+        ])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect('/settings/profile');
+
+    expect($user->refresh()->notification_preferences)->toMatchArray([
+        'email_notifications_enabled' => false,
+        'email_notification_frequency' => 'instantly',
+        'client_email_notifications_enabled' => true,
+        'client_email_notification_frequency' => 'once_per_day',
+    ]);
 });
 
 test('profile information can be updated', function () {

@@ -126,9 +126,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     const canRenderTargetFrame = frameSrc !== null;
 
     useEffect(() => {
-        if (typeof window === 'undefined' || !window.Echo) return;
+        if (typeof window === 'undefined') return;
 
-        const channel = window.Echo.private(`canvas.${canvas.id}`);
+        const echo = window.Echo;
+        if (!echo) return;
+
+        const channel = echo.private(`canvas.${canvas.id}`);
 
         const reloadData = () => {
             router.reload({ only: ['canvas'] });
@@ -144,7 +147,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             .listen('CommentDeleted', reloadData);
 
         return () => {
-            window.Echo.leave(`canvas.${canvas.id}`);
+            echo.leave(`canvas.${canvas.id}`);
         };
     }, [canvas.id]);
 
