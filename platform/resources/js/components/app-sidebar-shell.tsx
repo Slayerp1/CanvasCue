@@ -238,7 +238,11 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                 )}
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" side="top" className="w-56 rounded-lg bg-white p-1 text-[#262626]">
+                        <DropdownMenuContent
+                            align="end"
+                            side="top"
+                            className="w-52 rounded-lg bg-white p-1 text-[#262626] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                        >
                             <UserMenuContent user={auth.user} />
                         </DropdownMenuContent>
                     </DropdownMenu>
