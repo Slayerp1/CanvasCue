@@ -147,7 +147,16 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             <span>Projects</span>
                             <button
                                 type="button"
-                                onClick={() => setCreateProjectOpen(true)}
+                                data-testid="create-project-button"
+                                onMouseDown={(event) => {
+                                    event.preventDefault();
+                                    setCreateProjectOpen(true);
+                                }}
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setCreateProjectOpen(true);
+                                }}
                                 className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
                                 aria-label="Create project"
                             >
@@ -251,40 +260,53 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
             {/* Command palette */}
             <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
 
-            <Dialog open={createProjectOpen} onOpenChange={setCreateProjectOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Create project</DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={createProject} className="mt-4 grid gap-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="project-name">Project name</Label>
-                            <Input
-                                id="project-name"
-                                value={projectForm.data.name}
-                                onChange={(event) => projectForm.setData('name', event.target.value)}
-                                disabled={projectForm.processing}
-                                autoFocus
-                                required
-                            />
-                            {projectForm.errors.name && <div className="text-destructive text-sm">{projectForm.errors.name}</div>}
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="project-description">Description (optional)</Label>
-                            <Input
-                                id="project-description"
-                                value={projectForm.data.description}
-                                onChange={(event) => projectForm.setData('description', event.target.value)}
-                                disabled={projectForm.processing}
-                            />
-                            {projectForm.errors.description && <div className="text-destructive text-sm">{projectForm.errors.description}</div>}
-                        </div>
-                        <Button type="submit" disabled={projectForm.processing || !currentWorkspace}>
-                            {projectForm.processing ? 'Creating…' : 'Create project'}
-                        </Button>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            {createProjectOpen && (
+                <div
+                    className="fixed inset-0 z-[100] grid place-items-center bg-black/40 p-4"
+                    role="presentation"
+                    onMouseDown={(event) => {
+                        if (event.target === event.currentTarget) setCreateProjectOpen(false);
+                    }}
+                >
+                    <section
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="create-project-title"
+                        className="w-full max-w-lg rounded-lg border bg-white p-6 shadow-xl"
+                    >
+                        <h2 id="create-project-title" className="text-lg font-semibold">
+                            Create project
+                        </h2>
+                        <form onSubmit={createProject} className="mt-4 grid gap-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="project-name">Project name</Label>
+                                <Input
+                                    id="project-name"
+                                    value={projectForm.data.name}
+                                    onChange={(event) => projectForm.setData('name', event.target.value)}
+                                    disabled={projectForm.processing}
+                                    autoFocus
+                                    required
+                                />
+                                {projectForm.errors.name && <div className="text-destructive text-sm">{projectForm.errors.name}</div>}
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="project-description">Description (optional)</Label>
+                                <Input
+                                    id="project-description"
+                                    value={projectForm.data.description}
+                                    onChange={(event) => projectForm.setData('description', event.target.value)}
+                                    disabled={projectForm.processing}
+                                />
+                                {projectForm.errors.description && <div className="text-destructive text-sm">{projectForm.errors.description}</div>}
+                            </div>
+                            <Button type="submit" disabled={projectForm.processing || !currentWorkspace}>
+                                {projectForm.processing ? 'Creating…' : 'Create project'}
+                            </Button>
+                        </form>
+                    </section>
+                </div>
+            )}
         </div>
     );
 }

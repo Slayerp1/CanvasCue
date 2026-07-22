@@ -22,7 +22,6 @@ import {
     Trash2,
     UserRoundCheck,
 } from 'lucide-react';
-import { useState } from 'react';
 
 export interface CanvasCardProps {
     canvas: MockCanvas;
@@ -33,12 +32,9 @@ export interface CanvasCardProps {
     onMove?: (canvas: MockCanvas) => void;
     onArchive?: (canvas: MockCanvas) => void;
     onDelete?: (canvas: MockCanvas) => void;
-    onDuplicate?: (canvas: MockCanvas) => void;
 }
 
-export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onDelete, onDuplicate }: CanvasCardProps) {
-    const [isCopied, setIsCopied] = useState(false);
-
+export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onDelete }: CanvasCardProps) {
     const date = canvas.createdAt
         ? new Date(canvas.createdAt).toLocaleDateString('en-US', {
               month: 'short',
@@ -49,8 +45,6 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const handleCopy = (e: React.MouseEvent) => {
         e.stopPropagation();
         onCopyLink?.(canvas);
-        setIsCopied(true);
-        setTimeout(() => setIsCopied(false), 2000);
     };
 
     const previewUrl = canvas.thumbnailUrl;

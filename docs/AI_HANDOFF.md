@@ -1,12 +1,12 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-21 Asia/Kolkata
+**Last updated:** 2026-07-22 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Documents/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
 
-Phase 1 through Phase 4 are implemented and verified. Phase 4 now includes persisted labels, reply/triage controls, route-mismatch orphan diagnostics, and review E2E coverage.
+Phase 1 through Phase 4 are implemented and verified. Targeted dead-code cleanup removed console-only dashboard callbacks, permanently disabled markup, unused review helpers/state, an unreferenced canvas-actions component, and third-party mock thumbnail URLs while retaining reusable mock types and scaffolding.
 
 ## Active phase/issue
 
@@ -38,11 +38,12 @@ Phase 1 implementation spans workspace controllers, middleware, invitation model
 
 ## Tests run and results
 
-- `./vendor/bin/pint --test` — passed
-- `php artisan test` — 225 tests passed, 1,182 assertions
-- `npm run format:check` — passed
-- `npx tsc --noEmit` — passed
-- `npm run build` — passed
+- `./vendor/bin/pint --test` — passed previously
+- `php artisan test` — 225 tests passed, 1,182 assertions previously
+- `npm run format:check` — passed after cleanup
+- `npx tsc --noEmit` — passed after cleanup
+- `npm run build` — passed after cleanup
+- `npm run lint -- --no-fix` — still reports 11 unrelated errors and 1 warning in existing files
 - `npm run test:e2e:review-fixtures` — 3 tests passed
 - `npx playwright test tests/e2e/laravel-review.spec.ts` — 2 tests passed
 - `php artisan migrate --force` — labels migration applied

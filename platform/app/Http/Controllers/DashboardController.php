@@ -101,9 +101,10 @@ class DashboardController extends Controller
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
                     'thumbnailUrl' => $canvas->thumbnailAsset
-                        ? ($canvas->thumbnailAsset->disk === 'public'
+                        ? (($canvas->thumbnailAsset->disk === 'public'
                             ? "/storage/{$canvas->thumbnailAsset->path}"
                             : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                            .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
                         : null,
                     'status' => $canvas->status,
                     'versionsCount' => $canvas->versions_count ?? 1,

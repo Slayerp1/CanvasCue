@@ -34,7 +34,7 @@
             const channel = 'canvascue.target-bridge';
             const version = 1;
 
-            function publish(type) {
+            function publish(type, selection = undefined) {
                 window.parent.postMessage(
                     {
                         channel,
@@ -52,6 +52,7 @@
                                 x: Math.round(window.scrollX),
                                 y: Math.round(window.scrollY),
                             },
+                            ...(selection ? { selection } : {}),
                         },
                     },
                     // The parent enforces both expected origin and iframe source before accepting this message.
@@ -60,11 +61,24 @@
             }
 
             window.addEventListener('message', (event) => {
-                if (event.source !== window.parent || !event.data || event.data.channel !== 'canvascue.parent' || event.data.version !== 1 || event.data.type !== 'bridge:init') {
+                if (event.source !== window.parent || !event.data || event.data.channel !== 'canvascue.parent' || event.data.version !== 1) {
                     return;
                 }
 
-                publish('target:ready');
+                if (event.data.type === 'bridge:init') {
+                    publish('target:ready');
+                    return;
+                }
+
+                if (event.data.type === 'scroll:by') {
+                    const payload = event.data.payload;
+
+                    if (!payload || typeof payload.x !== 'number' || typeof payload.y !== 'number') {
+                        return;
+                    }
+
+                    window.scrollBy({ left: payload.x, top: payload.y, behavior: 'auto' });
+                }
             });
 
             // Give the parent review shell time to attach its validated message listener.
@@ -72,6 +86,23 @@
                 window.setTimeout(() => publish('target:ready'), 50);
             });
             window.addEventListener('resize', () => publish('target:viewport'));
+            document.addEventListener('click', (event) => {
+                if (window.parent === window) {
+                    return;
+                }
+
+                const target = event.target;
+                if (!(target instanceof Element)) {
+                    return;
+                }
+
+                const rect = target.getBoundingClientRect();
+                publish('target:click', {
+                    rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height },
+                    text: target.textContent?.trim() || null,
+                    selector: target.tagName.toLowerCase(),
+                });
+            });
             window.addEventListener(
                 'scroll',
                 () => {

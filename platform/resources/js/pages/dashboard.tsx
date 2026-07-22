@@ -6,7 +6,7 @@ import { ChevronDown, Globe, HelpCircle, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export default function Dashboard() {
-    const { projects = [], canvasFilter = 'active' } = usePage<{
+    const { projects = [] } = usePage<{
         projects: Array<{
             id: string;
             name: string;
@@ -25,7 +25,6 @@ export default function Dashboard() {
                 canRestore: boolean;
             }>;
         }>;
-        canvasFilter: string;
     }>().props;
     const canvases = projects.flatMap((project) =>
         project.canvases.map((canvas) => ({
@@ -34,6 +33,7 @@ export default function Dashboard() {
             projectName: project.name,
             projectColor: project.color,
             source_url: canvas.normalizedUrl,
+            thumbnailUrl: canvas.thumbnailUrl ?? undefined,
             domain: new URL(canvas.normalizedUrl).hostname,
             commentsCount: 0,
             createdAt: canvas.createdAt ?? '',
@@ -63,15 +63,6 @@ export default function Dashboard() {
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <h1 className="text-[24px] font-semibold tracking-tight text-[#111]">Home</h1>
                     <div className="flex items-center gap-4">
-                        {/* Mock quota reached UI */}
-                        {false && (
-                            <div className="flex items-center gap-2 text-[13px]">
-                                <span className="text-[#8c8782]">No canvases left.</span>
-                                <a href="#" className="font-medium text-[#2563ff] hover:underline">
-                                    Upgrade
-                                </a>
-                            </div>
-                        )}
                         <button
                             type="button"
                             id="new-canvas-btn"
@@ -110,18 +101,7 @@ export default function Dashboard() {
                                     }}
                                 >
                                     {canvases.map((canvas) => (
-                                        <CanvasCard
-                                            key={canvas.id}
-                                            canvas={canvas}
-                                            onOpen={(c) => router.visit(route('canvases.review', c.id))}
-                                            onCopyLink={(c) => console.log('Copy link:', c.id)}
-                                            onShare={(c) => console.log('Share canvas:', c.id)}
-                                            onDuplicate={(c) => console.log('Duplicate canvas:', c.id)}
-                                            onSettings={(c) => console.log('Settings:', c.id)}
-                                            onMove={(c) => console.log('Move canvas:', c.id)}
-                                            onArchive={(c) => console.log('Archive canvas:', c.id)}
-                                            onDelete={(c) => console.log('Delete canvas:', c.id)}
-                                        />
+                                        <CanvasCard key={canvas.id} canvas={canvas} onOpen={(c) => router.visit(route('canvases.review', c.id))} />
                                     ))}
                                 </div>
                             )}

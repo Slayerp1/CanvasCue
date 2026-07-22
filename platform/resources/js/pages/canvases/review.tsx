@@ -104,7 +104,6 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         anchor: null,
         canvas_version_id: canvas.currentVersion.id,
     });
-    const draftAnchorForm = useForm({});
     const finishForm = useForm();
     const reopenForm = useForm();
     const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
@@ -322,11 +321,28 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
     }
 
-    function clearDraftAnchor() {
-        setDraftAnchor(null);
-        setActiveThreadId(null);
-        commentThreadForm.setData('anchor', null);
-        commentThreadForm.clearErrors();
+    function forwardTargetWheel(event: React.WheelEvent<HTMLDivElement>) {
+        if (!canRenderTargetFrame || !frameSrc) {
+            return;
+        }
+
+        const iframe = event.currentTarget.parentElement?.querySelector('iframe');
+        const targetOrigin = expectedBridgeOrigin(frameSrc);
+
+        if (!(iframe instanceof HTMLIFrameElement) || !iframe.contentWindow || !targetOrigin) {
+            return;
+        }
+
+        event.preventDefault();
+        iframe.contentWindow.postMessage(
+            {
+                channel: 'canvascue.parent',
+                version: 1,
+                type: 'scroll:by',
+                payload: { x: event.deltaX, y: event.deltaY },
+            },
+            targetOrigin,
+        );
     }
 
     function initializeTargetBridge(event: React.SyntheticEvent<HTMLIFrameElement>) {
@@ -531,7 +547,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     key={thread.id}
                                                     className="pointer-events-auto absolute"
                                                     style={{
-                                                        ...pinPosition(thread, bridgeState.scroll, viewport),
+                                                        ...pinPosition(
+                                                            thread,
+                                                            mode === 'comment' ? thread.anchor.scroll : bridgeState.scroll,
+                                                            viewport,
+                                                        ),
                                                     }}
                                                 >
                                                     <button
@@ -564,7 +584,6 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                     currentPath={bridgeState.path}
                                                                     mentionSuggestions={canvas.review.mentionSuggestions}
                                                                     canvasId={canvas.id}
-                                                                    highlighted={false}
                                                                 />
                                                             </div>
                                                         </div>
@@ -579,9 +598,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             data-testid="comment-overlay"
                                             className="absolute inset-0 z-10"
                                             onClick={captureDraftAnchor}
+                                            onWheel={forwardTargetWheel}
                                             style={{
-                                                cursor: mode === 'comment' && canRenderTargetFrame ? 'crosshair' : 'auto',
-                                                pointerEvents: 'auto',
+                                                cursor: 'auto',
+                                                // Native target scrolling must never be blocked by the comment layer.
+                                                pointerEvents: 'none',
                                             }}
                                         >
                                             <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
@@ -676,7 +697,11 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     key={thread.id}
                                                     className="pointer-events-auto absolute"
                                                     style={{
-                                                        ...pinPosition(thread, bridgeState.scroll, viewport),
+                                                        ...pinPosition(
+                                                            thread,
+                                                            mode === 'comment' ? thread.anchor.scroll : bridgeState.scroll,
+                                                            viewport,
+                                                        ),
                                                     }}
                                                 >
                                                     <button
@@ -709,7 +734,6 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                     currentPath={bridgeState.path}
                                                                     mentionSuggestions={canvas.review.mentionSuggestions}
                                                                     canvasId={canvas.id}
-                                                                    highlighted={false}
                                                                 />
                                                             </div>
                                                         </div>
@@ -1048,7 +1072,6 @@ function ReviewThreadCard({
     currentPath,
     mentionSuggestions,
     canvasId,
-    highlighted,
 }: {
     thread: ReviewThread;
     assignees: ReviewAssignee[];
@@ -1056,7 +1079,6 @@ function ReviewThreadCard({
     currentPath: string | null;
     mentionSuggestions: ReviewMentionSuggestion[];
     canvasId: string;
-    highlighted: boolean;
 }) {
     const replyForm = useForm<ReplyForm>({ body: '' });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
@@ -1352,20 +1374,6 @@ function iframeBadgeClass(state: string) {
     return `${base} text-muted-foreground`;
 }
 
-function bridgeBadgeClass(status: ReviewTargetBridgeState['status']) {
-    const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
-
-    if (status === 'connected') {
-        return `${base} border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100`;
-    }
-
-    if (status === 'ignored') {
-        return `${base} border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100`;
-    }
-
-    return `${base} text-muted-foreground`;
-}
-
 function threadStatusBadgeClass(status: ReviewThreadStatus) {
     const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
 
@@ -1602,13 +1610,4 @@ function appendMention(currentBody: string, token: string) {
 
 function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-function CountCard({ label, value }: { label: string; value: number }) {
-    return (
-        <div className="border-sidebar-border/70 rounded-lg border p-3">
-            <div className="text-muted-foreground text-xs">{label}</div>
-            <div className="mt-1 text-lg font-semibold">{value}</div>
-        </div>
-    );
 }
