@@ -91,6 +91,10 @@ Route::middleware(['auth'])->group(function () {
         Route::post('canvases/{canvas:public_id}/refresh-public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])->name('canvases.refresh-public-iframe');
         Route::post('canvases/{canvas:public_id}/versions', [CanvasVersionController::class, 'store'])->name('canvases.versions.store');
 
+        // Settings details (tabs)
+        Route::get('canvases/{canvas:public_id}/settings-details', [\App\Http\Controllers\Canvases\CanvasSettingsDetailsController::class, 'getDetails'])->name('canvases.settings-details.get');
+        Route::post('canvases/{canvas:public_id}/settings-details', [\App\Http\Controllers\Canvases\CanvasSettingsDetailsController::class, 'update'])->name('canvases.settings-details.update');
+
         // Export Routes
         Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');
         Route::get('canvases/{canvas:public_id}/export/pdf', [ExportController::class, 'pdf'])->name('canvases.export.pdf');

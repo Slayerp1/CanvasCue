@@ -10,6 +10,8 @@ import { type SharedData } from '@/types';
 import { Link, useForm, usePage } from '@inertiajs/react';
 import { Archive, Bell, ChevronDown, Home, Plus, Search } from 'lucide-react';
 import { FormEventHandler, ReactNode, useState } from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { avatarColor, avatarInitials } from '@/lib/avatar';
 
 export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'archive' | 'project';
 
@@ -229,9 +231,12 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                 aria-label="Open user menu"
                                 className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
                             >
-                                <div className="grid size-9 shrink-0 place-items-center rounded-full bg-[#2563ff] text-sm font-semibold text-white">
-                                    {initials(auth.user.name)}
-                                </div>
+                                <Avatar className={`size-9 overflow-hidden rounded-full ${!auth.user.avatar && avatarColor(auth.user.name)}`}>
+                                    <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
+                                    <AvatarFallback className="rounded-lg bg-transparent text-white font-semibold">
+                                        {avatarInitials(auth.user.name)}
+                                    </AvatarFallback>
+                                </Avatar>
                                 {isSidebarOpen && (
                                     <>
                                         <div className="min-w-0 flex-1">

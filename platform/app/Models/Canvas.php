@@ -115,4 +115,10 @@ class Canvas extends Model
     {
         return $this->belongsTo(Asset::class, 'thumbnail_asset_id');
     }
+
+    /** @return HasMany */
+    public function userNotifications(): HasMany
+    {
+        return $this->hasMany(\App\Models\CanvasUserNotification::class);
+    }
 }
