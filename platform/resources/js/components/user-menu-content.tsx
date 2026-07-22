@@ -13,29 +13,29 @@ export function UserMenuContent({ user: _user }: UserMenuContentProps) {
 
     return (
         <>
-            <DropdownMenuItem asChild className="h-14 rounded-lg px-4 text-base">
+            <DropdownMenuItem asChild className="h-10 rounded-md px-3 text-sm">
                 <Link href={route('profile.edit')} as="button" prefetch onClick={cleanup}>
-                    <UserRound className="mr-3 size-5 text-[#5f5b57]" />
+                    <UserRound className="mr-2.5 size-4 text-[#5f5b57]" />
                     Profile settings
                 </Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild className="h-14 rounded-lg px-4 text-base">
+            <DropdownMenuItem asChild className="h-10 rounded-md px-3 text-sm">
                 <Link href={route('password.edit')} as="button" prefetch onClick={cleanup}>
-                    <Settings className="mr-3 size-5 text-[#5f5b57]" />
+                    <Settings className="mr-2.5 size-4 text-[#5f5b57]" />
                     Account settings
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="h-14 rounded-lg px-4 text-base">
+            <DropdownMenuItem asChild className="h-10 rounded-md px-3 text-sm">
                 <a href="https://github.com/chetan3460/CanvasCue" target="_blank" rel="noreferrer" onClick={cleanup}>
-                    <CircleHelp className="mr-3 size-5 text-[#5f5b57]" />
+                    <CircleHelp className="mr-2.5 size-4 text-[#5f5b57]" />
                     Help
                 </a>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild className="h-14 rounded-lg px-4 text-base">
+            <DropdownMenuItem asChild className="h-10 rounded-md px-3 text-sm">
                 <Link method="post" href={route('logout')} as="button" onClick={cleanup}>
-                    <LogOut className="mr-3 size-5 text-[#5f5b57]" />
+                    <LogOut className="mr-2.5 size-4 text-[#5f5b57]" />
                     Log out
                 </Link>
             </DropdownMenuItem>
