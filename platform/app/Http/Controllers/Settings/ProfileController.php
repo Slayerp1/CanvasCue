@@ -64,10 +64,13 @@ class ProfileController extends Controller
         $user = $request->user();
         $oldAvatar = $user->avatar;
         $path = $request->file('avatar')->store('avatars', 'public');
-        $user->update(['avatar' => Storage::disk('public')->url($path)]);
+        $user->update(['avatar' => '/storage/' . $path]);
 
-        if ($oldAvatar && str_starts_with($oldAvatar, '/storage/')) {
-            Storage::disk('public')->delete(str_replace('/storage/', '', $oldAvatar));
+        if ($oldAvatar) {
+            $relativePath = parse_url($oldAvatar, PHP_URL_PATH);
+            if ($relativePath && str_starts_with($relativePath, '/storage/')) {
+                Storage::disk('public')->delete(str_replace('/storage/', '', $relativePath));
+            }
         }
 
         return to_route('profile.edit');
