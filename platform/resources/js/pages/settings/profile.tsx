@@ -1,7 +1,7 @@
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
 import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
-import { FormEventHandler, useRef } from 'react';
+import { FormEventHandler, useRef, useState } from 'react';
 
 import InputError from '@/components/input-error';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -26,7 +26,7 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { cn } from '@/lib/utils';
-import { Camera } from 'lucide-react';
+import { Camera, X } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -53,7 +53,7 @@ export default function Profile({
 }) {
     const { auth } = usePage<SharedData>().props;
 
-    const { data, setData, patch, errors, processing, recentlySuccessful } = useForm({
+    const { data, setData, patch, errors, processing, recentlySuccessful, isDirty } = useForm({
         name: auth.user.name,
         email: auth.user.email,
         google_sign_in_enabled: Boolean(auth.user.google_sign_in_enabled ?? true),
@@ -88,7 +88,7 @@ export default function Profile({
 
             <SettingsLayout>
                 <div className="space-y-8">
-                    <form onSubmit={submit} className="space-y-0">
+                    <form onSubmit={submit} className="space-y-0 pb-20">
                         <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
                             <div>
                                 <Label>Profile picture</Label>
@@ -162,13 +162,6 @@ export default function Profile({
                             />
                         </SettingsRow>
 
-                        <Separator />
-
-                        <SettingsRow title="API Token" description="Use an API token to connect CanvasCue to other tools.">
-                            <Button type="button" variant="outline">
-                                Create API token
-                            </Button>
-                        </SettingsRow>
 
                         <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
                             <div>
@@ -229,9 +222,8 @@ export default function Profile({
                             </div>
                         )}
 
-                        <div className="flex items-center gap-4 border-t py-6">
-                            <Button disabled={processing}>Save changes</Button>
-
+                        {/* Sticky Save changes button */}
+                        <div className="fixed bottom-0 right-0 left-0 md:left-64 bg-white/80 backdrop-blur-md border-t border-gray-200 py-4 px-6 md:px-8 flex justify-end items-center gap-4 z-40 shadow-sm">
                             <Transition
                                 show={recentlySuccessful}
                                 enter="transition ease-in-out"
@@ -241,6 +233,15 @@ export default function Profile({
                             >
                                 <p className="text-sm text-neutral-600">Saved</p>
                             </Transition>
+                            <Button 
+                                type="submit" 
+                                disabled={processing || !isDirty} 
+                                className={isDirty 
+                                    ? "bg-[#2563ff] hover:bg-[#164ff0] text-white h-9 px-5 text-[13px] font-medium transition-all" 
+                                    : "bg-gray-100 text-gray-400 border border-gray-200 h-9 px-5 text-[13px] font-medium cursor-not-allowed"}
+                            >
+                                Save changes
+                            </Button>
                         </div>
                     </form>
                 </div>
@@ -253,7 +254,7 @@ function SettingsRow({ title, description, children }: { title: string; descript
     return (
         <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
             <div>
-                <Label>{title}</Label>
+                <Label className="settings-section-title">{title}</Label>
                 <p className="text-muted-foreground mt-1 text-sm">{description}</p>
             </div>
             <div>{children}</div>
@@ -293,6 +294,7 @@ function NotificationControl({
 }
 
 function ChangePasswordDialog() {
+    const [open, setOpen] = useState(false);
     const passwordInput = useRef<HTMLInputElement>(null);
     const currentPasswordInput = useRef<HTMLInputElement>(null);
     const { data, setData, errors, put, reset, processing } = useForm({ current_password: '', password: '', password_confirmation: '' });
@@ -301,7 +303,10 @@ function ChangePasswordDialog() {
         event.preventDefault();
         put(route('password.update'), {
             preserveScroll: true,
-            onSuccess: () => reset(),
+            onSuccess: () => {
+                reset();
+                setOpen(false);
+            },
             onError: (formErrors) => {
                 if (formErrors.password) {
                     reset('password', 'password_confirmation');
@@ -316,20 +321,23 @@ function ChangePasswordDialog() {
     };
 
     return (
-        <Dialog>
+        <Dialog open={open} onOpenChange={(val) => {
+            setOpen(val);
+            if (!val) reset();
+        }}>
             <DialogTrigger asChild>
                 <Button type="button" variant="outline">
                     Change password
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-[660px] p-0">
-                <DialogHeader className="border-b px-8 py-6 text-left">
-                    <DialogTitle>Change your password</DialogTitle>
-                    <DialogDescription className="pt-4 text-sm leading-6">
+            <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
+                <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
+                    <DialogTitle className="text-base !text-gray-800 !font-normal">Change your password</DialogTitle>
+                </div>
+                <form onSubmit={submit} className="p-6 grid gap-4 text-left">
+                    <p className="text-muted-foreground text-[13px] leading-relaxed mb-2">
                         Enter your current password and a new password to update your credentials.
-                    </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={submit} className="space-y-5 px-8 py-6">
+                    </p>
                     <div className="grid gap-2">
                         <Label htmlFor="dialog-current-password">Current password</Label>
                         <Input
@@ -368,16 +376,16 @@ function ChangePasswordDialog() {
                         />
                         <InputError message={errors.password_confirmation} />
                     </div>
-                    <DialogFooter className="pt-2">
+                    <div className="flex justify-end gap-3 mt-2">
                         <DialogClose asChild>
-                            <Button type="button" variant="outline">
+                            <Button type="button" variant="outline" className="h-9 px-4 text-[13px] border-gray-300 font-medium">
                                 Cancel
                             </Button>
                         </DialogClose>
-                        <Button type="submit" disabled={processing}>
+                        <Button type="submit" disabled={processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white h-9 px-4 text-[13px] font-medium">
                             Save changes
                         </Button>
-                    </DialogFooter>
+                    </div>
                 </form>
             </DialogContent>
         </Dialog>

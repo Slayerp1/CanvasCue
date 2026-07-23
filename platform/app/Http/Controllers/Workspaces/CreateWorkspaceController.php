@@ -18,7 +18,19 @@ class CreateWorkspaceController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required', 
+                'string', 
+                'max:255',
+                function ($attribute, $value, $fail) use ($request) {
+                    $exists = Workspace::where('name', $value)
+                        ->where('owner_user_id', $request->user()->id)
+                        ->exists();
+                    if ($exists) {
+                        $fail('You already have a workspace with this name.');
+                    }
+                }
+            ],
         ]);
 
         $user = $request->user();
@@ -53,6 +65,6 @@ class CreateWorkspaceController extends Controller
 
         $request->session()->put('active_workspace_id', $workspace->id);
 
-        return redirect()->route('dashboard')->with('success', 'Workspace created successfully.');
+        return redirect()->back()->with('success', 'Workspace created successfully.');
     }
 }

@@ -156,3 +156,11 @@
         @apply bg-background text-foreground text-sm;
     }
 }
+
+@layer utilities {
+    .settings-section-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: #44403c;
+    }
+}

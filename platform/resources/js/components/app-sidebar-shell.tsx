@@ -1,14 +1,15 @@
 import { CommandPalette } from '@/components/command-palette';
+import { FlashToast } from '@/components/flash-toast';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Dialog, DialogContent, DialogClose, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { type SharedData } from '@/types';
 import { Link, useForm, usePage } from '@inertiajs/react';
-import { Archive, Bell, ChevronDown, Home, Plus, Search } from 'lucide-react';
+import { Archive, Bell, ChevronDown, Home, Plus, Search, X } from 'lucide-react';
 import { FormEventHandler, ReactNode, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
@@ -264,6 +265,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
 
             {/* Command palette */}
             <CommandPalette open={commandPaletteOpen} setOpen={setCommandPaletteOpen} />
+            <FlashToast />
 
             {createProjectOpen && (
                 <div
@@ -277,12 +279,22 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                         role="dialog"
                         aria-modal="true"
                         aria-labelledby="create-project-title"
-                        className="w-full max-w-lg rounded-lg border bg-white p-6 shadow-xl"
+                        className="w-full max-w-lg rounded-xl border bg-white shadow-xl overflow-hidden relative"
                     >
-                        <h2 id="create-project-title" className="text-lg font-semibold">
-                            Create project
-                        </h2>
-                        <form onSubmit={createProject} className="mt-4 grid gap-4">
+                        <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6 justify-between">
+                            <h2 id="create-project-title" className="text-base text-gray-800 font-normal">
+                                Create project
+                            </h2>
+                            <button
+                                type="button"
+                                onClick={() => setCreateProjectOpen(false)}
+                                className="text-gray-800 hover:text-gray-950 focus:outline-none absolute top-[18px] right-4 z-10"
+                                aria-label="Close dialog"
+                            >
+                                <X className="size-4" />
+                            </button>
+                        </div>
+                        <form onSubmit={createProject} className="p-6 grid gap-4 text-left">
                             <div className="grid gap-2">
                                 <Label htmlFor="project-name">Project name</Label>
                                 <Input
@@ -302,12 +314,14 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     value={projectForm.data.description}
                                     onChange={(event) => projectForm.setData('description', event.target.value)}
                                     disabled={projectForm.processing}
-                                />
+                                    />
                                 {projectForm.errors.description && <div className="text-destructive text-sm">{projectForm.errors.description}</div>}
                             </div>
-                            <Button type="submit" disabled={projectForm.processing || !currentWorkspace}>
-                                {projectForm.processing ? 'Creating…' : 'Create project'}
-                            </Button>
+                            <div className="flex justify-end mt-2">
+                                <Button type="submit" disabled={projectForm.processing || !currentWorkspace} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
+                                    {projectForm.processing ? 'Creating…' : 'Create project'}
+                                </Button>
+                            </div>
                         </form>
                     </section>
                 </div>
@@ -365,21 +379,27 @@ function WorkspaceSwitcher({
                         <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
                     </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-56">
+                <DropdownMenuContent align="start" className="w-64 rounded-xl border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg">
                     {workspaces.map((workspace) => (
-                        <DropdownMenuItem key={workspace.id} asChild>
-                            <Link href={`/workspaces/${workspace.id}/switch`} method="post" as="button" className="w-full text-left">
-                                {workspace.name}
-                                {currentWorkspace?.id === workspace.id ? ' (Current)' : ''}
+                        <DropdownMenuItem key={workspace.id} asChild className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] font-medium text-[#111] focus:bg-gray-100">
+                            <Link href={`/workspaces/${workspace.id}/switch`} method="post" as="button" className="w-full text-left flex items-center justify-between">
+                                <span className="truncate">{workspace.name}</span>
+                                {currentWorkspace?.id === workspace.id && (
+                                    <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded font-normal shrink-0">Current</span>
+                                )}
                             </Link>
                         </DropdownMenuItem>
                     ))}
-                    <DropdownMenuItem onSelect={() => setCreateOpen(true)}>
+                    <DropdownMenuSeparator className="my-1 bg-gray-100" />
+                    <DropdownMenuItem 
+                        onSelect={() => setCreateOpen(true)}
+                        className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] font-semibold text-[#2563ff] focus:bg-blue-50 focus:text-[#164ff0] flex items-center gap-2"
+                    >
                         <Plus className="size-4" /> Create new workspace
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
-            {currentWorkspace && <div className="mt-1 text-xs text-[#8c8782] capitalize">{currentWorkspace.role}</div>}
+            {currentWorkspace && <div className="mt-1.5 text-xs text-[#8c8782] capitalize font-medium">{currentWorkspace.role}</div>}
 
             {canManageInvitations && (
                 <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
@@ -391,11 +411,11 @@ function WorkspaceSwitcher({
                             Invite member
                         </button>
                     </DialogTrigger>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Invite workspace member</DialogTitle>
-                        </DialogHeader>
-                        <form onSubmit={invite} className="mt-4 grid gap-4">
+                    <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
+                        <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
+                            <DialogTitle className="text-base !text-gray-800 !font-normal">Invite workspace member</DialogTitle>
+                        </div>
+                        <form onSubmit={invite} className="p-6 grid gap-4 text-left">
                             <div className="grid gap-2">
                                 <Label htmlFor="invitation-email">Email address</Label>
                                 <Input
@@ -414,26 +434,28 @@ function WorkspaceSwitcher({
                                     <SelectTrigger id="invitation-role">
                                         <SelectValue />
                                     </SelectTrigger>
-                                    <SelectContent>
+                                    <SelectContent className="bg-white">
                                         <SelectItem value="member">Member</SelectItem>
                                         <SelectItem value="admin">Admin</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <Button type="submit" disabled={invitationForm.processing}>
-                                Send invitation
-                            </Button>
+                            <div className="flex justify-end mt-2">
+                                <Button type="submit" disabled={invitationForm.processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
+                                    Send invitation
+                                </Button>
+                            </div>
                         </form>
                     </DialogContent>
                 </Dialog>
             )}
 
             <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Create new workspace</DialogTitle>
-                    </DialogHeader>
-                    <form onSubmit={submit} className="mt-4 grid gap-4">
+                <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
+                    <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
+                        <DialogTitle className="text-base !text-gray-800 !font-normal">Create new workspace</DialogTitle>
+                    </div>
+                    <form onSubmit={submit} className="p-6 grid gap-4 text-left">
                         <div className="grid gap-2">
                             <Label htmlFor="workspace-name">Workspace name</Label>
                             <Input
@@ -445,9 +467,11 @@ function WorkspaceSwitcher({
                             />
                             {errors.name && <div className="text-destructive text-sm">{errors.name}</div>}
                         </div>
-                        <Button type="submit" disabled={processing}>
-                            Create workspace
-                        </Button>
+                        <div className="flex justify-end mt-2">
+                            <Button type="submit" disabled={processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
+                                Create workspace
+                            </Button>
+                        </div>
                     </form>
                 </DialogContent>
             </Dialog>
