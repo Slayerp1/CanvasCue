@@ -39,7 +39,7 @@ class WorkspaceManagementTest extends TestCase
     public function test_owner_cannot_rename_workspace_to_duplicate_owned_name(): void
     {
         $user = User::factory()->create();
-        
+
         $workspace1 = Workspace::factory()->create(['owner_user_id' => $user->id, 'name' => 'Workspace One']);
         $this->addWorkspaceMember($workspace1, $user, WorkspaceMember::ROLE_OWNER);
 

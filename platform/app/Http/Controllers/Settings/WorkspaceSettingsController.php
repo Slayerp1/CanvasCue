@@ -21,7 +21,7 @@ class WorkspaceSettingsController extends Controller
             ->first();
 
         // Fallback to first workspace if session active_workspace_id is not set
-        if (!$membership) {
+        if (! $membership) {
             $membership = $request->user()?->workspaceMemberships()
                 ->with(['workspace.members.user', 'workspace.invitations'])
                 ->oldest('workspace_members.id')

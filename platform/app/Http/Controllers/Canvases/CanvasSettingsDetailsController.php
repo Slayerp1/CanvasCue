@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers\Canvases;
 
+use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
+use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Http\Controllers\Controller;
 use App\Models\Canvas;
 use App\Models\CanvasUserNotification;
 use App\Models\User;
-use App\Domain\Canvases\Services\WebsiteUrlSafety;
-use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +20,7 @@ class CanvasSettingsDetailsController extends Controller
         Gate::forUser($request->user())->authorize('view', $canvas);
 
         $canvas->loadMissing('project.workspace.members.user');
-        
+
         $members = $canvas->project->workspace->members->map(fn ($member) => [
             'id' => $member->user->public_id,
             'name' => $member->user->name,
@@ -64,7 +64,7 @@ class CanvasSettingsDetailsController extends Controller
         $owner = User::where('public_id', $validated['owner_id'])->firstOrFail();
 
         // Check if owner is a member of the workspace
-        if (!$canvas->workspace->hasMember($owner)) {
+        if (! $canvas->workspace->hasMember($owner)) {
             throw ValidationException::withMessages([
                 'owner_id' => 'The selected owner must be a member of the workspace.',
             ]);

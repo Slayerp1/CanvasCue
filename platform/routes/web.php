@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Canvases\CanvasController;
+use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
 use App\Http\Controllers\Canvases\CanvasShareController;
 use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
@@ -12,8 +13,8 @@ use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Workspaces\AcceptWorkspaceInvitationController;
 use App\Http\Controllers\Workspaces\CreateWorkspaceController;
-use App\Http\Controllers\Workspaces\WorkspaceInvitationController;
 use App\Http\Controllers\Workspaces\WorkspaceController;
+use App\Http\Controllers\Workspaces\WorkspaceInvitationController;
 use App\Http\Controllers\Workspaces\WorkspaceSwitchController;
 use App\Http\Controllers\WorkspaceSearchController;
 use App\Models\Canvas;
@@ -96,8 +97,8 @@ Route::middleware(['auth'])->group(function () {
         Route::post('canvases/{canvas:public_id}/versions', [CanvasVersionController::class, 'store'])->name('canvases.versions.store');
 
         // Settings details (tabs)
-        Route::get('canvases/{canvas:public_id}/settings-details', [\App\Http\Controllers\Canvases\CanvasSettingsDetailsController::class, 'getDetails'])->name('canvases.settings-details.get');
-        Route::post('canvases/{canvas:public_id}/settings-details', [\App\Http\Controllers\Canvases\CanvasSettingsDetailsController::class, 'update'])->name('canvases.settings-details.update');
+        Route::get('canvases/{canvas:public_id}/settings-details', [CanvasSettingsDetailsController::class, 'getDetails'])->name('canvases.settings-details.get');
+        Route::post('canvases/{canvas:public_id}/settings-details', [CanvasSettingsDetailsController::class, 'update'])->name('canvases.settings-details.update');
 
         // Export Routes
         Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');

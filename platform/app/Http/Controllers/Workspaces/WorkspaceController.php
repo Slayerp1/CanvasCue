@@ -19,8 +19,8 @@ class WorkspaceController extends Controller
 
         $validated = $request->validate([
             'name' => [
-                'required', 
-                'string', 
+                'required',
+                'string',
                 'max:255',
                 function ($attribute, $value, $fail) use ($request, $workspace) {
                     $exists = Workspace::where('name', $value)
@@ -30,7 +30,7 @@ class WorkspaceController extends Controller
                     if ($exists) {
                         $fail('You already have a workspace with this name.');
                     }
-                }
+                },
             ],
         ]);
 
@@ -65,7 +65,7 @@ class WorkspaceController extends Controller
                 ->where('workspace_id', '!=', $workspace->id)
                 ->oldest('workspace_members.id')
                 ->first();
-            
+
             if ($nextWorkspace) {
                 $request->session()->put('active_workspace_id', $nextWorkspace->workspace_id);
             } else {

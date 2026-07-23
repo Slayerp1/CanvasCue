@@ -1,6 +1,6 @@
+import { FlashToast } from '@/components/flash-toast';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { useState } from 'react';
-import { FlashToast } from '@/components/flash-toast';
 
 interface AppShellProps {
     children: React.ReactNode;

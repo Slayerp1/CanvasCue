@@ -1,6 +1,5 @@
 import { useForm } from '@inertiajs/react';
 import { FormEventHandler, useRef } from 'react';
-import { X } from 'lucide-react';
 
 // Components...
 import InputError from '@/components/input-error';
@@ -10,7 +9,7 @@ import { Label } from '@/components/ui/label';
 
 import HeadingSmall from '@/components/heading-small';
 
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 
 export default function DeleteUser() {
     const passwordInput = useRef<HTMLInputElement>(null);
@@ -45,13 +44,14 @@ export default function DeleteUser() {
                     <DialogTrigger asChild>
                         <Button variant="destructive">Delete account</Button>
                     </DialogTrigger>
-                    <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
-                        <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
-                            <DialogTitle className="text-base !text-gray-800 !font-normal">Delete account</DialogTitle>
+                    <DialogContent className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] overflow-hidden rounded-xl border border-gray-200 bg-white p-0 shadow-xl sm:max-w-[500px]">
+                        <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-t-xl border-b border-gray-200 bg-gray-100 px-6">
+                            <DialogTitle className="text-base !font-normal !text-gray-800">Delete account</DialogTitle>
                         </div>
-                        <form className="p-6 grid gap-4 text-left" onSubmit={deleteUser}>
-                            <p className="text-muted-foreground text-[13px] leading-relaxed mb-2">
-                                Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.
+                        <form className="grid gap-4 p-6 text-left" onSubmit={deleteUser}>
+                            <p className="text-muted-foreground mb-2 text-[13px] leading-relaxed">
+                                Once your account is deleted, all of its resources and data will also be permanently deleted. Please enter your
+                                password to confirm you would like to permanently delete your account.
                             </p>
                             <div className="grid gap-2">
                                 <Label htmlFor="password" className="sr-only">
@@ -72,9 +72,14 @@ export default function DeleteUser() {
                                 <InputError message={errors.password} />
                             </div>
 
-                            <div className="flex justify-end gap-3 mt-2">
+                            <div className="mt-2 flex justify-end gap-3">
                                 <DialogClose asChild>
-                                    <Button type="button" variant="outline" className="h-9 px-4 text-[13px] border-gray-300 font-medium" onClick={closeModal}>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="h-9 border-gray-300 px-4 text-[13px] font-medium"
+                                        onClick={closeModal}
+                                    >
                                         Cancel
                                     </Button>
                                 </DialogClose>

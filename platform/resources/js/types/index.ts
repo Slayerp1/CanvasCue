@@ -63,6 +63,7 @@ export interface Workspace {
     name: string;
     slug: string;
     role: string;
+    plan_code?: string;
 }
 
 export interface Project {

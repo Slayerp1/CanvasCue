@@ -4,9 +4,8 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\Workspace;
-use App\Models\WorkspaceMember;
-use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -24,7 +23,7 @@ class AccountController extends Controller
             ->first();
 
         // Fallback to first workspace if session active_workspace_id is not set
-        if (!$membership) {
+        if (! $membership) {
             $membership = $request->user()?->workspaceMemberships()
                 ->with(['workspace.members.user', 'workspace.invitations'])
                 ->oldest('workspace_members.id')
@@ -57,7 +56,7 @@ class AccountController extends Controller
                 ])->toArray();
 
             $invitationsCount = count($invitations);
-            
+
             // Asset downloads setting stored in Workspace settings array
             $settings = $workspace->settings ?? [];
             $assetDownloadsEnabled = filter_var($settings['asset_downloads_enabled'] ?? true, FILTER_VALIDATE_BOOLEAN);
@@ -81,7 +80,7 @@ class AccountController extends Controller
             ->where('workspace_id', $activeWorkspaceId)
             ->first();
 
-        if (!$membership) {
+        if (! $membership) {
             $membership = $request->user()?->workspaceMemberships()
                 ->oldest('workspace_members.id')
                 ->first();
@@ -96,7 +95,7 @@ class AccountController extends Controller
 
             $settings = $workspace->settings ?? [];
             $settings['asset_downloads_enabled'] = $validated['asset_downloads_enabled'];
-            
+
             $workspace->update([
                 'settings' => $settings,
             ]);

@@ -27,8 +27,8 @@ class CreateWorkspaceController extends Controller
 
         $validated = $request->validate([
             'name' => [
-                'required', 
-                'string', 
+                'required',
+                'string',
                 'max:255',
                 function ($attribute, $value, $fail) use ($request) {
                     $exists = Workspace::where('name', $value)
@@ -37,7 +37,7 @@ class CreateWorkspaceController extends Controller
                     if ($exists) {
                         $fail('You already have a workspace with this name.');
                     }
-                }
+                },
             ],
         ]);
 

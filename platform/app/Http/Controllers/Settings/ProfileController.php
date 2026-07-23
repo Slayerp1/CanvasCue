@@ -64,7 +64,7 @@ class ProfileController extends Controller
         $user = $request->user();
         $oldAvatar = $user->avatar;
         $path = $request->file('avatar')->store('avatars', 'public');
-        $user->update(['avatar' => '/storage/' . $path]);
+        $user->update(['avatar' => '/storage/'.$path]);
 
         if ($oldAvatar) {
             $relativePath = parse_url($oldAvatar, PHP_URL_PATH);

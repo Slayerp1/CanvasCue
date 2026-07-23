@@ -1,21 +1,12 @@
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
-import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useRef, useState } from 'react';
 
 import InputError from '@/components/input-error';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogClose,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -26,7 +17,7 @@ import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { cn } from '@/lib/utils';
-import { Camera, X } from 'lucide-react';
+import { Camera } from 'lucide-react';
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -65,15 +56,19 @@ export default function Profile({
         const file = event.target.files?.[0];
         if (!file) return;
 
-        router.post(route('profile.avatar.update'), {
-            avatar: file,
-        }, {
-            forceFormData: true,
-            preserveScroll: true,
-            onFinish: () => {
-                if (avatarInput.current) avatarInput.current.value = '';
+        router.post(
+            route('profile.avatar.update'),
+            {
+                avatar: file,
             },
-        });
+            {
+                forceFormData: true,
+                preserveScroll: true,
+                onFinish: () => {
+                    if (avatarInput.current) avatarInput.current.value = '';
+                },
+            },
+        );
     };
 
     const submit: FormEventHandler = (e) => {
@@ -162,7 +157,6 @@ export default function Profile({
                             />
                         </SettingsRow>
 
-
                         <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
                             <div>
                                 <Label htmlFor="name">Full name</Label>
@@ -223,7 +217,7 @@ export default function Profile({
                         )}
 
                         {/* Sticky Save changes button */}
-                        <div className="fixed bottom-0 right-0 left-0 md:left-64 bg-white/80 backdrop-blur-md border-t border-gray-200 py-4 px-6 md:px-8 flex justify-end items-center gap-4 z-40 shadow-sm">
+                        <div className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-end gap-4 border-t border-gray-200 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-md md:left-64 md:px-8">
                             <Transition
                                 show={recentlySuccessful}
                                 enter="transition ease-in-out"
@@ -233,12 +227,14 @@ export default function Profile({
                             >
                                 <p className="text-sm text-neutral-600">Saved</p>
                             </Transition>
-                            <Button 
-                                type="submit" 
-                                disabled={processing || !isDirty} 
-                                className={isDirty 
-                                    ? "bg-[#2563ff] hover:bg-[#164ff0] text-white h-9 px-5 text-[13px] font-medium transition-all" 
-                                    : "bg-gray-100 text-gray-400 border border-gray-200 h-9 px-5 text-[13px] font-medium cursor-not-allowed"}
+                            <Button
+                                type="submit"
+                                disabled={processing || !isDirty}
+                                className={
+                                    isDirty
+                                        ? 'h-9 bg-[#2563ff] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
+                                        : 'h-9 cursor-not-allowed border border-gray-200 bg-gray-100 px-5 text-[13px] font-medium text-gray-400'
+                                }
                             >
                                 Save changes
                             </Button>
@@ -321,21 +317,24 @@ function ChangePasswordDialog() {
     };
 
     return (
-        <Dialog open={open} onOpenChange={(val) => {
-            setOpen(val);
-            if (!val) reset();
-        }}>
+        <Dialog
+            open={open}
+            onOpenChange={(val) => {
+                setOpen(val);
+                if (!val) reset();
+            }}
+        >
             <DialogTrigger asChild>
                 <Button type="button" variant="outline">
                     Change password
                 </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
-                <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
-                    <DialogTitle className="text-base !text-gray-800 !font-normal">Change your password</DialogTitle>
+            <DialogContent className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] overflow-hidden rounded-xl border border-gray-200 bg-white p-0 shadow-xl sm:max-w-[500px]">
+                <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-t-xl border-b border-gray-200 bg-gray-100 px-6">
+                    <DialogTitle className="text-base !font-normal !text-gray-800">Change your password</DialogTitle>
                 </div>
-                <form onSubmit={submit} className="p-6 grid gap-4 text-left">
-                    <p className="text-muted-foreground text-[13px] leading-relaxed mb-2">
+                <form onSubmit={submit} className="grid gap-4 p-6 text-left">
+                    <p className="text-muted-foreground mb-2 text-[13px] leading-relaxed">
                         Enter your current password and a new password to update your credentials.
                     </p>
                     <div className="grid gap-2">
@@ -376,13 +375,17 @@ function ChangePasswordDialog() {
                         />
                         <InputError message={errors.password_confirmation} />
                     </div>
-                    <div className="flex justify-end gap-3 mt-2">
+                    <div className="mt-2 flex justify-end gap-3">
                         <DialogClose asChild>
-                            <Button type="button" variant="outline" className="h-9 px-4 text-[13px] border-gray-300 font-medium">
+                            <Button type="button" variant="outline" className="h-9 border-gray-300 px-4 text-[13px] font-medium">
                                 Cancel
                             </Button>
                         </DialogClose>
-                        <Button type="submit" disabled={processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white h-9 px-4 text-[13px] font-medium">
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="h-9 bg-[#2563ff] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
+                        >
                             Save changes
                         </Button>
                     </div>

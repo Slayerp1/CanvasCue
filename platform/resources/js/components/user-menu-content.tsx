@@ -2,7 +2,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { type User } from '@/types';
 import { Link } from '@inertiajs/react';
-import { CircleHelp, LogOut, Settings, UserRound, Briefcase } from 'lucide-react';
+import { Briefcase, CircleHelp, LogOut, Settings, UserRound } from 'lucide-react';
 
 interface UserMenuContentProps {
     user: User;

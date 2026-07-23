@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Settings\AccountController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
+use App\Http\Controllers\Settings\WorkspaceSettingsController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -16,10 +18,10 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/password', [PasswordController::class, 'edit'])->name('password.edit');
     Route::put('settings/password', [PasswordController::class, 'update'])->name('password.update');
 
-    Route::get('settings/account', [\App\Http\Controllers\Settings\AccountController::class, 'edit'])->name('account.edit');
-    Route::post('settings/account/settings', [\App\Http\Controllers\Settings\AccountController::class, 'updateSettings'])->name('account.settings.update');
+    Route::get('settings/account', [AccountController::class, 'edit'])->name('account.edit');
+    Route::post('settings/account/settings', [AccountController::class, 'updateSettings'])->name('account.settings.update');
 
-    Route::get('settings/workspace', [\App\Http\Controllers\Settings\WorkspaceSettingsController::class, 'edit'])->name('workspace.settings.edit');
+    Route::get('settings/workspace', [WorkspaceSettingsController::class, 'edit'])->name('workspace.settings.edit');
 
     Route::get('settings/appearance', function () {
         return Inertia::render('settings/appearance');
