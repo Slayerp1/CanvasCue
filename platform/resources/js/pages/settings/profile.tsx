@@ -1,6 +1,6 @@
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage, router } from '@inertiajs/react';
 import { FormEventHandler, useRef } from 'react';
 
 import InputError from '@/components/input-error';
@@ -60,18 +60,17 @@ export default function Profile({
         ...notificationPreferences,
     });
     const avatarInput = useRef<HTMLInputElement>(null);
-    const avatarForm = useForm<{ avatar: File | null }>({ avatar: null });
 
     const uploadAvatar = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
         if (!file) return;
 
-        avatarForm.setData('avatar', file);
-        avatarForm.post(route('profile.avatar.update'), {
+        router.post(route('profile.avatar.update'), {
+            avatar: file,
+        }, {
             forceFormData: true,
             preserveScroll: true,
             onFinish: () => {
-                avatarForm.reset();
                 if (avatarInput.current) avatarInput.current.value = '';
             },
         });
