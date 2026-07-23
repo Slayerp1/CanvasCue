@@ -33,6 +33,7 @@ class AccountController extends Controller
 
         $workspace = $membership?->workspace;
         $members = [];
+        $invitations = [];
         $invitationsCount = 0;
         $assetDownloadsEnabled = true;
 
@@ -45,7 +46,17 @@ class AccountController extends Controller
                 'avatar' => $m->user->avatar,
             ])->toArray();
 
-            $invitationsCount = $workspace->invitations()->count();
+            $invitations = $workspace->invitations()
+                ->whereNull('revoked_at')
+                ->where('expires_at', '>', now())
+                ->get()
+                ->map(fn ($i) => [
+                    'id' => $i->public_id,
+                    'email' => $i->email,
+                    'role' => $i->role,
+                ])->toArray();
+
+            $invitationsCount = count($invitations);
             
             // Asset downloads setting stored in Workspace settings array
             $settings = $workspace->settings ?? [];
@@ -53,11 +64,10 @@ class AccountController extends Controller
         }
 
         return Inertia::render('settings/account', [
-            'workspaceName' => $workspace?->name ?? 'Your Workspace',
+            'assetDownloadsEnabled' => $assetDownloadsEnabled,
             'members' => $members,
             'invitationsCount' => $invitationsCount,
-            'assetDownloadsEnabled' => $assetDownloadsEnabled,
-            'planCode' => $workspace?->plan_code ?? 'free',
+            'invitations' => $invitations,
         ]);
     }
 

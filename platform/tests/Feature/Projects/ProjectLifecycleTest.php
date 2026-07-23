@@ -175,3 +175,36 @@ test('archived project cannot be updated until restored', function () {
         ->assertForbidden();
 }
 );
+
+test('authorized user can delete a project', function () {
+    [$workspace, $owner] = createProjectLifecycleWorkspace();
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+
+    $this
+        ->actingAs($owner)
+        ->delete(route('projects.destroy', $project->public_id))
+        ->assertRedirect(route('dashboard'));
+
+    $this->assertSoftDeleted($project);
+});
+
+test('outsider cannot delete a project', function () {
+    [$workspace, $user, $owner] = createProjectLifecycleWorkspace();
+    $outsider = createOutsider();
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+
+    $this
+        ->actingAs($outsider)
+        ->delete(route('projects.destroy', $project->public_id))
+        ->assertForbidden();
+
+    $this->assertDatabaseHas('projects', [
+        'id' => $project->id,
+    ]);
+});

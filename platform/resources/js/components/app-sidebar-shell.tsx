@@ -8,8 +8,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { type SharedData } from '@/types';
-import { Link, useForm, usePage } from '@inertiajs/react';
-import { Archive, Bell, ChevronDown, Home, Plus, Search, X } from 'lucide-react';
+import { Link, router, useForm, usePage } from '@inertiajs/react';
+import { Archive, ArrowUpDown, Bell, ChevronDown, Folder, Home, Plus, Search, X } from 'lucide-react';
 import { FormEventHandler, ReactNode, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
@@ -19,7 +19,15 @@ export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'arch
 interface AppSidebarShellProps {
     activePage: AppSidebarActivePage;
     children: ReactNode;
-    projects?: Array<{ id: string; name: string; color: string | null; archivedAt: string | null }>;
+    projects?: Array<{
+        id: string;
+        name: string;
+        color: string | null;
+        archivedAt: string | null;
+        visibility: string;
+        createdAt: string | null;
+        canvasCount?: number;
+    }>;
     /** Optional: fill whole viewport height (default true) */
     fullHeight?: boolean;
 }
@@ -29,7 +37,61 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
     const [createProjectOpen, setCreateProjectOpen] = useState(false);
+    const [sortBy, setSortBy] = useState<'name' | 'visibility' | 'newest' | 'oldest'>('name');
+    const [isCreatingProjectInline, setIsCreatingProjectInline] = useState(false);
+    const [newProjectName, setNewProjectName] = useState('New project');
+    const [isInlineSubmitting, setIsInlineSubmitting] = useState(false);
+    const [projectToDelete, setProjectToDelete] = useState<any | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const projectForm = useForm({ name: '', description: '' });
+
+    const handleInlineSubmit = () => {
+        if (!currentWorkspace || isInlineSubmitting) return;
+
+        const trimmedName = newProjectName.trim();
+        if (!trimmedName) {
+            setIsCreatingProjectInline(false);
+            return;
+        }
+
+        setIsInlineSubmitting(true);
+
+        router.post(
+            route('workspaces.projects.store', currentWorkspace.id),
+            { name: trimmedName, description: '' },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsCreatingProjectInline(false);
+                    setIsInlineSubmitting(false);
+                    setNewProjectName('New project');
+                },
+                onError: () => {
+                    setIsInlineSubmitting(false);
+                }
+            }
+        );
+    };
+
+    const sortedProjects = [...projects].sort((a, b) => {
+        if (sortBy === 'name') {
+            return a.name.localeCompare(b.name);
+        }
+        if (sortBy === 'visibility') {
+            return (a.visibility || '').localeCompare(b.visibility || '');
+        }
+        if (sortBy === 'newest') {
+            const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return timeB - timeA;
+        }
+        if (sortBy === 'oldest') {
+            const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+            const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+            return timeA - timeB;
+        }
+        return 0;
+    });
 
     const createProject: FormEventHandler = (event) => {
         event.preventDefault();
@@ -68,15 +130,15 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
     ];
 
     return (
-        <div className={`flex bg-white font-sans text-[#262626] ${fullHeight ? 'min-h-screen' : ''}`}>
+        <div className={`flex bg-white font-sans text-[#262626] ${fullHeight ? 'h-screen w-screen overflow-hidden' : ''}`}>
             {/* Sidebar */}
             <aside
                 className={`flex shrink-0 flex-col border-r border-[#dedbd8] bg-[#f7f6f5] transition-all duration-300 ${
                     isSidebarOpen ? 'w-[280px]' : 'w-[64px]'
-                } ${fullHeight ? 'min-h-screen' : 'self-stretch'}`}
+                } ${fullHeight ? 'h-screen' : 'self-stretch'}`}
             >
                 {/* Header */}
-                <div className={`flex items-center py-5 ${isSidebarOpen ? 'justify-between px-5' : 'justify-center'}`}>
+                <div className={`flex items-center py-5 ${isSidebarOpen ? 'justify-between pl-[26px] pr-[22px]' : 'justify-center'}`}>
                     {isSidebarOpen && (
                         <Link
                             href={route('dashboard')}
@@ -107,8 +169,6 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     </button>
                 </div>
 
-                {/* Active workspace */}
-                {isSidebarOpen && <WorkspaceSwitcher currentWorkspace={currentWorkspace} workspaces={auth.workspaces ?? []} />}
 
                 {/* Main Nav */}
                 <nav className={`mt-2 grid gap-0.5 text-sm ${isSidebarOpen ? 'px-3' : 'px-2'}`} aria-label="Main navigation">
@@ -127,11 +187,11 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     <button
                         type="button"
                         onClick={() => setCommandPaletteOpen(true)}
-                        className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[#4b4642] transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center' : ''}`}
+                        className="text-gray-700 hover:bg-gray-150 hover:text-gray-800 hover:no-underline relative w-full flex items-center cursor-pointer px-3.5 py-2 text-left text-sm font-medium break-words border-none rounded transition ease-in-out duration-100 focus:bg-gray-200 active:bg-gray-200 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-blue-700"
                         title={!isSidebarOpen ? 'Search (⌘K)' : undefined}
                         aria-label="Open search"
                     >
-                        <Search className="size-5 shrink-0" />
+                        <Search className="size-[18px] shrink-0 mr-3 text-gray-500" />
                         {isSidebarOpen && (
                             <>
                                 <span>Search</span>
@@ -145,44 +205,214 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
 
                 {/* Projects */}
                 {isSidebarOpen && (
-                    <div className="mt-8 flex-1 overflow-y-auto px-5">
-                        <div className="flex items-center justify-between text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">
+                    <div className="mt-2 flex-1 overflow-y-auto px-3">
+                        <div className="flex items-center justify-between uppercase text-xs text-gray-700 font-semibold mb-0.5 pl-3.5 pr-1">
                             <span>Projects</span>
-                            <button
-                                type="button"
-                                data-testid="create-project-button"
-                                onMouseDown={(event) => {
-                                    event.preventDefault();
-                                    setCreateProjectOpen(true);
-                                }}
-                                onClick={(event) => {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    setCreateProjectOpen(true);
-                                }}
-                                className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
-                                aria-label="Create project"
-                            >
-                                <Plus className="size-3.5" />
-                            </button>
+                            <div className="flex items-center gap-1 normal-case">
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button
+                                            type="button"
+                                            className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white text-gray-500 hover:text-gray-800 focus:outline-none"
+                                            aria-label="Sort projects"
+                                        >
+                                            <ArrowUpDown className="size-3.5" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="w-40 rounded-lg bg-white p-1 text-[#262626] shadow-md border border-gray-200 z-[99]">
+                                        <DropdownMenuItem
+                                            onSelect={() => setSortBy('name')}
+                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between focus:bg-gray-100"
+                                        >
+                                            <span>By name</span>
+                                            {sortBy === 'name' && <span className="text-blue-600 font-bold">✓</span>}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onSelect={() => setSortBy('visibility')}
+                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between focus:bg-gray-100"
+                                        >
+                                            <span>By visibility</span>
+                                            {sortBy === 'visibility' && <span className="text-blue-600 font-bold">✓</span>}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onSelect={() => setSortBy('newest')}
+                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between focus:bg-gray-100"
+                                        >
+                                            <span>Newest first</span>
+                                            {sortBy === 'newest' && <span className="text-blue-600 font-bold">✓</span>}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem
+                                            onSelect={() => setSortBy('oldest')}
+                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between focus:bg-gray-100"
+                                        >
+                                            <span>Oldest first</span>
+                                            {sortBy === 'oldest' && <span className="text-blue-600 font-bold">✓</span>}
+                                        </DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+
+                                <button
+                                    type="button"
+                                    data-testid="create-project-button"
+                                    onMouseDown={(event) => {
+                                        event.preventDefault();
+                                        setIsCreatingProjectInline(true);
+                                    }}
+                                    onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        setIsCreatingProjectInline(true);
+                                    }}
+                                    className="grid size-6 place-items-center rounded-md transition-colors hover:bg-white text-gray-500 hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                                    aria-label="Create project"
+                                >
+                                    <Plus className="size-3.5" />
+                                </button>
+                            </div>
                         </div>
 
-                        {projects.length > 0 ? (
+                        {(sortedProjects.length > 0 || isCreatingProjectInline) ? (
                             <nav className="mt-3 grid gap-1" aria-label="Projects">
-                                {projects.map((project) => (
-                                    <Link
-                                        key={project.id}
-                                        href={route('projects.show', project.id)}
-                                        className="flex items-center gap-2 rounded-md px-2 py-2 text-[13px] text-[#4b4642] transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
-                                    >
-                                        <span
-                                            className="size-2 shrink-0 rounded-full"
-                                            style={{ backgroundColor: project.color ?? '#2563ff' }}
-                                            aria-hidden="true"
+                                {isCreatingProjectInline && (
+                                    <div className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-xs">
+                                        <Folder className="size-4 shrink-0 text-gray-500 mr-1" />
+                                        <input
+                                            type="text"
+                                            value={newProjectName}
+                                            onChange={(e) => setNewProjectName(e.target.value)}
+                                            autoFocus
+                                            onFocus={(e) => e.target.select()}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    handleInlineSubmit();
+                                                } else if (e.key === 'Escape') {
+                                                    setIsCreatingProjectInline(false);
+                                                }
+                                            }}
+                                            onBlur={handleInlineSubmit}
+                                            disabled={isInlineSubmitting}
+                                            className="w-full bg-white px-2 py-1 text-sm border border-[#2563ff] rounded outline-none focus:ring-1 focus:ring-[#2563ff]"
                                         />
-                                        <span className="truncate">{project.name}</span>
-                                    </Link>
-                                ))}
+                                    </div>
+                                )}
+                                {sortedProjects.map((project) => {
+                                    const isProjectActive = route().current('projects.show') && route().params.project === project.id;
+                                    return (
+                                        <div
+                                            key={project.id}
+                                            className={`group relative w-full flex items-center justify-between rounded transition ease-in-out duration-100 ${
+                                                isProjectActive ? 'bg-gray-200 text-gray-800 font-semibold' : 'text-gray-700 hover:bg-gray-150 hover:text-gray-800'
+                                            }`}
+                                        >
+                                            <Link
+                                                href={route('projects.show', project.id)}
+                                                className="flex-1 flex items-center min-w-0 px-3.5 py-2 text-left text-sm"
+                                            >
+                                                <svg
+                                                    stroke="currentColor"
+                                                    fill="currentColor"
+                                                    strokeWidth="2"
+                                                    viewBox="0 0 256 256"
+                                                    aria-hidden="true"
+                                                    className={`size-4 shrink-0 mr-2 ${isProjectActive ? 'text-gray-800' : 'text-gray-500'}`}
+                                                    xmlns="http://www.w3.org/2000/svg"
+                                                >
+                                                    <path d="M214.61,198.62a32,32,0,1,0-45.23,0,40,40,0,0,0-17.11,23.32,8,8,0,0,0,5.67,9.79A8.15,8.15,0,0,0,160,232a8,8,0,0,0,7.73-5.95C170.56,215.42,180.54,208,192,208s21.44,7.42,24.27,18.05a8,8,0,1,0,15.46-4.11A40,40,0,0,0,214.61,198.62ZM192,160a16,16,0,1,1-16,16A16,16,0,0,1,192,160Zm40-72v32a8,8,0,0,1-16,0V88H130.67a16.12,16.12,0,0,1-9.6-3.2L93.33,64H40V200h80a8,8,0,0,1,0,16H40a16,16,0,0,1-16-16V64A16,16,0,0,1,40,48H93.33a16.12,16.12,0,0,1,9.6,3.2L130.67,72H216A16,16,0,0,1,232,88Z" />
+                                                </svg>
+                                                <span className="truncate inline-block mr-1">{project.name}</span>
+                                                <span className="text-gray-500 font-normal whitespace-nowrap text-xs">({project.canvasCount ?? 0})</span>
+                                            </Link>
+
+                                            {/* Actions: visible on hover */}
+                                            <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-0.5 pr-2">
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            className="grid size-6 place-items-center rounded hover:bg-gray-300 text-gray-500 hover:text-gray-800 focus:outline-none"
+                                                            aria-label="More actions"
+                                                        >
+                                                            <svg
+                                                                stroke="currentColor"
+                                                                fill="none"
+                                                                strokeWidth="2"
+                                                                viewBox="0 0 24 24"
+                                                                strokeLinecap="round"
+                                                                strokeLinejoin="round"
+                                                                className="size-3.5"
+                                                                xmlns="http://www.w3.org/2000/svg"
+                                                            >
+                                                                <circle cx="12" cy="12" r="1"></circle>
+                                                                <circle cx="19" cy="12" r="1"></circle>
+                                                                <circle cx="5" cy="12" r="1"></circle>
+                                                            </svg>
+                                                        </button>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="end" className="w-48 rounded-lg bg-white p-1 text-[#262626] shadow-md border border-gray-200 z-[99]">
+                                                        <DropdownMenuItem
+                                                            onSelect={() => {
+                                                                router.visit(route('projects.show', project.id));
+                                                            }}
+                                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between focus:bg-gray-100"
+                                                        >
+                                                            <span className="flex items-center gap-2">
+                                                                <svg stroke="currentColor" fill="none" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 text-gray-500" xmlns="http://www.w3.org/2000/svg">
+                                                                    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.1a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+                                                                    <circle cx="12" cy="12" r="3" />
+                                                                </svg>
+                                                                Project settings
+                                                            </span>
+                                                            <span className="text-[10px] text-gray-600 font-sans border border-gray-300 px-1.5 py-0.5 rounded bg-gray-50 font-medium shadow-[inset_0_-1px_0_rgba(0,0,0,0.15)]">S</span>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onSelect={() => {
+                                                                router.post(route('projects.archive', project.id), {}, { preserveScroll: true });
+                                                            }}
+                                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between focus:bg-gray-100"
+                                                        >
+                                                            <span className="flex items-center gap-2">
+                                                                <svg stroke="currentColor" fill="none" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 text-gray-500" xmlns="http://www.w3.org/2000/svg">
+                                                                    <rect width="20" height="5" x="2" y="3" rx="1" />
+                                                                    <path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8" />
+                                                                    <path d="M10 12h4" />
+                                                                </svg>
+                                                                Archive project
+                                                            </span>
+                                                            <span className="text-[10px] text-gray-600 font-sans border border-gray-300 px-1.5 py-0.5 rounded bg-gray-50 font-medium shadow-[inset_0_-1px_0_rgba(0,0,0,0.15)]">A</span>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onSelect={() => {
+                                                                setProjectToDelete(project);
+                                                            }}
+                                                            className="cursor-pointer rounded px-2.5 py-1.5 text-xs font-medium flex items-center justify-between text-red-600 focus:bg-red-50 focus:text-red-600"
+                                                        >
+                                                            <span className="flex items-center gap-2">
+                                                                <svg stroke="currentColor" fill="none" strokeWidth="2" viewBox="0 0 24 24" strokeLinecap="round" strokeLinejoin="round" className="size-3.5 text-red-600" xmlns="http://www.w3.org/2000/svg">
+                                                                    <path d="M3 6h18" />
+                                                                    <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+                                                                    <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+                                                                </svg>
+                                                                Delete project
+                                                            </span>
+                                                            <span className="text-[10px] text-gray-600 font-sans border border-gray-300 px-1.5 py-0.5 rounded bg-gray-50 font-medium shadow-[inset_0_-1px_0_rgba(0,0,0,0.15)]">⌘⌫</span>
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        router.visit(route('projects.show', project.id));
+                                                    }}
+                                                    className="grid size-6 place-items-center rounded hover:bg-gray-300 text-gray-500 hover:text-gray-800 focus:outline-none"
+                                                    aria-label="Add sub-project"
+                                                >
+                                                    <Plus className="size-3" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </nav>
                         ) : (
                             <div className="mt-10 text-center text-[#6f6964]">
@@ -326,158 +556,53 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     </section>
                 </div>
             )}
-        </div>
-    );
-}
 
-function WorkspaceSwitcher({
-    currentWorkspace,
-    workspaces,
-}: {
-    currentWorkspace: SharedData['currentWorkspace'];
-    workspaces: NonNullable<SharedData['auth']['workspaces']>;
-}) {
-    const [createOpen, setCreateOpen] = useState(false);
-    const [inviteOpen, setInviteOpen] = useState(false);
-    const { data, setData, post, processing, errors, reset } = useForm({ name: '' });
-    const invitationForm = useForm({ email: '', role: 'member' });
-
-    const submit: FormEventHandler = (event) => {
-        event.preventDefault();
-        post(route('workspaces.store'), {
-            onSuccess: () => {
-                setCreateOpen(false);
-                reset();
-            },
-        });
-    };
-
-    const invite: FormEventHandler = (event) => {
-        event.preventDefault();
-        if (!currentWorkspace) return;
-        invitationForm.post(`/workspaces/${currentWorkspace.id}/invitations`, {
-            onSuccess: () => {
-                setInviteOpen(false);
-                invitationForm.reset();
-            },
-        });
-    };
-
-    const canManageInvitations = currentWorkspace?.role === 'owner' || currentWorkspace?.role === 'admin';
-
-    return (
-        <div className="mx-4 mt-2 rounded-lg border border-[#dedbd8] bg-white p-3">
-            <div className="mb-1 text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">Workspace</div>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <button
-                        type="button"
-                        className="flex w-full items-center justify-between gap-2 rounded-md px-1 py-1 text-left text-sm font-medium hover:bg-[#f7f6f5]"
-                        aria-label="Select workspace"
-                    >
-                        <span className="min-w-0 truncate">{currentWorkspace?.name ?? 'Select workspace'}</span>
-                        <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
-                    </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-64 rounded-xl border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg">
-                    {workspaces.map((workspace) => (
-                        <DropdownMenuItem key={workspace.id} asChild className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] font-medium text-[#111] focus:bg-gray-100">
-                            <Link href={`/workspaces/${workspace.id}/switch`} method="post" as="button" className="w-full text-left flex items-center justify-between">
-                                <span className="truncate">{workspace.name}</span>
-                                {currentWorkspace?.id === workspace.id && (
-                                    <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded font-normal shrink-0">Current</span>
-                                )}
-                            </Link>
-                        </DropdownMenuItem>
-                    ))}
-                    <DropdownMenuSeparator className="my-1 bg-gray-100" />
-                    <DropdownMenuItem 
-                        onSelect={() => setCreateOpen(true)}
-                        className="cursor-pointer rounded-md px-2.5 py-2 text-[13px] font-semibold text-[#2563ff] focus:bg-blue-50 focus:text-[#164ff0] flex items-center gap-2"
-                    >
-                        <Plus className="size-4" /> Create new workspace
-                    </DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            {currentWorkspace && <div className="mt-1.5 text-xs text-[#8c8782] capitalize font-medium">{currentWorkspace.role}</div>}
-
-            {canManageInvitations && (
-                <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-                    <DialogTrigger asChild>
+            <Dialog open={!!projectToDelete} onOpenChange={(open) => !open && setProjectToDelete(null)}>
+                <DialogContent className="max-w-[420px] bg-white rounded-xl border border-gray-200 p-0 overflow-hidden shadow-xl">
+                    <DialogHeader className="flex flex-row items-center justify-between border-b border-[#ece8e4] px-6 py-4">
+                        <DialogTitle className="text-[16px] font-semibold text-[#111]">Delete project</DialogTitle>
+                    </DialogHeader>
+                    <div className="px-5 pb-5  pt-2.5 text-sm text-[#444] border-b border-[#ece8e4]">
+                        Do you really want to delete <span className="font-semibold text-gray-900">{projectToDelete?.name}</span>?
+                    </div>
+                    <div className="flex justify-end gap-2 px-6 pb-3 bg-gray-50/50">
+                        <DialogClose asChild>
+                            <button
+                                type="button"
+                                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 focus:outline-none"
+                            >
+                                Cancel
+                            </button>
+                        </DialogClose>
                         <button
                             type="button"
-                            className="mt-3 w-full rounded-md border border-[#d7d2ce] px-2 py-1.5 text-left text-xs font-medium hover:bg-[#f7f6f5]"
+                            disabled={isDeleting}
+                            onClick={() => {
+                                if (projectToDelete) {
+                                    setIsDeleting(true);
+                                    router.delete(route('projects.destroy', projectToDelete.id), {
+                                        preserveScroll: true,
+                                        onSuccess: () => {
+                                            setProjectToDelete(null);
+                                            setIsDeleting(false);
+                                        },
+                                        onError: () => {
+                                            setIsDeleting(false);
+                                        },
+                                    });
+                                }
+                            }}
+                            className="px-4 py-2 text-sm font-medium text-white bg-[#2563ff] hover:bg-[#1d4ed8] rounded-md focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            Invite member
+                            {isDeleting ? 'Deleting...' : 'Delete'}
                         </button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
-                        <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
-                            <DialogTitle className="text-base !text-gray-800 !font-normal">Invite workspace member</DialogTitle>
-                        </div>
-                        <form onSubmit={invite} className="p-6 grid gap-4 text-left">
-                            <div className="grid gap-2">
-                                <Label htmlFor="invitation-email">Email address</Label>
-                                <Input
-                                    id="invitation-email"
-                                    type="email"
-                                    value={invitationForm.data.email}
-                                    onChange={(event) => invitationForm.setData('email', event.target.value)}
-                                    disabled={invitationForm.processing}
-                                    required
-                                />
-                                {invitationForm.errors.email && <div className="text-destructive text-sm">{invitationForm.errors.email}</div>}
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="invitation-role">Role</Label>
-                                <Select value={invitationForm.data.role} onValueChange={(role) => invitationForm.setData('role', role)}>
-                                    <SelectTrigger id="invitation-role">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent className="bg-white">
-                                        <SelectItem value="member">Member</SelectItem>
-                                        <SelectItem value="admin">Admin</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="flex justify-end mt-2">
-                                <Button type="submit" disabled={invitationForm.processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
-                                    Send invitation
-                                </Button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog>
-            )}
-
-            <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-                <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
-                    <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
-                        <DialogTitle className="text-base !text-gray-800 !font-normal">Create new workspace</DialogTitle>
                     </div>
-                    <form onSubmit={submit} className="p-6 grid gap-4 text-left">
-                        <div className="grid gap-2">
-                            <Label htmlFor="workspace-name">Workspace name</Label>
-                            <Input
-                                id="workspace-name"
-                                value={data.name}
-                                onChange={(event) => setData('name', event.target.value)}
-                                disabled={processing}
-                                autoFocus
-                            />
-                            {errors.name && <div className="text-destructive text-sm">{errors.name}</div>}
-                        </div>
-                        <div className="flex justify-end mt-2">
-                            <Button type="submit" disabled={processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
-                                Create workspace
-                            </Button>
-                        </div>
-                    </form>
                 </DialogContent>
             </Dialog>
         </div>
     );
 }
+
 
 // ── Internal sub-components ──────────────────────────────────────────────────
 
@@ -507,12 +632,12 @@ function SidebarNavItem({
     return (
         <Link
             href={href}
-            className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${
-                active ? 'bg-[#e9e7e5] font-semibold text-[#111]' : 'text-[#4b4642] hover:bg-white'
-            } ${!isSidebarOpen ? 'justify-center' : ''}`}
+            className={`hover:bg-gray-150 hover:text-gray-800 hover:no-underline relative w-full flex items-center cursor-pointer px-3.5 py-2 text-left text-sm font-medium break-words border-none rounded transition ease-in-out duration-100 focus:bg-gray-200 active:bg-gray-200 focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-blue-700 ${
+                active ? 'bg-gray-200 text-gray-800 font-semibold' : 'text-gray-700'
+            }`}
             title={!isSidebarOpen ? label : undefined}
         >
-            <Icon className={`size-5 shrink-0 ${active ? 'text-[#111]' : 'text-[#6f6964]'}`} />
+            <Icon className={`size-[18px] shrink-0 mr-3 ${active ? 'text-gray-800' : 'text-gray-500'}`} />
             {isSidebarOpen && <span>{label}</span>}
             {isSidebarOpen && badge > 0 && (
                 <span className="ml-auto rounded-full bg-[#2563ff] px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>

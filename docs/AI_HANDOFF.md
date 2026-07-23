@@ -1,22 +1,31 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-07-22 Asia/Kolkata
-**Repository:** `/Users/chetandhargalkar/Documents/CanvasCue`
+**Last updated:** 2026-07-23 Asia/Kolkata
+**Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
 
-Phase 1 through Phase 4 are implemented and verified. Targeted dead-code cleanup removed console-only dashboard callbacks, permanently disabled markup, unused review helpers/state, an unreferenced canvas-actions component, and third-party mock thumbnail URLs while retaining reusable mock types and scaffolding.
+Phase 1 workspace, team, settings, and invitation management features are fully implemented and verified:
+- Added workspaces list with inline Rename and Delete options (preventing deletion of the last remaining workspace).
+- Enforced a strict maximum of 5 owned workspaces per user.
+- Re-architected team invitations to be handled inline directly on the Account settings page (instead of a sidebar button or dialog).
+- Increased the Free plan limit to 10 users to support robust user-invitation testing.
+- Added full listing of pending invitations with initials avatars, "Pending invitation" badges, role displays, and "Revoke" options.
 
 ## Active phase/issue
 
-Phase 5 — Real-time collaboration is next. Phase 4 comment threads, replies, triage, labels, filtering, sorting, and orphan diagnostics are complete.
+Phase 1 settings, workspaces list, limits, and inline invitation flows are complete. Ready for subsequent Phase integration.
 
 ## Files changed
 
-Current continuation changed `implementation_plan.md`, the Phase 4 review surface, comment persistence/triage behavior, labels migration, local renderer documentation, review E2E coverage, and the profile/account settings experience. The Playwright worker remains under `services/renderer/`.
-
-Phase 1 implementation spans workspace controllers, middleware, invitation model/policy/mail/migration, onboarding UI, workspace tests, existing tenant-aware controllers/models/pages, API documentation, and project status documentation. See `git show --stat` for the complete committed file list.
+- `app/Http/Controllers/Workspaces/WorkspaceController.php`: Handles workspace list, rename, and deletion.
+- `app/Http/Controllers/Workspaces/CreateWorkspaceController.php`: Limits workspace ownership count.
+- `app/Http/Controllers/Settings/AccountController.php`: Queries and exposes members and pending invitations to settings.
+- `resources/js/pages/settings/account.tsx`: Displays inline invite form, pending invitations list, and revoke buttons.
+- `resources/js/pages/settings/workspace.tsx`: Refactored to hold clean workspace management listings.
+- `resources/js/components/app-sidebar.tsx`: Cleaned up to remove redundant sidebar triggers/components.
+- `tests/Feature/Workspaces/WorkspaceManagementTest.php`: Tests rename, delete limits, and workspace capacity.
 
 ## Migrations added
 
@@ -25,46 +34,31 @@ Phase 1 implementation spans workspace controllers, middleware, invitation model
 
 ## API changes
 
-- Workspace switching, workspace creation, onboarding, invitation creation, and invitation acceptance flows are documented and routed.
-- OpenAPI workspace invitation role definitions match the implemented workspace roles.
-- Canvas creation is routed through project-scoped canvas creation with archive/restore and internal renderer job endpoints documented.
+- Added `DELETE /workspaces/{workspace:public_id}/invitations/{invitation:public_id}` for revoking invitations.
+- Added `POST /workspaces/{workspace:public_id}/invitations` for inline workspace invitations.
 
 ## Security/authorization behavior
 
-- Invitation tokens are stored and verified as cryptographic hashes.
-- Workspace membership and active-workspace access are enforced server-side.
-- Cross-workspace reads and mutations are covered by negative tests and return authorization failures.
-- The reviewer role remains project/canvas-scoped and is not a workspace invitation role.
+- Limits workspace ownership counts at the database/policy layer.
+- Enforces proper authorization checks for deleting workspaces and revoking invitations.
+- Workspace invitations are securely bound and hashed.
 
 ## Tests run and results
 
-- `./vendor/bin/pint --test` — passed previously
-- `php artisan test` — 225 tests passed, 1,182 assertions previously
-- `npm run format:check` — passed after cleanup
-- `npx tsc --noEmit` — passed after cleanup
-- `npm run build` — passed after cleanup
-- `npm run lint -- --no-fix` — still reports 11 unrelated errors and 1 warning in existing files
-- `npm run test:e2e:review-fixtures` — 3 tests passed
-- `npx playwright test tests/e2e/laravel-review.spec.ts` — 2 tests passed
-- `php artisan migrate --force` — labels migration applied
-- `git diff --check` — passed
-- `RENDERER_API_TOKEN=test-token npm test` — 4 tests passed
-- `npm run build` from `services/renderer` — passed
-- MySQL migration fresh, rollback, and re-run — passed
-- Settings feature tests — 9 passed, 34 assertions
-- `npm run build` after settings changes — passed
+- `php artisan test` — 234 tests passed, 1216 assertions.
+- `npm run build` — compiled successfully.
 
 ## Manual checks
 
-Local MySQL, Redis, Mailpit, queue, Reverb, renderer, and review-fixture setup has reproducible documentation. Generated renderer dependencies, build output, and environment files are ignored and are not committed.
+- Verified the inline invitation form, pending invitations list, and revoke flow function seamlessly.
 
 ## Known limitations
 
-Phase 4 does not include realtime collaboration, guest sharing, browser-extension fallback, or arbitrary proxying. Profile image upload and OAuth integration are also deferred.
+- Real-time collaboration features are deferred to Phase 5.
 
 ## Next recommended issue
 
-Begin Phase 5 with Laravel Reverb/Echo channel authorization and reliable reconnect behavior. Do not enable arbitrary proxying or browser-extension fallback.
+Proceed with the next planned items in Phase 2 or Phase 3 (e.g. Canvas Dashboard, URL safety validation, or renderer jobs).
 
 ## Required handoff format
 

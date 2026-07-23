@@ -13,6 +13,7 @@ use App\Http\Controllers\Projects\ProjectController;
 use App\Http\Controllers\Workspaces\AcceptWorkspaceInvitationController;
 use App\Http\Controllers\Workspaces\CreateWorkspaceController;
 use App\Http\Controllers\Workspaces\WorkspaceInvitationController;
+use App\Http\Controllers\Workspaces\WorkspaceController;
 use App\Http\Controllers\Workspaces\WorkspaceSwitchController;
 use App\Http\Controllers\WorkspaceSearchController;
 use App\Models\Canvas;
@@ -35,6 +36,8 @@ Route::middleware(['auth'])->group(function () {
     })->name('workspaces.onboarding');
 
     Route::post('workspaces', [CreateWorkspaceController::class, 'store'])->name('workspaces.store');
+    Route::put('workspaces/{workspace:public_id}', [WorkspaceController::class, 'update'])->name('workspaces.update');
+    Route::delete('workspaces/{workspace:public_id}', [WorkspaceController::class, 'destroy'])->name('workspaces.destroy');
     Route::post('workspaces/{workspace:public_id}/switch', WorkspaceSwitchController::class)->name('workspaces.switch');
 
     Route::middleware(['active_workspace'])->group(function () {
@@ -78,6 +81,7 @@ Route::middleware(['auth'])->group(function () {
         Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
         Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
         Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
+        Route::delete('projects/{project:public_id}', [ProjectController::class, 'destroy'])->name('projects.destroy');
 
         // Canvas Sharing & Approvals
         Route::post('canvases/{canvas:public_id}/settings', [CanvasShareController::class, 'updateSettings'])->name('canvases.settings.update');

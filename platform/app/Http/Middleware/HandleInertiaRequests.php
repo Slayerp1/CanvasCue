@@ -43,12 +43,14 @@ class HandleInertiaRequests extends Middleware
             return parent::share($request);
         }
 
-        $workspaces = $memberships->map(fn ($m) => [
-            'id' => $m->workspace->public_id,
-            'name' => $m->workspace->name,
-            'slug' => $m->workspace->slug,
-            'role' => $m->role,
-        ])->toArray();
+        $workspaces = $memberships
+            ->filter(fn ($m) => $m->workspace !== null)
+            ->map(fn ($m) => [
+                'id' => $m->workspace->public_id,
+                'name' => $m->workspace->name,
+                'slug' => $m->workspace->slug,
+                'role' => $m->role,
+            ])->values()->toArray();
 
         return array_merge(parent::share($request), [
             'name' => config('app.name'),

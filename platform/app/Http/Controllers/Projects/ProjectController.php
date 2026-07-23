@@ -104,4 +104,14 @@ class ProjectController extends Controller
 
         return to_route('dashboard')->with('status', 'project-restored');
     }
+
+    public function destroy(Request $request, Project $project): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('delete', $project);
+
+        $name = $project->name;
+        $project->delete();
+
+        return to_route('dashboard')->with('success', "Successfully deleted project: {$name}");
+    }
 }

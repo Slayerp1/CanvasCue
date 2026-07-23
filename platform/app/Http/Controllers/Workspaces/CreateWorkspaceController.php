@@ -17,6 +17,14 @@ class CreateWorkspaceController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        $ownedWorkspacesCount = Workspace::where('owner_user_id', $user->id)->count();
+        if ($ownedWorkspacesCount >= 5) {
+            return redirect()->back()->withErrors([
+                'name' => 'You cannot own more than 5 workspaces.',
+            ]);
+        }
+
         $validated = $request->validate([
             'name' => [
                 'required', 

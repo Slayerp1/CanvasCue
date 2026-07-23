@@ -1,4 +1,3 @@
-import HeadingSmall from '@/components/heading-small';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
@@ -10,11 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { type BreadcrumbItem, type SharedData } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage, router } from '@inertiajs/react';
 import { useState, FormEventHandler } from 'react';
-import { avatarColor, avatarInitials } from '@/lib/avatar';
-import { AlertCircle, X } from 'lucide-react';
 import { Transition } from '@headlessui/react';
+import { avatarColor, avatarInitials } from '@/lib/avatar';
+import { AlertTriangle } from 'lucide-react';
+
 const breadcrumbs: BreadcrumbItem[] = [{ title: 'Account settings', href: '/settings/account' }];
 
 interface Member {
@@ -25,26 +25,27 @@ interface Member {
     avatar?: string;
 }
 
+interface Invitation {
+    id: string;
+    email: string;
+    role: string;
+}
+
 interface AccountProps {
-    workspaceName: string;
-    members: Member[];
-    invitationsCount: number;
-    assetDownloadsEnabled: boolean;
-    planCode: string;
+    assetDownloadsEnabled?: boolean;
+    members?: Member[];
+    invitationsCount?: number;
+    invitations?: Invitation[];
 }
 
 export default function Account({
-    workspaceName,
+    assetDownloadsEnabled = true,
     members = [],
     invitationsCount = 0,
-    assetDownloadsEnabled = true,
-    planCode = 'free',
+    invitations = [],
 }: AccountProps) {
-    const { auth, currentWorkspace } = usePage<SharedData>().props;
-    const [inviteOpen, setInviteOpen] = useState(false);
-    const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
+    const { currentWorkspace } = usePage<SharedData>().props;
     const invitationForm = useForm({ email: '', role: 'member' });
-    const workspaceForm = useForm({ name: '' });
 
     const { data, setData, post, processing, recentlySuccessful, isDirty } = useForm({
         asset_downloads_enabled: assetDownloadsEnabled,
@@ -62,13 +63,16 @@ export default function Account({
         if (!currentWorkspace) return;
         invitationForm.post(`/workspaces/${currentWorkspace.id}/invitations`, {
             onSuccess: () => {
-                setInviteOpen(false);
                 invitationForm.reset();
             },
         });
     };
 
     const canManageInvitations = currentWorkspace?.role === 'owner' || currentWorkspace?.role === 'admin';
+    
+    // Check if free plan limit reached (max 10 users)
+    const isFreePlan = !currentWorkspace?.plan_code || currentWorkspace.plan_code === 'free';
+    const noInvitesLeft = isFreePlan && (members.length + invitationsCount >= 10);
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -79,6 +83,9 @@ export default function Account({
                     {/* Header */}
                     <div className="pb-6">
                         <h2 className="text-[20px] font-semibold text-[#111]">Account settings</h2>
+                        <p className="text-muted-foreground mt-1 text-[13px]">
+                            Manage your general account settings, preferences, and team.
+                        </p>
                     </div>
                     
                     <Separator />
@@ -112,61 +119,57 @@ export default function Account({
                         <div>
                             <Label className="settings-section-title">Invite team members</Label>
                             <p className="text-muted-foreground mt-1 text-[13px] leading-relaxed">
-                                Send an invitation email to join your team. Your Free plan includes 1 user.
+                                Send an invitation email to join your team. Your Free plan includes 10 users.
                             </p>
                         </div>
-                        <div className="w-full space-y-4">
-                            {canManageInvitations && (
-                                <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
-                                    <DialogTrigger asChild>
-                                        <Button type="button" variant="outline" className="h-9 px-4 text-[13px] border-gray-300 font-medium">
-                                            Invite member
-                                        </Button>
-                                    </DialogTrigger>
-                                    <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
-                                         <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
-                                             <DialogTitle className="text-base !text-gray-800 !font-normal">Invite workspace member</DialogTitle>
-                                         </div>
-                                        <form onSubmit={invite} className="p-6 grid gap-4 text-left">
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="invitation-email">Email address</Label>
-                                                <Input
-                                                    id="invitation-email"
-                                                    type="email"
-                                                    value={invitationForm.data.email}
-                                                    onChange={(event) => invitationForm.setData('email', event.target.value)}
-                                                    disabled={invitationForm.processing}
-                                                    required
-                                                />
-                                                {invitationForm.errors.email && <div className="text-destructive text-sm">{invitationForm.errors.email}</div>}
-                                            </div>
-                                            <div className="grid gap-2">
-                                                <Label htmlFor="invitation-role">Role</Label>
-                                                <Select value={invitationForm.data.role} onValueChange={(role) => invitationForm.setData('role', role)}>
-                                                    <SelectTrigger id="invitation-role">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent className="bg-white">
-                                                        <SelectItem value="member">Member</SelectItem>
-                                                        <SelectItem value="admin">Admin</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            </div>
-                                             <div className="flex justify-end mt-2">
-                                                 <Button type="submit" disabled={invitationForm.processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
-                                                     Send invitation
-                                                 </Button>
-                                             </div>
-                                        </form>
-                                    </DialogContent>
-                                </Dialog>
+                        <div className="space-y-4">
+                            {noInvitesLeft ? (
+                                <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50/50 px-4 py-3 text-amber-800">
+                                    <AlertTriangle className="size-5 shrink-0 text-amber-600" />
+                                    <span className="text-[13px] font-medium leading-normal">
+                                        No invites left, upgrade your plan to add more team members.
+                                    </span>
+                                </div>
+                            ) : (
+                                canManageInvitations && (
+                                    <form onSubmit={invite} className="grid gap-4 text-left max-w-[400px] w-full">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="invite-email" className="text-[13px] font-semibold text-[#44403c]">Email address</Label>
+                                            <Input
+                                                id="invite-email"
+                                                type="email"
+                                                value={invitationForm.data.email}
+                                                onChange={(event) => invitationForm.setData('email', event.target.value)}
+                                                placeholder="name@example.com"
+                                                disabled={invitationForm.processing}
+                                                required
+                                            />
+                                            {invitationForm.errors.email && <div className="text-destructive text-sm">{invitationForm.errors.email}</div>}
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="invite-role" className="text-[13px] font-semibold text-[#44403c]">Role</Label>
+                                            <Select
+                                                value={invitationForm.data.role}
+                                                onValueChange={(value) => invitationForm.setData('role', value)}
+                                                disabled={invitationForm.processing}
+                                            >
+                                                <SelectTrigger id="invite-role" className="w-full text-left bg-white border-gray-300">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent className="bg-white border-gray-200 shadow-lg">
+                                                    <SelectItem value="admin">Admin</SelectItem>
+                                                    <SelectItem value="member">Member</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex justify-end mt-2">
+                                            <Button type="submit" disabled={invitationForm.processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white h-9 px-5 text-[13px] font-semibold">
+                                                {invitationForm.processing ? 'Sending…' : 'Send invitation'}
+                                            </Button>
+                                        </div>
+                                    </form>
+                                )
                             )}
-                            <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-4 text-amber-800">
-                                <AlertCircle className="size-5 shrink-0 text-amber-600 mt-0.5" />
-                                <span className="text-[13px] font-medium leading-normal">
-                                    No invites left, upgrade your plan to add more team members.
-                                </span>
-                            </div>
                         </div>
                     </div>
 
@@ -177,107 +180,51 @@ export default function Account({
                         <div>
                             <Label className="settings-section-title">Manage team</Label>
                             <p className="text-muted-foreground mt-1 text-[13px] leading-relaxed">
-                                There is {members.length} active member{members.length === 1 ? '' : 's'} and {invitationsCount} pending invitation{invitationsCount === 1 ? '' : 's'}.
+                                There is {members.length} active {members.length === 1 ? 'member' : 'members'}
+                                {invitationsCount > 0 ? ` and ${invitationsCount} pending ${invitationsCount === 1 ? 'invitation' : 'invitations'}` : ' and no pending invitations'}.
                             </p>
                         </div>
-                        <div className="w-full space-y-4">
-                            {members.map((member) => (
-                                <div key={member.id} className="flex items-center justify-between py-2 ">
-                                    <div className="flex items-center">
-                                        <Avatar className={`size-8 overflow-hidden rounded-full ${!member.avatar && avatarColor(member.name)}`}>
-                                            <AvatarImage src={member.avatar} alt={member.name} />
-                                            <AvatarFallback className="rounded-lg bg-transparent text-white font-normal text-xs">
-                                                {avatarInitials(member.name)}
-                                            </AvatarFallback>
-                                        </Avatar>
-                                        <div className="ml-3">
-                                            <p className="text-[13px] font-normal text-gray-900 leading-tight">{member.name}</p>
-                                            <p className="text-[12px] text-gray-500 leading-tight">{member.email}</p>
-                                        </div>
-                                    </div>
-                                    <span className="text-[12px] font-normal text-gray-500 capitalize">{member.role}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <Separator />
-
-                    {/* Section 4: Workspaces */}
-                    <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-start md:gap-16">
-                        <div>
-                            <Label className="settings-section-title">Workspaces</Label>
-                            <p className="text-muted-foreground mt-1 text-[13px] leading-relaxed">
-                                Manage your workspaces or switch between them.
-                            </p>
-                        </div>
-                        <div className="w-full space-y-4">
-                            <div className="flex justify-between items-center pb-2">
-                                <span className="text-[13px] text-gray-500 font-medium">Your workspaces</span>
-                                 <Dialog open={createWorkspaceOpen} onOpenChange={(open) => {
-                                     setCreateWorkspaceOpen(open);
-                                     if (!open) workspaceForm.reset();
-                                 }}>
-                                     <DialogTrigger asChild>
-                                         <Button type="button" variant="outline" className="h-9 px-4 text-[13px] border-gray-300 font-medium">
-                                             Create workspace
-                                         </Button>
-                                     </DialogTrigger>
-                                     <DialogContent className="max-w-[calc(100dvw-24px)] max-h-[calc(100dvh-24px)] overflow-hidden bg-white rounded-xl border border-gray-200 shadow-xl sm:max-w-[500px] p-0">
-                                         <div className="bg-gray-100 sticky top-0 left-0 right-0 h-14 rounded-t-xl flex items-center z-10 border-b border-gray-200 px-6">
-                                             <DialogTitle className="text-base !text-gray-800 !font-normal">Create new workspace</DialogTitle>
-                                         </div>
-                                         <form onSubmit={(e) => {
-                                             e.preventDefault();
-                                             workspaceForm.post(route('workspaces.store'), {
-                                                 onSuccess: () => {
-                                                     workspaceForm.reset();
-                                                     setCreateWorkspaceOpen(false);
-                                                 }
-                                             });
-                                         }} className="p-6 grid gap-4 text-left">
-                                             <div className="grid gap-2">
-                                                 <Label htmlFor="new-workspace-name">Workspace name</Label>
-                                                 <Input
-                                                     id="new-workspace-name"
-                                                     value={workspaceForm.data.name}
-                                                     onChange={(event) => workspaceForm.setData('name', event.target.value)}
-                                                     disabled={workspaceForm.processing}
-                                                     autoFocus
-                                                     required
-                                                 />
-                                                 {workspaceForm.errors.name && <div className="text-destructive text-sm">{workspaceForm.errors.name}</div>}
-                                             </div>
-                                              <div className="flex justify-end mt-2">
-                                                  <Button type="submit" disabled={workspaceForm.processing} className="bg-[#2563ff] hover:bg-[#164ff0] text-white">
-                                                      {workspaceForm.processing ? 'Creating…' : 'Create workspace'}
-                                                  </Button>
-                                              </div>
-                                         </form>
-                                     </DialogContent>
-                                 </Dialog>
-                            </div>
-
-                            <div className="space-y-3">
-                                {auth.workspaces?.map((ws) => (
-                                    <div key={ws.id} className="flex items-center justify-between py-2.5 border-b border-gray-50">
-                                        <div>
-                                            <span className="text-[13px] font-semibold text-gray-900">{ws.name}</span>
-                                            {currentWorkspace?.id === ws.id && (
-                                                <span className="ml-2 text-[11px] text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded font-normal">Active</span>
-                                            )}
-                                        </div>
+                        <div className="space-y-4">
+                            <div className="divide-y divide-gray-100">
+                                {members.map((member) => (
+                                    <div key={member.id} className="flex items-center justify-between py-3 first:pt-0 last:pb-0">
                                         <div className="flex items-center gap-3">
-                                            <span className="text-[12px] text-gray-500 capitalize">{ws.role}</span>
-                                            {currentWorkspace?.id !== ws.id && (
-                                                <Link 
-                                                    href={`/workspaces/${ws.id}/switch`} 
-                                                    method="post" 
-                                                    as="button" 
-                                                    className="text-[12px] font-semibold text-[#2563ff] hover:underline"
+                                            <Avatar className={`size-[50px] rounded-full ${!member.avatar && avatarColor(member.name)}`}>
+                                                <AvatarImage src={member.avatar} alt={member.name} />
+                                                <AvatarFallback className="text-white text-sm font-semibold">
+                                                    {avatarInitials(member.name)}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="text-left leading-none">
+                                                <div className="text-sm font-semibold text-gray-900">{member.name}</div>
+                                                <div className="text-sm text-gray-500 mt-1">{member.email}</div>
+                                            </div>
+                                        </div>
+                                        <span className="text-sm text-gray-500 capitalize">{member.role}</span>
+                                    </div>
+                                ))}
+                                {invitations.map((inv) => (
+                                    <div key={inv.id} className="flex items-center justify-between py-3">
+                                        <div className="flex items-center gap-3">
+                                            <Avatar className="size-[50px] rounded-full bg-gray-200 text-gray-500 flex items-center justify-center border border-gray-100">
+                                                <AvatarFallback className="bg-gray-100 text-gray-500 text-sm font-semibold capitalize">
+                                                    {inv.email.substring(0, 2).toUpperCase()}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="text-left leading-none">
+                                                <div className="text-sm font-semibold text-gray-900">{inv.email}</div>
+                                                <div className="text-sm text-amber-600 font-semibold mt-1">Pending invitation</div>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-4">
+                                            <span className="text-sm text-gray-500 capitalize">{inv.role}</span>
+                                            {canManageInvitations && (
+                                                <button 
+                                                    onClick={() => router.delete(route('workspaces.invitations.destroy', { workspace: currentWorkspace?.id, invitation: inv.id }))}
+                                                    className="text-sm text-red-500 hover:text-red-700 font-medium cursor-pointer"
                                                 >
-                                                    Switch
-                                                </Link>
+                                                    Revoke
+                                                </button>
                                             )}
                                         </div>
                                     </div>
@@ -285,6 +232,8 @@ export default function Account({
                             </div>
                         </div>
                     </div>
+
+                    <div className="h-20" />
 
                     {/* Sticky Save changes button */}
                     <div className="fixed bottom-0 right-0 left-0 md:left-64 bg-white/80 backdrop-blur-md border-t border-gray-200 py-4 px-6 md:px-8 flex justify-end items-center gap-4 z-40 shadow-sm">

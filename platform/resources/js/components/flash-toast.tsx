@@ -1,6 +1,6 @@
 import { usePage } from '@inertiajs/react';
 import { useState, useEffect } from 'react';
-import { X, CheckCircle, AlertCircle } from 'lucide-react';
+import { X } from 'lucide-react';
 
 export function FlashToast() {
     const { props } = usePage();
@@ -29,24 +29,17 @@ export function FlashToast() {
     if (!visible || !message) return null;
 
     return (
-        <div className={`fixed top-6 right-6 z-[100] flex items-center gap-3 rounded-lg px-4 py-3.5 shadow-lg transition-all duration-300 animate-in fade-in slide-in-from-top-5 text-white text-[13px] font-medium min-w-[280px] max-w-sm justify-between ${
-            type === 'success' ? 'bg-[#10b981]' : 'bg-red-600'
+        <div className={`fixed bottom-6 left-6 z-[100] flex items-center gap-3 rounded-md px-4 py-3 shadow-lg transition-all duration-300 animate-in fade-in slide-in-from-bottom-5 text-white text-[13px] font-medium min-w-[280px] max-w-sm justify-between ${
+            type === 'success' ? 'bg-[#03b875]' : 'bg-red-600'
         }`}>
-            <div className="flex items-center gap-2.5">
-                {type === 'success' ? (
-                    <CheckCircle className="size-4 shrink-0" />
-                ) : (
-                    <AlertCircle className="size-4 shrink-0" />
-                )}
-                <span className="leading-snug">{message}</span>
-            </div>
+            <span className="leading-snug">{message}</span>
             <button 
                 type="button" 
                 onClick={() => setVisible(false)} 
-                className="opacity-80 hover:opacity-100 transition-opacity ml-2 cursor-pointer"
+                className="opacity-85 hover:opacity-100 transition-opacity ml-4 cursor-pointer"
                 aria-label="Close alert"
             >
-                <X className="size-4" />
+                <X className="size-3.5" />
             </button>
         </div>
     );

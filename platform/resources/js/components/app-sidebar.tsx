@@ -2,10 +2,11 @@ import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogClose, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem, type SharedData } from '@/types';
 import { Link, useForm, usePage } from '@inertiajs/react';
@@ -13,7 +14,7 @@ import { BookOpen, FolderKanban, LayoutGrid, LoaderCircle, Plus } from 'lucide-r
 import { FormEventHandler, useState } from 'react';
 import AppLogo from './app-logo';
 
-function CreateWorkspaceDialog() {
+function CreateWorkspaceDialog({ disabled = false }: { disabled?: boolean }) {
     const [open, setOpen] = useState(false);
     const { data, setData, post, processing, errors, reset } = useForm({
         name: '',
@@ -32,7 +33,10 @@ function CreateWorkspaceDialog() {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <button className="hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm">
+                <button 
+                    disabled={disabled}
+                    className="hover:bg-accent hover:text-accent-foreground flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
                     <Plus className="h-4 w-4" />
                     Create new workspace
                 </button>
@@ -86,6 +90,7 @@ const footerNavItems: NavItem[] = [
 export function AppSidebar() {
     const { currentWorkspace, auth } = usePage<SharedData>().props;
     const workspaces = auth.workspaces || [];
+    const ownedWorkspacesCount = workspaces.filter((ws: any) => ws.role === 'owner').length;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -118,7 +123,7 @@ export function AppSidebar() {
                                     </DropdownMenuItem>
                                 ))}
                                 <DropdownMenuItem asChild>
-                                    <CreateWorkspaceDialog />
+                                    <CreateWorkspaceDialog disabled={ownedWorkspacesCount >= 5} />
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

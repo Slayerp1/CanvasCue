@@ -19,6 +19,8 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/account', [\App\Http\Controllers\Settings\AccountController::class, 'edit'])->name('account.edit');
     Route::post('settings/account/settings', [\App\Http\Controllers\Settings\AccountController::class, 'updateSettings'])->name('account.settings.update');
 
+    Route::get('settings/workspace', [\App\Http\Controllers\Settings\WorkspaceSettingsController::class, 'edit'])->name('workspace.settings.edit');
+
     Route::get('settings/appearance', function () {
         return Inertia::render('settings/appearance');
     })->name('appearance');
