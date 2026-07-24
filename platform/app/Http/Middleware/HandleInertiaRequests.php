@@ -2,8 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Project;
+use App\Models\Workspace;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -60,6 +63,7 @@ class HandleInertiaRequests extends Middleware
                 'workspaces' => $workspaces,
             ],
             'currentWorkspace' => fn () => $this->currentWorkspace($request),
+            'projects' => fn () => $this->currentWorkspaceProjects($request),
             'unreadNotificationCount' => fn () => $request->user()
                 ? $request->user()->unreadNotifications()->count()
                 : 0,
@@ -68,6 +72,45 @@ class HandleInertiaRequests extends Middleware
                 'error' => $request->session()->get('error'),
             ],
         ]);
+    }
+
+    /**
+     * @return array<int, array{id: string, name: string, description: string|null, color: string|null, visibility: string, archivedAt: string|null, createdAt: string|null, canvasCount: int}>
+     */
+    private function currentWorkspaceProjects(Request $request): array
+    {
+        $workspaceData = $this->currentWorkspace($request);
+        if (! $workspaceData) {
+            return [];
+        }
+
+        $workspace = Workspace::where('public_id', $workspaceData['id'])->first();
+        if (! $workspace) {
+            return [];
+        }
+
+        $user = $request->user();
+        if (! $user) {
+            return [];
+        }
+
+        return $workspace->projects()
+            ->withCount('canvases')
+            ->latest()
+            ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
+            ->filter(fn (Project $project) => Gate::forUser($user)->allows('view', $project))
+            ->map(fn (Project $project): array => [
+                'id' => $project->public_id,
+                'name' => $project->name,
+                'description' => $project->description,
+                'color' => $project->color,
+                'visibility' => $project->visibility,
+                'archivedAt' => $project->archived_at?->toISOString(),
+                'createdAt' => $project->created_at?->toISOString(),
+                'canvasCount' => $project->canvases_count,
+            ])
+            ->values()
+            ->all();
     }
 
     /**

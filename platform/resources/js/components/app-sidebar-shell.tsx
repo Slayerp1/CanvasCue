@@ -32,7 +32,8 @@ interface AppSidebarShellProps {
 }
 
 export function AppSidebarShell({ activePage, children, projects = [], fullHeight = true }: AppSidebarShellProps) {
-    const { auth, currentWorkspace, unreadNotificationCount = 0 } = usePage<SharedData>().props;
+    const sharedData = usePage<SharedData>().props;
+    const { auth, currentWorkspace, unreadNotificationCount = 0 } = sharedData;
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
     const [createProjectOpen, setCreateProjectOpen] = useState(false);
@@ -72,7 +73,9 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
         );
     };
 
-    const sortedProjects = [...projects].sort((a, b) => {
+    const projectsList = projects.length > 0 ? projects : sharedData.projects || [];
+
+    const sortedProjects = [...projectsList].sort((a, b) => {
         if (sortBy === 'name') {
             return a.name.localeCompare(b.name);
         }
