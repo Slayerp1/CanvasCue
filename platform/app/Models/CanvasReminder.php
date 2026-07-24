@@ -14,6 +14,7 @@ class CanvasReminder extends Model
         'canvas_id',
         'email',
         'send_at',
+        'sent_at',
         'created_by_user_id',
     ];
 
@@ -21,6 +22,7 @@ class CanvasReminder extends Model
     {
         return [
             'send_at' => 'datetime',
+            'sent_at' => 'datetime',
         ];
     }
 

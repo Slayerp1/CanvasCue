@@ -20,9 +20,26 @@ use Inertia\Response;
 
 class ProjectController extends Controller
 {
-    public function show(Request $request, Project $project): Response
+    public function show(Request $request, Project $project): Response|RedirectResponse
     {
-        Gate::forUser($request->user())->authorize('view', $project);
+        if ($project->visibility !== Project::VISIBILITY_PUBLIC) {
+            if (! auth()->check()) {
+                return redirect()->route('login');
+            }
+            Gate::forUser($request->user())->authorize('view', $project);
+        } else {
+            // If the project is public and the user is a guest, act like Pastel:
+            // Redirect them to the canvas review surface directly instead of the project dashboard.
+            if (! auth()->check()) {
+                $latestCanvas = $project->canvases()->latest()->first();
+                if ($latestCanvas) {
+                    return redirect()->route('canvases.review', $latestCanvas);
+                }
+
+                // If the public project has no canvases yet, redirecting to login is safer
+                return redirect()->route('login');
+            }
+        }
 
         $user = $request->user();
         $canvasFilter = $request->query('canvas_filter', 'active');
@@ -49,8 +66,8 @@ class ProjectController extends Controller
                 'commentsCount' => $canvas->comment_threads_count ?? 0,
                 'archivedAt' => $canvas->archived_at?->toISOString(),
                 'createdAt' => $canvas->created_at?->toISOString(),
-                'canArchive' => Gate::forUser($user)->allows('archive', $canvas),
-                'canRestore' => Gate::forUser($user)->allows('restore', $canvas),
+                'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
+                'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                 'guestAccessMode' => $canvas->guest_access_mode,
                 'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                 'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
@@ -68,10 +85,11 @@ class ProjectController extends Controller
                 'createdAt' => $project->created_at?->toISOString(),
                 'canvasCount' => $project->canvases()->count(),
                 'canvases' => $canvases,
-                'canUpdate' => Gate::forUser($user)->allows('update', $project),
-                'canArchive' => Gate::forUser($user)->allows('archive', $project),
-                'canRestore' => Gate::forUser($user)->allows('restore', $project),
-                'canCreateCanvas' => Gate::forUser($user)->allows('create', [Canvas::class, $project]),
+                'canUpdate' => $user ? Gate::forUser($user)->allows('update', $project) : false,
+                'canArchive' => $user ? Gate::forUser($user)->allows('archive', $project) : false,
+                'canRestore' => $user ? Gate::forUser($user)->allows('restore', $project) : false,
+                'canDelete' => $user ? Gate::forUser($user)->allows('delete', $project) : false,
+                'canCreateCanvas' => $user ? Gate::forUser($user)->allows('create', [Canvas::class, $project]) : false,
             ],
             'canvasFilter' => $canvasFilter,
         ]);
@@ -89,7 +107,9 @@ class ProjectController extends Controller
         $updateProject->handle($project, $request->validated());
 
         if ($request->boolean('redirect_back')) {
-            return back()->with('status', 'project-updated')->with('success', 'Successfully updated project.');
+            $message = $request->input('flash_message') ?? 'Successfully updated project.';
+
+            return back()->with('status', 'project-updated')->with('success', $message);
         }
 
         return to_route('dashboard')->with('status', 'project-updated')->with('success', 'Successfully updated project.');

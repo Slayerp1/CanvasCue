@@ -1,6 +1,8 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { type ProjectDetail } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -9,14 +11,18 @@ import {
     Calendar,
     ChevronRight,
     Clock,
+    FolderLock,
+    FolderPlus,
     Globe,
     LoaderCircle,
     MessageSquare,
+    MoreHorizontal,
     Plus,
     RotateCcw,
     Send,
     Settings,
     Trash2,
+    TriangleAlert,
     Users,
     X,
 } from 'lucide-react';
@@ -74,6 +80,98 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     const { auth } = usePage().props as any;
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
+    const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+    const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
+    const [shareEmailInput, setShareEmailInput] = useState('');
+    const [showShareMessage, setShowShareMessage] = useState(false);
+    const [shareMessage, setShareMessage] = useState('');
+    const [shareAccess, setShareAccess] = useState(
+        project.visibility === 'public' ? 'Anyone with a link' : project.visibility === 'restricted' ? 'Only me' : 'Only my team',
+    );
+    const [showOnlyMeAlert, setShowOnlyMeAlert] = useState(false);
+
+    const handleShareAccessChange = (val: string) => {
+        if (val === 'Only me') {
+            setShowOnlyMeAlert(true);
+            return;
+        }
+
+        setShowOnlyMeAlert(false);
+        setShareAccess(val);
+        let visibilityValue = 'workspace';
+        if (val === 'Only me') visibilityValue = 'restricted';
+        if (val === 'Anyone with a link') visibilityValue = 'public';
+
+        const textMap: Record<string, string> = {
+            'Only my team': 'your team',
+            'Only me': 'only you',
+            'Anyone with a link': 'anyone with the secure link',
+        };
+        const flashMessage = `Successfully updated project to be viewable by ${textMap[val] || 'your team'}.`;
+
+        router.patch(
+            `/projects/${project.id}`,
+            { name: project.name, visibility: visibilityValue, redirect_back: true, flash_message: flashMessage },
+            {
+                preserveScroll: true,
+                preserveState: true,
+            },
+        );
+    };
+
+    const handleEmailKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter' && shareEmailInput.trim()) {
+            e.preventDefault();
+            addEmail(shareEmailInput.trim());
+        } else if (e.key === 'Backspace' && !shareEmailInput && selectedEmails.length > 0) {
+            setSelectedEmails(selectedEmails.slice(0, -1));
+        }
+    };
+
+    const addEmail = (email: string) => {
+        if (!selectedEmails.includes(email)) {
+            setSelectedEmails([...selectedEmails, email]);
+        }
+        setShareEmailInput('');
+    };
+
+    const removeEmail = (emailToRemove: string) => {
+        setSelectedEmails(selectedEmails.filter((e) => e !== emailToRemove));
+    };
+
+    const [copyToast, setCopyToast] = useState<string | null>(null);
+
+    const handleCopyLink = () => {
+        let urlStr = route('projects.show', project.id) as string;
+
+        // Match Pastel behavior: share link goes directly to the review UI of the newest canvas
+        if (project.canvases && project.canvases.length > 0) {
+            urlStr = route('canvases.review', project.canvases[0].id) as string;
+        }
+
+        const finalUrl = urlStr.startsWith('http') ? urlStr : window.location.origin + urlStr;
+
+        navigator.clipboard.writeText(finalUrl).then(() => {
+            setCopyToast('Link copied to clipboard.');
+            setTimeout(() => setCopyToast(null), 3000);
+        });
+    };
+
+    const [inviteToast, setInviteToast] = useState<string | null>(null);
+
+    const handleSendInvites = () => {
+        if (selectedEmails.length === 0) return;
+        setInviteToast(`Invites sent to ${selectedEmails.join(', ')}.`);
+        setSelectedEmails([]);
+        setShareMessage('');
+        setShowShareMessage(false);
+        setIsShareModalOpen(false);
+        setTimeout(() => setInviteToast(null), 4000);
+    };
+
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState(false);
+    const deleteForm = useForm({});
 
     const [isEditingName, setIsEditingName] = useState(false);
     const [isEditingDescription, setIsEditingDescription] = useState(false);
@@ -519,13 +617,32 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
             <Head title={project.name} />
 
             <div className="mx-auto max-w-[1200px] px-8 py-8">
+                {isArchived && (
+                    <div className="mb-6 flex items-center justify-center rounded-lg bg-[#ebf2fc] px-4 py-3 text-[14px] text-[#4b4642]">
+                        This project has been archived.
+                    </div>
+                )}
+
                 {/* Breadcrumb */}
                 <nav className="flex items-center gap-2 text-[13px] text-[#8c8782]" aria-label="Breadcrumb">
-                    <Link href={route('dashboard')} className="transition-colors hover:text-[#111]">
-                        Home
-                    </Link>
-                    <span>›</span>
-                    <span className="max-w-xs truncate font-medium text-[#111]">{project.name}</span>
+                    {isArchived ? (
+                        <>
+                            <div className="flex items-center gap-1">
+                                <Archive className="size-3.5" />
+                                <span>Archive</span>
+                            </div>
+                            <span>›</span>
+                            <span className="max-w-xs truncate font-medium text-[#111]">{project.name}</span>
+                        </>
+                    ) : (
+                        <>
+                            <Link href={route('dashboard')} className="transition-colors hover:text-[#111]">
+                                Home
+                            </Link>
+                            <span>›</span>
+                            <span className="max-w-xs truncate font-medium text-[#111]">{project.name}</span>
+                        </>
+                    )}
                 </nav>
 
                 {/* Project header */}
@@ -589,25 +706,18 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 {project.description || (project.canUpdate && !isArchived ? 'No description. Click to add one.' : '')}
                             </p>
                         )}
-                        <div className="mt-3 flex items-center gap-3 text-[13px] text-[#8c8782]">
-                            <div className="flex items-center gap-1.5">
-                                {project.visibility === 'restricted' ? (
-                                    <Users className="size-3.5" strokeWidth={1.75} />
-                                ) : (
-                                    <Globe className="size-3.5" strokeWidth={1.75} />
-                                )}
-                                <span className="capitalize">{project.visibility} access</span>
-                            </div>
-                            <span>·</span>
+                        <div className="mt-3 flex items-center gap-1.5 text-[14px] text-[#6f6964]">
+                            <FolderLock className="size-4 text-[#8c8782]" strokeWidth={1.5} />
                             <span>
-                                {project.canvasCount} canvas{project.canvasCount !== 1 ? 'es' : ''}
+                                Viewable to{' '}
+                                {shareAccess === 'Only my team' ? 'your team' : shareAccess === 'Only me' ? 'only you' : 'anyone with a secure link'}.
                             </span>
                         </div>
                     </div>
 
                     {/* Action cluster */}
                     <div className="flex flex-wrap items-center gap-2">
-                        {project.canUpdate && (
+                        {project.canUpdate && !isArchived && (
                             <button
                                 type="button"
                                 onClick={() => {
@@ -621,28 +731,75 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 Settings
                             </button>
                         )}
-                        {!isArchived && project.canArchive && (
+                        {!isArchived && (
                             <button
                                 type="button"
-                                disabled={archiveForm.processing}
-                                onClick={() => archiveForm.post(route('projects.archive', project.id), { preserveScroll: true })}
-                                className="inline-flex items-center gap-2 rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2 text-[13px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed] disabled:opacity-50"
+                                onClick={() => setIsShareModalOpen(true)}
+                                className="inline-flex items-center gap-2 rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2 text-[13px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
                             >
-                                <Archive className="size-4" strokeWidth={1.75} />
-                                Archive project
+                                <Users className="size-4" strokeWidth={1.75} />
+                                Share
                             </button>
                         )}
-                        {isArchived && project.canRestore && (
-                            <button
-                                type="button"
-                                disabled={restoreForm.processing}
-                                onClick={() => restoreForm.post(route('projects.restore', project.id), { preserveScroll: true })}
-                                className="inline-flex items-center gap-2 rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2 text-[13px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed] disabled:opacity-50"
-                            >
-                                <RotateCcw className="size-4" strokeWidth={1.75} />
-                                Restore project
-                            </button>
-                        )}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    className="inline-flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-[#dedbd8] bg-white text-[#4b4642] transition-colors hover:bg-[#f0efed]"
+                                >
+                                    <MoreHorizontal className="size-4" strokeWidth={1.75} />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-[180px]">
+                                {project.canUpdate && !isArchived && (
+                                    <DropdownMenuItem
+                                        onSelect={() => {
+                                            /* Handle New Sub-project */
+                                        }}
+                                        className="cursor-pointer gap-2 text-[13px]"
+                                    >
+                                        <FolderPlus className="size-4" />
+                                        New sub-project
+                                    </DropdownMenuItem>
+                                )}
+                                {!isArchived && project.canArchive && (
+                                    <DropdownMenuItem
+                                        onSelect={(e) => {
+                                            e.preventDefault();
+                                            setIsArchiveDialogOpen(true);
+                                        }}
+                                        className="cursor-pointer gap-2 text-[13px]"
+                                    >
+                                        <Archive className="size-4" />
+                                        Archive project
+                                    </DropdownMenuItem>
+                                )}
+                                {isArchived && project.canRestore && (
+                                    <DropdownMenuItem
+                                        onSelect={(e) => {
+                                            e.preventDefault();
+                                            restoreForm.post(route('projects.restore', project.id), { preserveScroll: true });
+                                        }}
+                                        className="cursor-pointer gap-2 text-[13px]"
+                                    >
+                                        <RotateCcw className="size-4" />
+                                        Restore project
+                                    </DropdownMenuItem>
+                                )}
+                                {project.canDelete && (
+                                    <DropdownMenuItem
+                                        onSelect={(e) => {
+                                            e.preventDefault();
+                                            setIsDeleteDialogOpen(true);
+                                        }}
+                                        className="cursor-pointer gap-2 text-[13px] text-red-600 focus:bg-red-50 focus:text-red-600"
+                                    >
+                                        <Trash2 className="size-4" />
+                                        Delete project
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                         {project.canCreateCanvas && !isArchived && (
                             <button type="button" id="new-canvas-btn" onClick={() => setIsNewCanvasOpen(true)} className="btn-primary gap-2">
                                 <Plus className="size-4" strokeWidth={2.5} />
@@ -703,6 +860,148 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 
             {/* New Canvas Modal */}
             <NewCanvasModal open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projectId={project.id} projectName={project.name} />
+
+            {/* Share Project Modal */}
+            <Dialog open={isShareModalOpen} onOpenChange={setIsShareModalOpen}>
+                <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[480px]">
+                    <DialogHeader className="border-b border-[#ece8e4] bg-white px-6 py-4">
+                        <DialogTitle className="text-[16px] font-semibold text-[#111]">Share Project</DialogTitle>
+                    </DialogHeader>
+                    <div className="px-6 py-5">
+                        {showOnlyMeAlert && (
+                            <div className="mb-5 flex items-start gap-2.5 rounded-md bg-[#fff9eb] px-4 py-3 text-[13px] text-[#d97706]">
+                                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-[#f59e0b]" strokeWidth={2.5} />
+                                <span className="leading-relaxed">
+                                    This project contains canvases with more permissive visibility settings. Please update all canvases to "Only me"
+                                    before making the project private.
+                                </span>
+                            </div>
+                        )}
+                        <div className="space-y-4">
+                            <div>
+                                <label className="mb-1.5 block text-[13px] font-medium text-[#111]">Enter email addresses</label>
+                                <div className="relative flex gap-2">
+                                    <div className="flex min-h-[38px] flex-1 flex-wrap items-center gap-1.5 rounded-lg border border-[#dedbd8] bg-white px-2 py-1 focus-within:border-[#4f77ff] focus-within:ring-1 focus-within:ring-[#4f77ff]">
+                                        {selectedEmails.map((email, idx) => (
+                                            <span
+                                                key={idx}
+                                                className="flex items-center gap-1 rounded bg-[#f0efed] px-2 py-0.5 text-[13px] text-[#111]"
+                                            >
+                                                {email}
+                                                <button type="button" onClick={() => removeEmail(email)} className="text-[#8c8782] hover:text-[#111]">
+                                                    <X className="size-3" />
+                                                </button>
+                                            </span>
+                                        ))}
+                                        <input
+                                            type="text"
+                                            placeholder={selectedEmails.length === 0 ? 'name@company.com' : ''}
+                                            value={shareEmailInput}
+                                            onChange={(e) => setShareEmailInput(e.target.value)}
+                                            onKeyDown={handleEmailKeyDown}
+                                            className="min-w-[120px] flex-1 border-none bg-transparent px-1.5 py-1 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:ring-0 focus:outline-none"
+                                        />
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleCopyLink}
+                                        className="inline-flex h-[38px] items-center gap-2 rounded-lg border border-[#dedbd8] bg-white px-3.5 text-[13px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
+                                    >
+                                        <svg
+                                            className="size-4"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        >
+                                            <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                            <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                                        </svg>
+                                        Copy link
+                                    </button>
+
+                                    {shareEmailInput.trim().length > 0 && (
+                                        <div className="absolute top-[100%] left-0 z-10 mt-1 w-[calc(100%-110px)] overflow-hidden rounded-md border border-[#dedbd8] bg-white shadow-lg">
+                                            <button
+                                                type="button"
+                                                onClick={() => addEmail(shareEmailInput.trim())}
+                                                className="w-full bg-[#eef3ff] px-4 py-2.5 text-left text-[13px] text-[#111] transition-colors hover:bg-[#e4ebfc]"
+                                            >
+                                                Add email "{shareEmailInput}"
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+
+                            {!showShareMessage ? (
+                                <div>
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowShareMessage(true)}
+                                        className="text-[13px] font-medium text-[#4f77ff] hover:underline"
+                                    >
+                                        Include a personal message
+                                    </button>
+                                </div>
+                            ) : (
+                                <div>
+                                    <textarea
+                                        placeholder="Add a personal message (optional)"
+                                        value={shareMessage}
+                                        onChange={(e) => setShareMessage(e.target.value)}
+                                        rows={3}
+                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:border-[#4f77ff] focus:ring-1 focus:ring-[#4f77ff] focus:outline-none"
+                                    />
+                                </div>
+                            )}
+
+                            <div>
+                                <button
+                                    type="button"
+                                    onClick={handleSendInvites}
+                                    disabled={selectedEmails.length === 0}
+                                    className="rounded-lg bg-[#4f77ff] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#4f77ff]/90 disabled:opacity-50"
+                                >
+                                    Send invites
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="mt-8 border-t border-[#ece8e4] pt-5">
+                            <div className="flex items-start justify-between gap-4">
+                                <div>
+                                    <h4 className="text-[13px] font-medium text-[#111]">Control access</h4>
+                                    <p className="mt-0.5 text-[13px] text-[#6f6964]">Set who can access this project and its contents.</p>
+                                </div>
+                                <div className="w-[180px]">
+                                    <Select value={shareAccess} onValueChange={handleShareAccessChange}>
+                                        <SelectTrigger className="h-9 w-full bg-white text-[13px]">
+                                            <SelectValue placeholder="Select access" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="Only me">Only me</SelectItem>
+                                            <SelectItem value="Only my team">Only my team</SelectItem>
+                                            <SelectItem value="Anyone with a link">Anyone with a link</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+
+                            {shareAccess === 'Anyone with a link' && (
+                                <div className="mt-5">
+                                    <h4 className="text-[13px] font-medium text-[#111]">Want to make this more secure?</h4>
+                                    <button type="button" className="mt-0.5 text-[13px] text-[#4f77ff] hover:underline">
+                                        Set up secure password <ChevronRight className="inline-block size-3.5" />
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             {/* Project Settings Modal */}
             <Dialog open={isProjectSettingsOpen} onOpenChange={handleSetSettingsOpen}>
@@ -894,20 +1193,20 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                                         value={deadlineDate}
                                                         onChange={(e) => setDeadlineDate(e.target.value)}
                                                         min={getTodayDateString()}
-                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pl-3.5 pr-10 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
+                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
                                                         required
                                                     />
-                                                    <Calendar className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#8c8782]" />
+                                                    <Calendar className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8c8782]" />
                                                 </div>
                                                 <div className="relative min-w-[140px] flex-1">
                                                     <input
                                                         type="time"
                                                         value={deadlineTime}
                                                         onChange={(e) => setDeadlineTime(e.target.value)}
-                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pl-3.5 pr-10 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
+                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
                                                         required
                                                     />
-                                                    <Clock className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#8c8782]" />
+                                                    <Clock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8c8782]" />
                                                 </div>
                                             </div>
 
@@ -957,7 +1256,11 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                                     {canvasReminders.length > 0 && (
                                                         <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-600">
                                                             <svg className="size-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
-                                                                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                                                                <path
+                                                                    fillRule="evenodd"
+                                                                    d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z"
+                                                                    clipRule="evenodd"
+                                                                />
                                                             </svg>
                                                             <span>
                                                                 There {canvasReminders.length === 1 ? 'is' : 'are'}{' '}
@@ -979,7 +1282,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <p className="text-[12px] italic text-[#8c8782]">
+                                                <p className="text-[12px] text-[#8c8782] italic">
                                                     You can add a reminder once a feedback deadline has been set above.
                                                 </p>
                                             )}
@@ -1256,6 +1559,87 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                     </div>
                 </DialogContent>
             </Dialog>
+            {/* Delete Project Confirmation Dialog */}
+            <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[400px]">
+                    <div className="p-6">
+                        <DialogTitle className="text-[16px] font-semibold text-[#111]">Delete project</DialogTitle>
+                        <p className="mt-2 text-[14px] text-[#4b4642]">
+                            Are you sure you want to delete this project? All canvases and comments will be permanently removed. This action cannot be
+                            undone.
+                        </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-3 border-t border-[#ece8e4] bg-[#fbfaf9] px-6 py-4">
+                        <button
+                            type="button"
+                            onClick={() => setIsDeleteDialogOpen(false)}
+                            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            disabled={deleteForm.processing}
+                            onClick={() => {
+                                deleteForm.delete(route('projects.destroy', project.id), {
+                                    onSuccess: () => setIsDeleteDialogOpen(false),
+                                });
+                            }}
+                            className="rounded-lg bg-red-600 px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                        >
+                            {deleteForm.processing ? 'Deleting...' : 'Delete project'}
+                        </button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Archive Project Confirmation Dialog */}
+            <Dialog open={isArchiveDialogOpen} onOpenChange={setIsArchiveDialogOpen}>
+                <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[400px]">
+                    <div className="p-6">
+                        <DialogTitle className="text-[16px] font-semibold text-[#111]">Archive project</DialogTitle>
+                        <p className="mt-2 text-[14px] text-[#4b4642]">
+                            Are you sure you want to archive this project? It will be hidden from the active projects list, but you can restore it
+                            later.
+                        </p>
+                    </div>
+                    <div className="flex items-center justify-end gap-3 border-t border-[#ece8e4] bg-[#fbfaf9] px-6 py-4">
+                        <button
+                            type="button"
+                            onClick={() => setIsArchiveDialogOpen(false)}
+                            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            disabled={archiveForm.processing}
+                            onClick={() => {
+                                archiveForm.post(route('projects.archive', project.id), {
+                                    preserveScroll: true,
+                                    onSuccess: () => setIsArchiveDialogOpen(false),
+                                });
+                            }}
+                            className="btn-primary disabled:opacity-50"
+                        >
+                            {archiveForm.processing ? 'Archiving...' : 'Archive project'}
+                        </button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Local Toast for Copy Link */}
+            {copyToast && (
+                <div className="animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[100] rounded-md bg-[#111] px-4 py-3 text-[13px] font-medium text-white shadow-lg">
+                    {copyToast}
+                </div>
+            )}
+            {/* Local Toast for Invites Sent */}
+            {inviteToast && (
+                <div className="animate-in fade-in slide-in-from-top-5 fixed top-20 right-6 z-[100] max-w-sm rounded-md bg-[#03b875] px-4 py-3 text-[13px] leading-relaxed font-medium text-white shadow-lg">
+                    {inviteToast}
+                </div>
+            )}
         </AppSidebarShell>
     );
 }

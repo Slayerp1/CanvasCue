@@ -26,7 +26,7 @@ class UpdateProjectRequest extends FormRequest
             'name' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:1000'],
             'color' => ['nullable', 'string', 'max:32'],
-            'visibility' => ['nullable', Rule::in([Project::VISIBILITY_WORKSPACE, Project::VISIBILITY_RESTRICTED])],
+            'visibility' => ['nullable', Rule::in([Project::VISIBILITY_WORKSPACE, Project::VISIBILITY_RESTRICTED, Project::VISIBILITY_PUBLIC])],
             'member_ids' => ['nullable', 'array'],
             'member_ids.*' => ['string'],
         ];

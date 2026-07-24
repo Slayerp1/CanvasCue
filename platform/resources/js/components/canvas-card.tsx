@@ -17,6 +17,7 @@ import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { router } from '@inertiajs/react';
 import {
     Archive,
+    ArchiveRestore,
     Check,
     Copy,
     ExternalLink,
@@ -39,10 +40,11 @@ export interface CanvasCardProps {
     onSettings?: (canvas: MockCanvas) => void;
     onMove?: (canvas: MockCanvas) => void;
     onArchive?: (canvas: MockCanvas) => void;
+    onUnarchive?: (canvas: MockCanvas) => void;
     onDelete?: (canvas: MockCanvas) => void;
 }
 
-export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onDelete }: CanvasCardProps) {
+export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onUnarchive, onDelete }: CanvasCardProps) {
     const [isCopied, setIsCopied] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -57,6 +59,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+
+    const isArchived = canvas.archivedAt !== null;
 
     const date = canvas.createdAt
         ? new Date(canvas.createdAt).toLocaleDateString('en-US', {
@@ -256,13 +260,23 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     <DropdownMenuShortcut>M</DropdownMenuShortcut>
                                                 </DropdownMenuItem>
                                                 <DropdownMenuSeparator className="my-1 bg-[#e5e5e5]" />
-                                                <DropdownMenuItem
-                                                    onClick={() => onArchive?.(canvas)}
-                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                >
-                                                    <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
-                                                    <DropdownMenuShortcut>A</DropdownMenuShortcut>
-                                                </DropdownMenuItem>
+                                                {isArchived ? (
+                                                    <DropdownMenuItem
+                                                        onClick={() => onUnarchive?.(canvas)}
+                                                        className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                    >
+                                                        <ArchiveRestore className="mr-2 size-4 text-[#6f6964]" /> Unarchive canvas{' '}
+                                                        <DropdownMenuShortcut>U</DropdownMenuShortcut>
+                                                    </DropdownMenuItem>
+                                                ) : (
+                                                    <DropdownMenuItem
+                                                        onClick={() => onArchive?.(canvas)}
+                                                        className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                    >
+                                                        <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
+                                                        <DropdownMenuShortcut>A</DropdownMenuShortcut>
+                                                    </DropdownMenuItem>
+                                                )}
                                                 <DropdownMenuItem
                                                     onClick={() => onDelete?.(canvas)}
                                                     className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
@@ -354,6 +368,11 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
+                            {isArchived && (
+                                <span className="ml-2 inline-flex items-center rounded-sm bg-[#f2f2f2] px-1.5 py-0.5 text-[11px] font-medium text-[#6f6964]">
+                                    Archived
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>

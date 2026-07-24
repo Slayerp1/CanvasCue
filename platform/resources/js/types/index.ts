@@ -80,6 +80,7 @@ export interface Project {
     canUpdate: boolean;
     canArchive: boolean;
     canRestore: boolean;
+    canDelete: boolean;
     canCreateCanvas: boolean;
 }
 
@@ -147,6 +148,7 @@ export interface ProjectDetail {
     canUpdate: boolean;
     canArchive: boolean;
     canRestore: boolean;
+    canDelete: boolean;
     canCreateCanvas: boolean;
 }
 

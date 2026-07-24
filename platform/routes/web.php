@@ -2,9 +2,9 @@
 
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Canvases\CanvasController;
+use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
 use App\Http\Controllers\Canvases\CanvasShareController;
-use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
@@ -47,9 +47,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('activity', ActivityController::class)->name('activity');
         Route::get('notifications', [NotificationsController::class, 'index'])->name('notifications.index');
         Route::post('notifications/{notification}/read', [NotificationsController::class, 'markRead'])->name('notifications.read');
-        Route::get('canvases/{canvas:public_id}', [CanvasController::class, 'show'])->name('canvases.show');
-        Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
-        Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
+
         Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
         Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])->name('proxy.resource');
         Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
@@ -79,7 +77,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
         Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
         Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
-        Route::get('projects/{project:public_id}', [ProjectController::class, 'show'])->name('projects.show');
+
         Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
         Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');
         Route::post('projects/{project:public_id}/restore', [ProjectController::class, 'restore'])->name('projects.restore');
@@ -110,6 +108,16 @@ Route::middleware(['auth'])->group(function () {
         Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');
         Route::get('canvases/{canvas:public_id}/export/pdf', [ExportController::class, 'pdf'])->name('canvases.export.pdf');
     }); // End active_workspace middleware
+});
+
+// Public Project & Canvas Routes
+Route::middleware(['web', 'active_workspace'])->group(function () {
+    Route::get('projects/{project:public_id}', [ProjectController::class, 'show'])->name('projects.show');
+
+    // Canvas public access via project visibility
+    Route::get('canvases/{canvas:public_id}', [CanvasController::class, 'show'])->name('canvases.show');
+    Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
+    Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
 });
 
 // Guest Access Routes

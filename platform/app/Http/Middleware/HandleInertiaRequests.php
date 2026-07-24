@@ -41,9 +41,42 @@ class HandleInertiaRequests extends Middleware
     {
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
-        $memberships = $request->user()?->workspaceMemberships()->with('workspace:id,public_id,name,slug')->get();
-        if (! $memberships) {
-            return parent::share($request);
+        $user = $request->user();
+        if (! $user) {
+            return array_merge(parent::share($request), [
+                'name' => config('app.name'),
+                'quote' => ['message' => trim($message), 'author' => trim($author)],
+                'auth' => [
+                    'user' => null,
+                    'workspaces' => [],
+                ],
+                'currentWorkspace' => null,
+                'projects' => [],
+                'unreadNotificationCount' => 0,
+                'flash' => [
+                    'success' => $request->session()->get('success'),
+                    'error' => $request->session()->get('error'),
+                ],
+            ]);
+        }
+
+        $memberships = $user->workspaceMemberships()->with('workspace:id,public_id,name,slug')->get();
+        if ($memberships->isEmpty()) {
+            return array_merge(parent::share($request), [
+                'name' => config('app.name'),
+                'quote' => ['message' => trim($message), 'author' => trim($author)],
+                'auth' => [
+                    'user' => $user,
+                    'workspaces' => [],
+                ],
+                'currentWorkspace' => null,
+                'projects' => [],
+                'unreadNotificationCount' => $user->unreadNotifications()->count(),
+                'flash' => [
+                    'success' => $request->session()->get('success'),
+                    'error' => $request->session()->get('error'),
+                ],
+            ]);
         }
 
         $workspaces = $memberships

@@ -499,38 +499,50 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                         </div>
                     )}
 
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <button
-                                type="button"
-                                aria-label="Open user menu"
-                                className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
+                    {auth.user ? (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    aria-label="Open user menu"
+                                    className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
+                                >
+                                    <Avatar className={`size-9 overflow-hidden rounded-full ${!auth.user.avatar && avatarColor(auth.user.name)}`}>
+                                        <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
+                                        <AvatarFallback className="rounded-lg bg-transparent font-semibold text-white">
+                                            {avatarInitials(auth.user.name)}
+                                        </AvatarFallback>
+                                    </Avatar>
+                                    {isSidebarOpen && (
+                                        <>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="truncate text-[14px] leading-snug font-medium text-[#111]">{auth.user.name}</div>
+                                                <div className="truncate text-[12px] leading-snug text-[#8c8782]">{auth.user.email}</div>
+                                            </div>
+                                            <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
+                                        </>
+                                    )}
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                side="top"
+                                className="w-52 rounded-lg bg-white p-1 text-[#262626] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                             >
-                                <Avatar className={`size-9 overflow-hidden rounded-full ${!auth.user.avatar && avatarColor(auth.user.name)}`}>
-                                    <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
-                                    <AvatarFallback className="rounded-lg bg-transparent font-semibold text-white">
-                                        {avatarInitials(auth.user.name)}
-                                    </AvatarFallback>
-                                </Avatar>
-                                {isSidebarOpen && (
-                                    <>
-                                        <div className="min-w-0 flex-1">
-                                            <div className="truncate text-[14px] leading-snug font-medium text-[#111]">{auth.user.name}</div>
-                                            <div className="truncate text-[12px] leading-snug text-[#8c8782]">{auth.user.email}</div>
-                                        </div>
-                                        <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
-                                    </>
-                                )}
-                            </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align="end"
-                            side="top"
-                            className="w-52 rounded-lg bg-white p-1 text-[#262626] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                                <UserMenuContent user={auth.user} />
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    ) : (
+                        <div
+                            className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
                         >
-                            <UserMenuContent user={auth.user} />
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                            <Link href={route('login')} className="w-full">
+                                <Button variant="outline" className="w-full justify-center">
+                                    {isSidebarOpen ? 'Log in' : 'L'}
+                                </Button>
+                            </Link>
+                        </div>
+                    )}
                 </div>
             </aside>
 

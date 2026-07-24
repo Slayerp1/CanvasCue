@@ -51,13 +51,13 @@ class CanvasShareController extends Controller
                 }
                 // Format matching "Friday, July 24th 2026, at 9:57pm, India Standard Time"
                 $formatted = $dateObj->format('l, F jS Y, \a\t g:ia').', '.$tzName;
- 
+
                 return back()->with('success', 'Successfully set commenting to be paused on '.$formatted.'.');
             } else {
                 return back()->with('success', 'Successfully removed comment feedback deadline.');
             }
         }
- 
+
         return back()->with('success', 'Successfully updated project.');
     }
 

@@ -116,6 +116,7 @@ class DashboardController extends Controller
                 'canUpdate' => Gate::forUser($user)->allows('update', $project),
                 'canArchive' => Gate::forUser($user)->allows('archive', $project),
                 'canRestore' => Gate::forUser($user)->allows('restore', $project),
+                'canDelete' => Gate::forUser($user)->allows('delete', $project),
                 'canCreateCanvas' => Gate::forUser($user)->allows('create', [Canvas::class, $project]),
             ])
             ->all();

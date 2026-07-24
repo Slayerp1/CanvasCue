@@ -42,9 +42,16 @@ use RuntimeException;
 
 class CanvasController extends Controller
 {
-    public function show(Request $request, Canvas $canvas): Response
+    public function show(Request $request, Canvas $canvas): Response|RedirectResponse
     {
-        Gate::forUser($request->user())->authorize('view', $canvas);
+        $canvas->load('project:id,public_id,workspace_id,name,visibility');
+
+        if ($canvas->project->visibility !== Project::VISIBILITY_PUBLIC) {
+            if (! auth()->check()) {
+                return redirect()->route('login');
+            }
+            Gate::forUser($request->user())->authorize('view', $canvas);
+        }
 
         $canvas->load([
             'project:id,public_id,workspace_id,name',
@@ -88,9 +95,16 @@ class CanvasController extends Controller
         ]);
     }
 
-    public function review(Request $request, Canvas $canvas, BuildReviewSurfaceState $buildReviewSurfaceState): Response
+    public function review(Request $request, Canvas $canvas, BuildReviewSurfaceState $buildReviewSurfaceState): Response|RedirectResponse
     {
-        Gate::forUser($request->user())->authorize('view', $canvas);
+        $canvas->load('project:id,public_id,workspace_id,name,visibility');
+
+        if ($canvas->project->visibility !== Project::VISIBILITY_PUBLIC) {
+            if (! auth()->check()) {
+                return redirect()->route('login');
+            }
+            Gate::forUser($request->user())->authorize('view', $canvas);
+        }
 
         $canvas->load([
             'project:id,public_id,workspace_id,name',
@@ -114,19 +128,31 @@ class CanvasController extends Controller
             abort(404, 'Version not found.');
         }
 
+        $isGuest = ! auth()->check();
+        $viewer = $request->user();
+
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
             latestRenderJob: $latestRenderJob,
             threadFilter: (string) $request->query('thread_filter', 'all'),
             highlightedThreadId: $request->query('thread') !== null ? (string) $request->query('thread') : null,
             threadSort: (string) $request->query('thread_sort', 'latest'),
-            viewer: $request->user(),
+            viewer: $viewer,
             version: $currentVersion,
         );
+
         $review['capabilities'] = [
-            'refreshFixtureIframe' => $this->canRefreshFixtureIframeCompatibility($request, $canvas),
-            'refreshPublicIframe' => Gate::forUser($request->user())->allows('update', $canvas),
+            'refreshFixtureIframe' => $viewer ? $this->canRefreshFixtureIframeCompatibility($request, $canvas) : false,
+            'refreshPublicIframe' => $viewer ? Gate::forUser($viewer)->allows('update', $canvas) : false,
         ];
+
+        if ($isGuest) {
+            $guestName = $request->session()->get('guest_name_'.$canvas->id);
+            $review['guest'] = [
+                'name' => $guestName,
+                'canComment' => $canvas->guest_commenting_enabled && $canvas->status !== Canvas::STATUS_REVIEW_FINISHED,
+            ];
+        }
 
         return Inertia::render('canvases/review', [
             'canvas' => [
@@ -155,6 +181,8 @@ class CanvasController extends Controller
                 ],
                 'review' => $review,
             ],
+            'isGuest' => $isGuest,
+            'guestToken' => null,
         ]);
     }
 
@@ -162,8 +190,15 @@ class CanvasController extends Controller
         Request $request,
         Canvas $canvas,
         BuildReviewSurfaceState $buildReviewSurfaceState,
-    ): Response {
-        Gate::authorize('view', $canvas);
+    ): Response|RedirectResponse {
+        $canvas->load('project:id,public_id,workspace_id,name,visibility');
+
+        if ($canvas->project->visibility !== Project::VISIBILITY_PUBLIC) {
+            if (! auth()->check()) {
+                return redirect()->route('login');
+            }
+            Gate::authorize('view', $canvas);
+        }
 
         $canvas->loadMissing([
             'project',

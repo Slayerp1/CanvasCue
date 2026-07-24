@@ -20,6 +20,8 @@ class Project extends Model
 
     public const VISIBILITY_RESTRICTED = 'restricted';
 
+    public const VISIBILITY_PUBLIC = 'public';
+
     protected $fillable = [
         'public_id',
         'workspace_id',

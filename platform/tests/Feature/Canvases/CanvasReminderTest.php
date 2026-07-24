@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Canvas;
-use App\Models\CanvasReminder;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;

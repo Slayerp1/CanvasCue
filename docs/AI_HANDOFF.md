@@ -14,6 +14,8 @@ Phase 6 guest sharing, deadlines, and automated reminders are fully implemented 
   - **Reminder queue**: List of active scheduled reminders with creator metadata and cancel buttons.
   - **Email preview**: Reactively calculated "days left" text and customized HTML layout matching the review surface.
 - Formatted pointer cursor styling rules globally on buttons and link tags.
+- Fixed public project sharing to match Pastel behavior: unauthenticated guests viewing public project links are now redirected directly to the first canvas's review surface.
+- Fixed frontend crashes for guest users by adding conditional rendering for authenticated profile features in `AppSidebarShell`, `NavUser`, and `AppHeader`.
 
 ## Active phase/issue
 
