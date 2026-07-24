@@ -10,6 +10,7 @@ import {
     ChevronRight,
     Clock,
     Globe,
+    LoaderCircle,
     MessageSquare,
     Plus,
     RotateCcw,
@@ -90,6 +91,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     const [selectedCanvasIdForDeadline, setSelectedCanvasIdForDeadline] = useState<string | null>(() => getQueryParam('canvas_id'));
     const [deadlineDate, setDeadlineDate] = useState('');
     const [deadlineTime, setDeadlineTime] = useState('');
+    const [isSavingDeadline, setIsSavingDeadline] = useState(false);
     const [isRemindersExpanded, setIsRemindersExpanded] = useState(false);
     const [reminder24h, setReminder24h] = useState(true);
     const [reminder1h, setReminder1h] = useState(false);
@@ -449,6 +451,8 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
             {
                 preserveScroll: true,
                 preserveState: () => true,
+                onStart: () => setIsSavingDeadline(true),
+                onFinish: () => setIsSavingDeadline(false),
             },
         );
     };
@@ -890,18 +894,20 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                                         value={deadlineDate}
                                                         onChange={(e) => setDeadlineDate(e.target.value)}
                                                         min={getTodayDateString()}
-                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pl-3.5 pr-10 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
                                                         required
                                                     />
+                                                    <Calendar className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#8c8782]" />
                                                 </div>
                                                 <div className="relative min-w-[140px] flex-1">
                                                     <input
                                                         type="time"
                                                         value={deadlineTime}
                                                         onChange={(e) => setDeadlineTime(e.target.value)}
-                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pl-3.5 pr-10 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
                                                         required
                                                     />
+                                                    <Clock className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-[#8c8782]" />
                                                 </div>
                                             </div>
 
@@ -915,17 +921,25 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                             )}
 
                                             <div className="flex items-center gap-3 pt-2">
-                                                <button type="submit" className="btn-primary">
-                                                    {project.canvases.find((c) => c.id === selectedCanvasIdForDeadline)?.feedbackDeadlineAt
-                                                        ? 'Update deadline'
-                                                        : 'Set deadline'}
+                                                <button type="submit" className="btn-primary disabled:opacity-50" disabled={isSavingDeadline}>
+                                                    {isSavingDeadline ? (
+                                                        <span className="flex items-center gap-2">
+                                                            <LoaderCircle className="size-4 animate-spin" />
+                                                            Saving...
+                                                        </span>
+                                                    ) : project.canvases.find((c) => c.id === selectedCanvasIdForDeadline)?.feedbackDeadlineAt ? (
+                                                        'Update deadline'
+                                                    ) : (
+                                                        'Set deadline'
+                                                    )}
                                                 </button>
 
                                                 {project.canvases.find((c) => c.id === selectedCanvasIdForDeadline)?.feedbackDeadlineAt && (
                                                     <button
                                                         type="button"
                                                         onClick={handleDeleteDeadline}
-                                                        className="rounded-lg border border-[#dedbd8] bg-white px-4 py-2 text-[13px] font-medium text-[#c92a2a] transition-colors hover:bg-[#fff5f5]"
+                                                        disabled={isSavingDeadline}
+                                                        className="rounded-lg border border-[#dedbd8] bg-white px-4 py-2 text-[13px] font-medium text-[#c92a2a] transition-colors hover:bg-[#fff5f5] disabled:opacity-50"
                                                     >
                                                         Delete deadline
                                                     </button>
@@ -934,23 +948,42 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         </div>
 
                                         <div className="space-y-3 border-t border-[#ece8e4] pt-4">
-                                            <h4 className="text-[13px] font-semibold text-[#111]">Automated reminders</h4>
+                                            <h4 className="text-[13px] font-medium text-[#111]">Automated reminders</h4>
                                             <p className="text-[13px] text-[#6f6964]">
                                                 Schedule automated reminders to follow up with anyone for their review.
                                             </p>
                                             {project.canvases.find((c) => c.id === selectedCanvasIdForDeadline)?.feedbackDeadlineAt ? (
-                                                <div className="space-y-3">
+                                                <div className="space-y-2">
+                                                    {canvasReminders.length > 0 && (
+                                                        <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-600">
+                                                            <svg className="size-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
+                                                                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a.75.75 0 000 1.5h.253a.25.25 0 01.244.304l-.459 2.066A1.75 1.75 0 0010.747 15H11a.75.75 0 000-1.5h-.253a.25.25 0 01-.244-.304l.459-2.066A1.75 1.75 0 009.253 9H9z" clipRule="evenodd" />
+                                                            </svg>
+                                                            <span>
+                                                                There {canvasReminders.length === 1 ? 'is' : 'are'}{' '}
+                                                                <strong className="font-medium">{canvasReminders.length}</strong>{' '}
+                                                                {canvasReminders.length === 1 ? 'reminder' : 'reminders'} in the reminder queue.
+                                                            </span>
+                                                        </div>
+                                                    )}
                                                     <button
                                                         type="button"
-                                                        onClick={() => setShowRemindersSubView(true)}
-                                                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#dedbd8] bg-white px-4 py-2 text-[13px] font-medium text-[#2563ff] transition-all hover:bg-gray-50 focus:outline-none"
+                                                        onClick={() => {
+                                                            setShowRemindersSubView(true);
+                                                            if (canvasReminders.length > 0) {
+                                                                setRemindersTab('queue');
+                                                            } else {
+                                                                setRemindersTab('new');
+                                                            }
+                                                        }}
+                                                        className="inline-flex items-center gap-1 text-[13px] font-medium text-[#4f77ff] hover:underline focus:outline-none"
                                                     >
-                                                        <span>Schedule reminders</span>
+                                                        {canvasReminders.length > 0 ? 'View reminders' : 'Schedule reminders'}
                                                         <ChevronRight className="size-3.5" />
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <p className="text-[12px] text-[#8c8782] italic">
+                                                <p className="text-[12px] italic text-[#8c8782]">
                                                     You can add a reminder once a feedback deadline has been set above.
                                                 </p>
                                             )}
