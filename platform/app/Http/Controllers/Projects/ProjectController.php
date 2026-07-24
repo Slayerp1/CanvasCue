@@ -85,10 +85,10 @@ class ProjectController extends Controller
         $updateProject->handle($project, $request->validated());
 
         if ($request->boolean('redirect_back')) {
-            return back()->with('status', 'project-updated');
+            return back()->with('status', 'project-updated')->with('success', 'Successfully updated project.');
         }
 
-        return to_route('dashboard')->with('status', 'project-updated');
+        return to_route('dashboard')->with('status', 'project-updated')->with('success', 'Successfully updated project.');
     }
 
     public function archive(Request $request, Project $project, ArchiveProject $archiveProject): RedirectResponse

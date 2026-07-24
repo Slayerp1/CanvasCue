@@ -117,23 +117,20 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             )}
                         </div>
                         {isEditingDescription ? (
-                            <textarea
+                            <input
+                                type="text"
                                 value={updateForm.data.description}
                                 onChange={(e) => updateForm.setData('description', e.target.value)}
                                 onBlur={handleDescriptionSave}
                                 onKeyDown={(e) => {
-                                    if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        handleDescriptionSave();
-                                    }
+                                    if (e.key === 'Enter') handleDescriptionSave();
                                     if (e.key === 'Escape') {
                                         updateForm.setData('description', project.description ?? '');
                                         setIsEditingDescription(false);
                                     }
                                 }}
                                 autoFocus
-                                rows={2}
-                                className="mt-2 w-full max-w-2xl rounded border border-[#2563ff] bg-white px-2.5 py-1.5 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                className="mt-2 w-full max-w-2xl rounded border border-[#2563ff] bg-white px-2.5 py-1 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#2563ff]"
                             />
                         ) : (
                             <p
