@@ -30,7 +30,7 @@ export function FlashToast() {
 
     return (
         <div
-            className={`animate-in fade-in slide-in-from-bottom-5 fixed bottom-6 left-6 z-[100] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md px-4 py-3 text-[13px] font-medium text-white shadow-lg transition-all duration-300 ${
+            className={`animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[100] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md px-4 py-3 text-[13px] font-medium text-white shadow-lg transition-all duration-300 ${
                 type === 'success' ? 'bg-[#03b875]' : 'bg-red-600'
             }`}
         >

@@ -4,6 +4,7 @@ use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
 use App\Http\Controllers\Canvases\CanvasShareController;
+use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
@@ -90,6 +91,11 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('share-links/{link:public_id}', [CanvasShareController::class, 'revokeLink'])->name('canvases.share-links.revoke');
         Route::post('canvases/{canvas:public_id}/invitations', [CanvasShareController::class, 'inviteGuest'])->name('canvases.invitations.store');
         Route::delete('invitations/{invitation:public_id}', [CanvasShareController::class, 'revokeInvitation'])->name('canvases.invitations.revoke');
+
+        // Canvas Reminders
+        Route::get('canvases/{canvas:public_id}/reminders', [CanvasReminderController::class, 'index'])->name('canvases.reminders.index');
+        Route::post('canvases/{canvas:public_id}/reminders', [CanvasReminderController::class, 'store'])->name('canvases.reminders.store');
+        Route::delete('canvases/reminders/{reminder}', [CanvasReminderController::class, 'destroy'])->name('canvases.reminders.destroy');
 
         Route::post('canvases/{canvas:public_id}/finish-review', [CanvasController::class, 'finishReview'])->name('canvases.review.finish');
         Route::post('canvases/{canvas:public_id}/reopen-review', [CanvasController::class, 'reopenReview'])->name('canvases.review.reopen');

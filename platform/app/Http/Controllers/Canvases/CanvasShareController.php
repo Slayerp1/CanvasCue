@@ -35,7 +35,30 @@ class CanvasShareController extends Controller
             feedbackDeadlineAt: $request->validated('feedback_deadline_at') ? new \DateTimeImmutable($request->validated('feedback_deadline_at')) : null
         );
 
-        return back()->with('status', 'canvas-settings-updated');
+        if ($request->input('reminders_updated')) {
+            return back()->with('success', 'Successfully updated automated reminders.');
+        }
+
+        if ($request->has('feedback_deadline_at')) {
+            if ($request->input('feedback_deadline_at')) {
+                $tzName = $request->input('timezone_name', 'India Standard Time');
+                $tzIdentifier = $request->input('timezone_identifier', 'UTC');
+                $dateObj = new \DateTime($request->input('feedback_deadline_at'));
+                try {
+                    $dateObj->setTimezone(new \DateTimeZone($tzIdentifier));
+                } catch (\Exception $e) {
+                    // Fallback to default
+                }
+                // Format matching "Friday, July 24th 2026, at 9:57pm, India Standard Time"
+                $formatted = $dateObj->format('l, F jS Y, \a\t g:ia').', '.$tzName;
+ 
+                return back()->with('success', 'Successfully set commenting to be paused on '.$formatted.'.');
+            } else {
+                return back()->with('success', 'Successfully removed comment feedback deadline.');
+            }
+        }
+ 
+        return back()->with('success', 'Successfully updated project.');
     }
 
     public function generateLink(

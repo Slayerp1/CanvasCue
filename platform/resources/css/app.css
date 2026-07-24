@@ -155,6 +155,14 @@
     body {
         @apply bg-background text-foreground text-sm;
     }
+
+    button,
+    [type='button'],
+    [type='reset'],
+    [type='submit'],
+    a {
+        cursor: pointer;
+    }
 }
 
 @layer utilities {
@@ -163,4 +171,66 @@
         font-weight: 600;
         color: #44403c;
     }
+
+    .settings-back-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        font-family: Figtree, Helvetica, Arial, sans-serif;
+        font-weight: 500;
+        font-size: 1rem;
+        line-height: 1.5rem;
+        color: #44403c;
+        cursor: pointer;
+        transition: color 0.15s ease-in-out;
+    }
+
+    .settings-back-button:hover {
+        color: #1c1917;
+    }
+
+    .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition-property: background-color, border-color, color, fill, stroke;
+        transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+        transition-duration: 150ms;
+        font-weight: 500;
+        padding: 10px 14px;
+        font-size: 14px;
+        line-height: 20px;
+        border-radius: 0.5rem;
+        color: #ffffff;
+        background-color: #4f77ff;
+        cursor: pointer;
+        border: none;
+        outline: none;
+    }
+
+    .btn-primary:hover {
+        background-color: #3d63e8;
+    }
+
+    .btn-primary:focus-visible {
+        outline: 2px solid #4f77ff;
+        outline-offset: 2px;
+    }
+
+    .btn-primary:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+    }
+}
+
+/* Hide native browser date/time picker indicators */
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    cursor: pointer;
+    width: 20px;
+    height: 20px;
+    position: absolute;
+    right: 12px;
+    z-index: 10;
 }

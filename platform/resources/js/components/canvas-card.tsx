@@ -123,13 +123,17 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         }
     };
 
-    const previewUrl = canvas.thumbnailUrl;
+    const previewUrl =
+        canvas.thumbnailUrl ||
+        (canvas.normalizedUrl
+            ? `https://api.microlink.io?url=${encodeURIComponent(canvas.normalizedUrl)}&screenshot=true&embed=screenshot.url`
+            : null);
 
     return (
-        <article className="mb-5 inline-block w-full max-w-[320px] align-top">
-            <div className="draggable-card-wrapper can-drag" draggable="true">
+        <article className="flex h-full w-full flex-col justify-between pb-4">
+            <div className="draggable-card-wrapper can-drag flex flex-1 flex-col" draggable="true">
                 <div
-                    className={`canvas-image group relative h-44 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2 ${isDropdownOpen ? 'ring-2 ring-[#2563ff] ring-offset-2' : ''}`}
+                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2 ${isDropdownOpen ? 'ring-2 ring-[#2563ff] ring-offset-2' : ''}`}
                 >
                     {/* Inner Image Frame */}
                     <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">

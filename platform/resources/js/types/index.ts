@@ -92,6 +92,11 @@ export interface Canvas {
     createdAt: string | null;
     canArchive: boolean;
     canRestore: boolean;
+    guestAccessMode?: string;
+    guestCommentingEnabled?: boolean;
+    feedbackDeadlineAt?: string | null;
+    commentsCount?: number;
+    thumbnailUrl?: string | null;
 }
 
 export interface Activity {

@@ -21,6 +21,9 @@ class UpdateCanvasAccessSettingsRequest extends FormRequest
             'guest_commenting_enabled' => ['required', 'boolean'],
             'password' => ['nullable', 'string', 'min:6'],
             'feedback_deadline_at' => ['nullable', 'date'],
+            'timezone_name' => ['nullable', 'string'],
+            'timezone_identifier' => ['nullable', 'string'],
+            'reminders_updated' => ['nullable', 'boolean'],
         ];
     }
 }

@@ -9,6 +9,7 @@ export interface MockCanvas {
     changeRequestsCount?: number;
     approvalCount?: number;
     thumbnailUrl?: string;
+    normalizedUrl?: string;
     statuses?: {
         resolved: number;
         active: number;

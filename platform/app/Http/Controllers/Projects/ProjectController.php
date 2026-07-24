@@ -31,10 +31,10 @@ class ProjectController extends Controller
         $canvases = $project->canvases()
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
-            ->withCount('versions')
+            ->withCount(['versions', 'commentThreads'])
             ->with('thumbnailAsset')
             ->latest()
-            ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
+            ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id', 'guest_access_mode', 'guest_commenting_enabled', 'feedback_deadline_at'])
             ->map(fn (Canvas $canvas) => [
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
@@ -46,10 +46,14 @@ class ProjectController extends Controller
                     : null,
                 'status' => $canvas->status,
                 'versionsCount' => $canvas->versions_count ?? 1,
+                'commentsCount' => $canvas->comment_threads_count ?? 0,
                 'archivedAt' => $canvas->archived_at?->toISOString(),
                 'createdAt' => $canvas->created_at?->toISOString(),
                 'canArchive' => Gate::forUser($user)->allows('archive', $canvas),
                 'canRestore' => Gate::forUser($user)->allows('restore', $canvas),
+                'guestAccessMode' => $canvas->guest_access_mode,
+                'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
+                'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
             ])
             ->all();
 
