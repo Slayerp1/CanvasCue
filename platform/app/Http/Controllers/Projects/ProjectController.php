@@ -84,6 +84,10 @@ class ProjectController extends Controller
     {
         $updateProject->handle($project, $request->validated());
 
+        if ($request->boolean('redirect_back')) {
+            return back()->with('status', 'project-updated');
+        }
+
         return to_route('dashboard')->with('status', 'project-updated');
     }
 

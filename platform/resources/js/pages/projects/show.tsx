@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { type ProjectDetail } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { Archive, Globe, Plus, RotateCcw, Settings, Users, X } from 'lucide-react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, useEffect, useState } from 'react';
 
 interface ProjectShowProps {
     project: ProjectDetail;
@@ -14,6 +14,47 @@ interface ProjectShowProps {
 export default function ProjectShow({ project, canvasFilter }: ProjectShowProps) {
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
+
+    const [isEditingName, setIsEditingName] = useState(false);
+    const [isEditingDescription, setIsEditingDescription] = useState(false);
+
+    const updateForm = useForm({
+        name: project.name,
+        description: project.description ?? '',
+        redirect_back: true,
+    });
+
+    useEffect(() => {
+        updateForm.setData({
+            name: project.name,
+            description: project.description ?? '',
+            redirect_back: true,
+        });
+    }, [project.name, project.description]);
+
+    const handleNameSave = () => {
+        setIsEditingName(false);
+        const nameVal = updateForm.data.name.trim();
+        if (!nameVal) {
+            updateForm.setData('name', project.name);
+            return;
+        }
+        if (nameVal === project.name) return;
+
+        updateForm.patch(route('projects.update', project.id), {
+            preserveScroll: true,
+        });
+    };
+
+    const handleDescriptionSave = () => {
+        setIsEditingDescription(false);
+        const descVal = updateForm.data.description.trim();
+        if (descVal === (project.description ?? '')) return;
+
+        updateForm.patch(route('projects.update', project.id), {
+            preserveScroll: true,
+        });
+    };
 
     const archiveForm = useForm({});
     const restoreForm = useForm({});
@@ -42,15 +83,68 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 
                 {/* Project header */}
                 <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-3">
                             {project.color && <div className="size-4 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />}
-                            <h1 className="truncate text-[22px] font-semibold text-[#111]">{project.name}</h1>
+                            {isEditingName ? (
+                                <input
+                                    type="text"
+                                    value={updateForm.data.name}
+                                    onChange={(e) => updateForm.setData('name', e.target.value)}
+                                    onBlur={handleNameSave}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') handleNameSave();
+                                        if (e.key === 'Escape') {
+                                            updateForm.setData('name', project.name);
+                                            setIsEditingName(false);
+                                        }
+                                    }}
+                                    autoFocus
+                                    className="rounded border border-[#2563ff] bg-white px-2 py-0.5 text-[22px] font-semibold text-[#111] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                />
+                            ) : (
+                                <h1
+                                    onClick={() => project.canUpdate && !isArchived && setIsEditingName(true)}
+                                    className={`truncate text-[22px] font-semibold text-[#111] ${
+                                        project.canUpdate && !isArchived ? '-ml-1 cursor-pointer rounded px-1 transition hover:bg-gray-50' : ''
+                                    }`}
+                                >
+                                    {project.name}
+                                </h1>
+                            )}
                             {isArchived && (
                                 <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">Archived</span>
                             )}
                         </div>
-                        <p className="mt-2 max-w-2xl text-[14px] text-[#6f6964]">{project.description ?? 'No description. Click to add one.'}</p>
+                        {isEditingDescription ? (
+                            <textarea
+                                value={updateForm.data.description}
+                                onChange={(e) => updateForm.setData('description', e.target.value)}
+                                onBlur={handleDescriptionSave}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        handleDescriptionSave();
+                                    }
+                                    if (e.key === 'Escape') {
+                                        updateForm.setData('description', project.description ?? '');
+                                        setIsEditingDescription(false);
+                                    }
+                                }}
+                                autoFocus
+                                rows={2}
+                                className="mt-2 w-full max-w-2xl rounded border border-[#2563ff] bg-white px-2.5 py-1.5 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                            />
+                        ) : (
+                            <p
+                                onClick={() => project.canUpdate && !isArchived && setIsEditingDescription(true)}
+                                className={`mt-2 max-w-2xl text-[14px] text-[#6f6964] ${
+                                    project.canUpdate && !isArchived ? '-ml-1 cursor-pointer rounded px-1 transition hover:bg-gray-50' : ''
+                                }`}
+                            >
+                                {project.description || (project.canUpdate && !isArchived ? 'No description. Click to add one.' : '')}
+                            </p>
+                        )}
                         <div className="mt-3 flex items-center gap-3 text-[13px] text-[#8c8782]">
                             <div className="flex items-center gap-1.5">
                                 {project.visibility === 'restricted' ? (
@@ -188,16 +282,6 @@ function EmptyCanvasState({ isArchived, canCreate, onNewCanvas }: { isArchived: 
             </div>
             <h2 className="mt-5 text-[16px] font-medium text-[#111]">No canvases in this project</h2>
             <p className="mt-2 max-w-xs text-[14px] text-[#8c8782]">Create a canvas from any safe public URL to start collecting feedback.</p>
-            {canCreate && (
-                <button
-                    type="button"
-                    onClick={onNewCanvas}
-                    className="mt-6 inline-flex items-center gap-2 rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white transition-colors hover:bg-[#164ff0]"
-                >
-                    <Plus className="size-4" strokeWidth={2.5} />
-                    New canvas
-                </button>
-            )}
         </div>
     );
 }
