@@ -970,11 +970,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                                         type="button"
                                                         onClick={() => {
                                                             setShowRemindersSubView(true);
-                                                            if (canvasReminders.length > 0) {
-                                                                setRemindersTab('queue');
-                                                            } else {
-                                                                setRemindersTab('new');
-                                                            }
+                                                            setRemindersTab('queue');
                                                         }}
                                                         className="inline-flex items-center gap-1 text-[13px] font-medium text-[#4f77ff] hover:underline focus:outline-none"
                                                     >
