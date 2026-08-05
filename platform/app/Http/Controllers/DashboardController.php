@@ -99,6 +99,7 @@ class DashboardController extends Controller
                 'canvasCount' => $project->canvases_count,
                 'canvases' => $project->canvases->map(fn (Canvas $canvas): array => [
                     'id' => $canvas->public_id,
+                    'projectId' => $project->public_id,
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
                     'thumbnailUrl' => $canvas->thumbnailAsset
@@ -144,9 +145,10 @@ class DashboardController extends Controller
             ->with('thumbnailAsset')
             ->latest()
             ->limit(10)
-            ->get(['id', 'public_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
+            ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
             ->map(fn (Canvas $canvas): array => [
                 'id' => $canvas->public_id,
+                'projectId' => null,
                 'title' => $canvas->title,
                 'normalizedUrl' => $canvas->normalized_url,
                 'thumbnailUrl' => $canvas->thumbnailAsset

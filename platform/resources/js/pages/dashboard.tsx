@@ -2,9 +2,11 @@ import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
+import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronDown, Folder, Globe, HelpCircle, Image as ImageIcon, Mail, Plus, Video } from 'lucide-react';
+import { ChevronDown, Folder, Globe, HelpCircle, Image as ImageIcon, Mail, Plus, Video, MoreHorizontal, Settings, ArchiveRestore, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 export default function Dashboard() {
@@ -44,7 +46,11 @@ export default function Dashboard() {
         }>;
         canvasFilter?: string;
     }>().props;
-    const displayProjects = canvasFilter === 'active' ? projects.filter((p) => !p.archivedAt) : projects;
+    const displayProjects = useMemo(() => {
+        return projects
+            .filter((p) => p.archivedAt === null)
+            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    }, [projects]);
 
     const allCanvases = useMemo(
         () => [
@@ -81,8 +87,11 @@ export default function Dashboard() {
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
 
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
+    const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
 
-    const archivedProjects = projects.filter((p) => p.archivedAt !== null);
+    const archivedProjects = projects
+        .filter((p) => p.archivedAt !== null)
+        .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
     // Smart auto-refresh polling for pending thumbnails
     useEffect(() => {
@@ -149,8 +158,8 @@ export default function Dashboard() {
                     </div>
                 </div>
 
-                {/* Archived Projects Section (Only visible in Archive view) */}
-                {canvasFilter === 'archived' && (
+                {/* Archived Projects Section (Only visible in Archive view and when there are archived projects) */}
+                {canvasFilter === 'archived' && archivedProjects.length > 0 && (
                     <section className="mt-12" aria-label="Archived Projects">
                         <button
                             onClick={() => setIsProjectsExpanded(!isProjectsExpanded)}
@@ -161,35 +170,63 @@ export default function Dashboard() {
                                 className="size-3.5 transition-transform group-hover:text-[#111]"
                                 style={{ transform: isProjectsExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                             />
-                            PROJECTS ({archivedProjects.length})
+                            ARCHIVED PROJECTS ({archivedProjects.length})
                         </button>
 
                         {isProjectsExpanded && (
-                            <div
-                                className="mt-5 grid gap-x-4"
-                                style={{
-                                    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-                                }}
-                            >
+                            <div className="mt-5 mb-3 grid auto-rows-auto grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-x-5 gap-y-2">
                                 {archivedProjects.map((project) => (
-                                    <div
-                                        key={project.id}
-                                        onClick={() => router.visit(route('projects.show', [project.id]))}
-                                        className="group cursor-pointer rounded-xl border border-[#dedbd8] bg-white p-5 shadow-sm transition-all hover:border-[#b5b1ad] hover:shadow-md"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            {project.color && (
-                                                <div className="size-4 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
-                                            )}
-                                            <h3 className="truncate text-base font-semibold text-[#111]">{project.name}</h3>
+                                    <div key={project.id} className="relative group">
+                                        <div className="absolute top-1/2 -translate-y-1/2 right-2 z-10">
+                                            <span>
+                                                <DropdownMenu>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <div className="hidden group-hover:inline-block data-[state=open]:inline-block cursor-pointer outline-none">
+                                                            <TooltipProvider delayDuration={100}>
+                                                                <Tooltip>
+                                                                    <TooltipTrigger asChild>
+                                                                        <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-gray-200 text-gray-500 transition-colors focus:outline-none">
+                                                                            <MoreHorizontal className="size-4" />
+                                                                            <span className="sr-only">More options</span>
+                                                                        </button>
+                                                                    </TooltipTrigger>
+                                                                    <TooltipContent side="top" className="bg-white text-gray-900 border border-gray-200 shadow-sm text-xs px-2.5 py-1">
+                                                                        More options
+                                                                    </TooltipContent>
+                                                                </Tooltip>
+                                                            </TooltipProvider>
+                                                        </div>
+                                                    </DropdownMenuTrigger>
+                                                    <DropdownMenuContent align="top" className="w-[180px] p-2">
+                                                        <DropdownMenuItem onClick={() => setProjectToEdit(project)} className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50 cursor-pointer">
+                                                            <Settings className="size-4 text-gray-600" />
+                                                            Project settings
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => router.post(route('projects.restore', project.id))} className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50 cursor-pointer">
+                                                            <ArchiveRestore className="size-4 text-gray-600" />
+                                                            Unarchive project
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem onClick={() => router.delete(route('projects.destroy', project.id))} className="gap-3 py-2 text-[14px] text-red-500 focus:text-red-600 focus:bg-red-50 data-[disabled]:opacity-50 cursor-pointer">
+                                                            <Trash2 className="size-4 text-red-500" />
+                                                            Delete project
+                                                        </DropdownMenuItem>
+                                                    </DropdownMenuContent>
+                                                </DropdownMenu>
+                                            </span>
                                         </div>
+                                        <button
+                                            onClick={() => router.visit(route('projects.show', [project.id]))}
+                                            className="flex items-center w-full py-3 px-4 rounded-lg border border-gray-200 hover:bg-gray-100 focus:bg-gray-100 active:bg-gray-100 transition-colors ease-in-out duration-150"
+                                        >
+                                            <Folder className="mr-2.5 size-4 text-gray-500" strokeWidth={2} />
+                                            <span className="truncate text-[14px] font-medium text-[#111]">{project.name}</span>
+                                            <span className="ml-1 flex-shrink-0 text-[14px] text-[#8c8782]">({project.canvasCount || 0})</span>
+                                            <div className="ml-1.5 inline-flex h-4 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-gray-100 px-1.5 text-xs font-bold text-gray-500">
+                                                Archived
+                                            </div>
+                                        </button>
                                     </div>
                                 ))}
-                                {archivedProjects.length === 0 && (
-                                    <div className="col-span-full rounded-xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] py-12 text-center text-sm text-[#8c8782]">
-                                        No archived projects
-                                    </div>
-                                )}
                             </div>
                         )}
                     </section>
@@ -207,7 +244,7 @@ export default function Dashboard() {
                                 className="size-3.5 transition-transform group-hover:text-[#111]"
                                 style={{ transform: isUnassignedCanvasesExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                             />
-                            CANVASES ({unassignedCanvases.length})
+                            {canvasFilter === 'archived' ? 'ARCHIVED CANVASES' : 'CANVASES'} ({unassignedCanvases.length})
                         </button>
 
                         {isUnassignedCanvasesExpanded && (
@@ -251,7 +288,7 @@ export default function Dashboard() {
                 )}
 
                 {/* Canvas section (Projects) */}
-                {displayProjects.filter((p) => p.canvases.length > 0).length > 0 && (
+                {canvasFilter !== 'archived' && displayProjects.filter((p) => p.canvases.length > 0).length > 0 && (
                     <section className="mt-12" aria-label="Recent projects">
                         <button
                             onClick={() => setIsCanvasesExpanded(!isCanvasesExpanded)}
@@ -347,6 +384,9 @@ export default function Dashboard() {
 
             {/* Move Canvas Modal */}
             <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />
+
+            {/* Project Settings Dialog */}
+            <ProjectSettingsDialog project={projectToEdit} open={!!projectToEdit} onClose={() => setProjectToEdit(null)} />
         </AppSidebarShell>
     );
 }

@@ -56,7 +56,8 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
     };
 
     const handleMove = () => {
-        if (selectedProjectId === canvas.projectId) return;
+        const currentProjectId = canvas.projectId || null;
+        if (selectedProjectId === currentProjectId) return;
         setIsMoving(true);
 
         router.patch(
@@ -68,7 +69,13 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                     setIsMoving(false);
                     onClose();
                 },
-                onError: () => setIsMoving(false),
+                onError: (errors) => {
+                    console.error("Move error:", errors);
+                    setIsMoving(false);
+                },
+                onFinish: () => {
+                    setIsMoving(false);
+                }
             },
         );
     };
@@ -101,17 +108,17 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                                             type="button"
                                             onClick={() => setSelectedProjectId(project.id)}
                                             className={`w-full rounded px-4 py-2.5 text-left text-[14px] font-medium transition-colors duration-200 ${
-                                                selectedProjectId === project.id ? 'bg-[#ebf0ff] text-[#2563ff]' : 'text-[#4b4642] hover:bg-gray-100'
+                                                selectedProjectId === project.id ? 'bg-[#ebf0ff] text-blue-600' : 'text-[#4b4642] hover:bg-gray-100'
                                             }`}
                                         >
-                                            <span className="flex max-w-[92%] items-center">
+                                            <span className="flex max-w-[92%] items-center  ml-5 mr-3">
                                                 {selectedProjectId === project.id ? (
-                                                    <FolderOpen className="mr-3 size-[18px] text-[#2563ff]" />
+                                                    <FolderOpen className="mr-3 size-[18px]  mt-0.5  text-blue-600" />
                                                 ) : (
                                                     <Folder className="mr-3 size-[18px] text-[#86837f]" />
                                                 )}
                                                 <span className="mr-0.5 inline-block truncate">{project.name}</span>
-                                                <span className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-[#2563ff]/80' : 'text-[#86837f]'}`}>({project.canvasCount ?? 0})</span>
+                                                <span className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-blue-600/80' : 'text-[#86837f]'}`}>({project.canvasCount ?? 0})</span>
                                             </span>
                                         </button>
                                     </div>
@@ -173,7 +180,7 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                         <button
                             type="button"
                             onClick={handleMove}
-                            disabled={selectedProjectId === canvas.projectId || isMoving}
+                            disabled={selectedProjectId === (canvas.projectId || null) || isMoving}
                             className="mt-1 mr-1.5 inline-flex h-9 items-center justify-center rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isMoving ? 'Moving...' : 'Move'}

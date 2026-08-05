@@ -34,7 +34,7 @@ class ProjectPolicy
 
     public function update(User $user, Project $project): bool
     {
-        return $project->archived_at === null && $this->canManageProject($user, $project);
+        return $this->canManageProject($user, $project);
     }
 
     public function archive(User $user, Project $project): bool
