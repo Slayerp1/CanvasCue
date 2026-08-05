@@ -37,11 +37,10 @@ class CanvasPolicy
     public function update(User $user, Canvas $canvas): bool
     {
         if (! $canvas->project) {
-            return $canvas->archived_at === null && $user->can('view', $canvas->workspace);
+            return $user->can('view', $canvas->workspace);
         }
 
-        return $canvas->archived_at === null
-            && $canvas->project->archived_at === null
+        return $canvas->project->archived_at === null
             && $user->can('update', $canvas->project);
     }
 

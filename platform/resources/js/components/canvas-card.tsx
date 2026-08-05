@@ -264,13 +264,15 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                             <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
                                                             <DropdownMenuShortcut>S</DropdownMenuShortcut>
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem
-                                                            onClick={() => onMove?.(canvas)}
-                                                            className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                        >
-                                                            <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
-                                                            <DropdownMenuShortcut>M</DropdownMenuShortcut>
-                                                        </DropdownMenuItem>
+                                                        {!isArchived && (
+                                                            <DropdownMenuItem
+                                                                onClick={() => onMove?.(canvas)}
+                                                                className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                            >
+                                                                <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
+                                                                <DropdownMenuShortcut>M</DropdownMenuShortcut>
+                                                            </DropdownMenuItem>
+                                                        )}
                                                     </>
                                                 )}
                                                 <DropdownMenuSeparator className="my-1 bg-[#e5e5e5]" />
