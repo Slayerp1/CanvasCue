@@ -71,6 +71,7 @@ class ProjectController extends Controller
                 'guestAccessMode' => $canvas->guest_access_mode,
                 'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                 'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
+                'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
             ])
             ->all();
 
@@ -121,7 +122,7 @@ class ProjectController extends Controller
 
         $archiveProject->handle($project);
 
-        return to_route('dashboard')->with('status', 'project-archived');
+        return back()->with('status', 'project-archived')->with('info', "{$project->name} has been archived.");
     }
 
     public function restore(Request $request, Project $project, RestoreProject $restoreProject): RedirectResponse
@@ -130,7 +131,7 @@ class ProjectController extends Controller
 
         $restoreProject->handle($project);
 
-        return to_route('dashboard')->with('status', 'project-restored');
+        return back()->with('status', 'project-restored')->with('success', "{$project->name} has been restored.");
     }
 
     public function destroy(Request $request, Project $project): RedirectResponse

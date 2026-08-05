@@ -74,8 +74,9 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
     };
 
     const projectsList = projects.length > 0 ? projects : sharedData.projects || [];
+    const activeProjects = projectsList.filter((p) => !p.archivedAt);
 
-    const sortedProjects = [...projectsList].sort((a, b) => {
+    const sortedProjects = [...activeProjects].sort((a, b) => {
         if (sortBy === 'name') {
             return a.name.localeCompare(b.name);
         }
@@ -152,7 +153,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     <button
                         type="button"
                         onClick={() => setIsSidebarOpen((v) => !v)}
-                        className="grid size-8 shrink-0 place-items-center rounded-md border border-[#d7d2ce] bg-white text-[#6f6964] transition-colors hover:bg-[#f0efed] focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                        className="grid size-8 shrink-0 place-items-center"
                         aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
                     >
                         <svg

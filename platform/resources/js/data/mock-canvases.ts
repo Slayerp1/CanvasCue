@@ -19,6 +19,9 @@ export interface MockCanvas {
     projectId: string;
     projectName: string;
     projectColor: string | null;
+    canArchive?: boolean;
+    canRestore?: boolean;
+    canUpdate?: boolean;
 }
 
 export interface MockProject {

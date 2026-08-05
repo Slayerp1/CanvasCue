@@ -74,9 +74,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('workspaces/{workspace:public_id}/invitations/{invitation:public_id}/resend', [WorkspaceInvitationController::class, 'resend'])->name('workspaces.invitations.resend');
 
         Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
+        Route::post('workspaces/{workspace:public_id}/canvases', [CanvasController::class, 'storeGlobal'])->name('workspaces.canvases.store');
         Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
         Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
         Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
+        Route::patch('canvases/{canvas:public_id}/move', [CanvasController::class, 'move'])->name('canvases.move');
+        Route::delete('canvases/{canvas:public_id}', [CanvasController::class, 'destroy'])->name('canvases.destroy');
 
         Route::patch('projects/{project:public_id}', [ProjectController::class, 'update'])->name('projects.update');
         Route::post('projects/{project:public_id}/archive', [ProjectController::class, 'archive'])->name('projects.archive');

@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -48,6 +48,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [isCopied, setIsCopied] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
     // settings form state
     const [title, setTitle] = useState(canvas.title);
@@ -59,6 +60,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+    const [isImageLoaded, setIsImageLoaded] = useState(false);
 
     const isArchived = canvas.archivedAt !== null;
 
@@ -142,11 +144,19 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     {/* Inner Image Frame */}
                     <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">
                         {previewUrl ? (
-                            <img
-                                src={previewUrl}
-                                alt={`Thumbnail for ${canvas.title}`}
-                                className="absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover opacity-100 transition-opacity"
-                            />
+                            <>
+                                {!isImageLoaded && (
+                                    <div className="absolute inset-0 flex items-center justify-center">
+                                        <LoaderCircle className="h-6 w-6 animate-spin text-gray-300" />
+                                    </div>
+                                )}
+                                <img
+                                    src={previewUrl}
+                                    alt={`Thumbnail for ${canvas.title}`}
+                                    onLoad={() => setIsImageLoaded(true)}
+                                    className={`absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover transition-opacity duration-300 ${isImageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                                />
+                            </>
                         ) : (
                             <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-sm text-slate-500">
                                 <LoaderCircle className="mb-2 size-6 animate-spin text-slate-400" strokeWidth={2.5} />
@@ -245,44 +255,53 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                 align="end"
                                                 className="w-48 rounded-xl border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg"
                                             >
-                                                <DropdownMenuItem
-                                                    onClick={() => setIsSettingsOpen(true)}
-                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                >
-                                                    <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
-                                                    <DropdownMenuShortcut>S</DropdownMenuShortcut>
-                                                </DropdownMenuItem>
-                                                <DropdownMenuItem
-                                                    onClick={() => onMove?.(canvas)}
-                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                >
-                                                    <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
-                                                    <DropdownMenuShortcut>M</DropdownMenuShortcut>
-                                                </DropdownMenuItem>
+                                                {canvas.canUpdate !== false && (
+                                                    <>
+                                                        <DropdownMenuItem
+                                                            onClick={() => setIsSettingsOpen(true)}
+                                                            className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                        >
+                                                            <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
+                                                            <DropdownMenuShortcut>S</DropdownMenuShortcut>
+                                                        </DropdownMenuItem>
+                                                        <DropdownMenuItem
+                                                            onClick={() => onMove?.(canvas)}
+                                                            className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                        >
+                                                            <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
+                                                            <DropdownMenuShortcut>M</DropdownMenuShortcut>
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
                                                 <DropdownMenuSeparator className="my-1 bg-[#e5e5e5]" />
-                                                {isArchived ? (
+                                                {isArchived
+                                                    ? canvas.canRestore !== false && (
+                                                          <DropdownMenuItem
+                                                              onClick={() => onUnarchive?.(canvas)}
+                                                              className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                          >
+                                                              <ArchiveRestore className="mr-2 size-4 text-[#6f6964]" /> Unarchive canvas{' '}
+                                                              <DropdownMenuShortcut>U</DropdownMenuShortcut>
+                                                          </DropdownMenuItem>
+                                                      )
+                                                    : canvas.canArchive !== false && (
+                                                          <DropdownMenuItem
+                                                              onClick={() => onArchive?.(canvas)}
+                                                              className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                          >
+                                                              <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
+                                                              <DropdownMenuShortcut>A</DropdownMenuShortcut>
+                                                          </DropdownMenuItem>
+                                                      )}
+                                                {canvas.canUpdate !== false && (
                                                     <DropdownMenuItem
-                                                        onClick={() => onUnarchive?.(canvas)}
-                                                        className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                        onClick={() => setIsDeleteDialogOpen(true)}
+                                                        className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
                                                     >
-                                                        <ArchiveRestore className="mr-2 size-4 text-[#6f6964]" /> Unarchive canvas{' '}
-                                                        <DropdownMenuShortcut>U</DropdownMenuShortcut>
-                                                    </DropdownMenuItem>
-                                                ) : (
-                                                    <DropdownMenuItem
-                                                        onClick={() => onArchive?.(canvas)}
-                                                        className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                    >
-                                                        <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
-                                                        <DropdownMenuShortcut>A</DropdownMenuShortcut>
+                                                        <Trash2 className="mr-2 size-4" /> Delete canvas{' '}
+                                                        <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
                                                     </DropdownMenuItem>
                                                 )}
-                                                <DropdownMenuItem
-                                                    onClick={() => onDelete?.(canvas)}
-                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
-                                                >
-                                                    <Trash2 className="mr-2 size-4" /> Delete canvas <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
-                                                </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TooltipTrigger>
@@ -380,184 +399,235 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             {/* Radix UI Dialog Settings Modal */}
             <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-                <DialogContent className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] overflow-auto rounded-xl border border-gray-100 bg-white p-6 shadow-xl sm:max-w-[550px]">
-                    <DialogHeader>
-                        <DialogTitle className="text-[18px] font-semibold text-[#111]">Canvas Settings</DialogTitle>
-                        <DialogDescription className="text-sm text-gray-500">
+                <DialogContent className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] !gap-0 overflow-hidden rounded-xl border border-gray-100 bg-white p-0 shadow-xl sm:max-w-[550px]">
+                    <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100">
+                        <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">Canvas Settings</DialogTitle>
+                        <DialogDescription className="sr-only">
                             Configure project settings, transfer ownership, or manage notifications.
                         </DialogDescription>
-                    </DialogHeader>
+                    </div>
 
-                    {isLoadingDetails ? (
-                        <div className="flex h-48 items-center justify-center">
-                            <LoaderCircle className="size-6 animate-spin text-[#2563ff]" />
-                        </div>
-                    ) : (
-                        <Tabs defaultValue="edit" className="mt-4">
-                            <TabsList className="grid w-full grid-cols-3 rounded-lg bg-gray-100 p-1">
-                                <TabsTrigger value="edit" className="rounded-md py-1.5 text-[13px] font-medium">
-                                    Edit canvas
-                                </TabsTrigger>
-                                <TabsTrigger value="ownership" className="rounded-md py-1.5 text-[13px] font-medium">
-                                    Ownership
-                                </TabsTrigger>
-                                <TabsTrigger value="notifications" className="rounded-md py-1.5 text-[13px] font-medium">
-                                    Notifications
-                                </TabsTrigger>
-                            </TabsList>
-
-                            {/* Edit Canvas Tab */}
-                            <TabsContent value="edit" className="min-h-[460px] space-y-4 pt-4 text-left">
-                                {previewUrl && (
-                                    <div className="relative mb-5 h-[242px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
-                                        <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
-                                    </div>
-                                )}
-                                <div className="space-y-4">
-                                    <div>
-                                        <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas name</Label>
-                                        <Input
-                                            value={title}
-                                            onChange={(e) => setTitle(e.target.value)}
-                                            className="h-10 text-[13px] focus-visible:ring-[#2563ff]"
-                                        />
-                                    </div>
-                                    <div>
-                                        <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas website URL</Label>
-                                        <Input
-                                            value={sourceUrl}
-                                            onChange={(e) => setSourceUrl(e.target.value)}
-                                            className="h-10 text-[13px] focus-visible:ring-[#2563ff]"
-                                        />
-                                        <p className="mt-1.5 text-left text-[11px] text-gray-400">
-                                            Edit this field to change the canvas' website URL. This will also move all comments associated with the
-                                            previous website URL to the new URL.
-                                        </p>
-                                    </div>
-                                </div>
-                            </TabsContent>
-
-                            {/* Ownership Tab */}
-                            <TabsContent value="ownership" className="min-h-[460px] pt-4 text-left">
-                                <p className="text-[13px] leading-relaxed text-[#4a4a4a]">
-                                    Transfer canvas ownership of <strong className="font-semibold text-gray-900">{title}</strong> to another member of
-                                    your team.
-                                </p>
-
-                                <div className="mt-6 max-h-[300px] space-y-4 overflow-y-auto">
-                                    {/* Current Owner Info */}
-                                    {members
-                                        .filter((m) => m.id === ownerId)
-                                        .map((owner) => (
-                                            <div key={owner.id} className="flex w-full items-center justify-between border-b border-gray-50 py-2">
-                                                <div className="flex items-center">
-                                                    <div
-                                                        className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-medium text-white select-none ${avatarColor(owner.name)}`}
-                                                    >
-                                                        {owner.avatar ? (
-                                                            <img src={owner.avatar} alt={owner.name} className="h-full w-full object-cover" />
-                                                        ) : (
-                                                            avatarInitials(owner.name)
-                                                        )}
-                                                    </div>
-                                                    <div className="ml-3">
-                                                        <p className="text-sm font-semibold text-gray-900">{owner.name}</p>
-                                                        <p className="text-xs text-gray-500">{owner.email}</p>
-                                                    </div>
-                                                </div>
-                                                <span className="rounded bg-gray-100 px-2 py-0.5 text-[12px] font-semibold text-gray-400">Owner</span>
-                                            </div>
-                                        ))}
-
-                                    {/* List other team members to transfer ownership to */}
-                                    {members
-                                        .filter((m) => m.id !== ownerId)
-                                        .map((member) => (
-                                            <div key={member.id} className="flex w-full items-center justify-between border-b border-gray-50 py-2">
-                                                <div className="flex items-center">
-                                                    <div
-                                                        className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-medium text-white select-none ${avatarColor(member.name)}`}
-                                                    >
-                                                        {member.avatar ? (
-                                                            <img src={member.avatar} alt={member.name} className="h-full w-full object-cover" />
-                                                        ) : (
-                                                            avatarInitials(member.name)
-                                                        )}
-                                                    </div>
-                                                    <div className="ml-3">
-                                                        <p className="text-sm font-semibold text-gray-900">{member.name}</p>
-                                                        <p className="text-xs text-gray-500">{member.email}</p>
-                                                    </div>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setOwnerId(member.id)}
-                                                    className="text-[12px] font-semibold text-[#2563ff] hover:underline"
-                                                >
-                                                    Make owner
-                                                </button>
-                                            </div>
-                                        ))}
-
-                                    {/* Invite trigger if no other members are found */}
-                                    {members.length <= 1 && (
-                                        <p className="mt-6 rounded-lg bg-gray-50 py-4 text-center text-[13px] text-gray-500">
-                                            You do not have anyone on your team.{' '}
-                                            <a href="/settings/account" className="font-semibold text-[#2563ff] hover:underline">
-                                                Invite people to join.
-                                            </a>
-                                        </p>
-                                    )}
-                                </div>
-                            </TabsContent>
-
-                            {/* Notifications Tab */}
-                            <TabsContent value="notifications" className="min-h-[460px] space-y-4 pt-4 text-left">
-                                <div className="space-y-3">
-                                    <Label className="text-[13px] font-medium text-gray-700">Show in-app notifications for</Label>
-                                    <div className="space-y-2.5">
-                                        <label className="flex cursor-pointer items-center gap-3">
-                                            <input
-                                                type="radio"
-                                                name="notifications"
-                                                value="all"
-                                                checked={notificationPreference === 'all'}
-                                                onChange={() => setNotificationPreference('all')}
-                                                className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
-                                            />
-                                            <span className="text-[13px] text-gray-700">All activity and comments</span>
-                                        </label>
-                                        <label className="flex cursor-pointer items-center gap-3">
-                                            <input
-                                                type="radio"
-                                                name="notifications"
-                                                value="replies"
-                                                checked={notificationPreference === 'replies'}
-                                                onChange={() => setNotificationPreference('replies')}
-                                                className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
-                                            />
-                                            <span className="text-[13px] text-gray-700">Only replies or activity on my comments</span>
-                                        </label>
-                                    </div>
-                                </div>
-                            </TabsContent>
-
-                            {errorMsg && <p className="mt-3 text-[12px] font-medium text-red-600">{errorMsg}</p>}
-
-                            <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-4">
-                                <Button type="button" variant="outline" onClick={() => setIsSettingsOpen(false)} className="h-9 px-4 text-[13px]">
-                                    Cancel
-                                </Button>
-                                <Button
-                                    onClick={handleSaveSettings}
-                                    disabled={isSaving}
-                                    className="h-9 bg-[#2563ff] px-4 text-[13px] text-white hover:bg-[#164ff0]"
-                                >
-                                    {isSaving ? 'Saving...' : 'Save changes'}
-                                </Button>
+                    <div className="max-h-[calc(100dvh-80px)] overflow-y-auto p-6">
+                        {isLoadingDetails ? (
+                            <div className="flex h-48 items-center justify-center">
+                                <LoaderCircle className="size-6 animate-spin text-[#2563ff]" />
                             </div>
-                        </Tabs>
-                    )}
+                        ) : (
+                            <Tabs defaultValue="edit" className="mt-0">
+                                <TabsList className="grid w-full grid-cols-3 rounded-lg bg-gray-100 p-1">
+                                    <TabsTrigger value="edit" className="rounded-md py-1.5 text-[13px] font-medium">
+                                        Edit canvas
+                                    </TabsTrigger>
+                                    <TabsTrigger value="ownership" className="rounded-md py-1.5 text-[13px] font-medium">
+                                        Ownership
+                                    </TabsTrigger>
+                                    <TabsTrigger value="notifications" className="rounded-md py-1.5 text-[13px] font-medium">
+                                        Notifications
+                                    </TabsTrigger>
+                                </TabsList>
+
+                                {/* Edit Canvas Tab */}
+                                <TabsContent value="edit" className="min-h-[460px] space-y-4 pt-4 text-left">
+                                    {previewUrl && (
+                                        <div className="relative mb-5 h-[242px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
+                                            <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
+                                        </div>
+                                    )}
+                                    <div className="space-y-4">
+                                        <div>
+                                            <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas name</Label>
+                                            <Input
+                                                value={title}
+                                                onChange={(e) => setTitle(e.target.value)}
+                                                className="h-10 text-[13px] focus-visible:ring-[#2563ff]"
+                                            />
+                                        </div>
+                                        <div>
+                                            <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas website URL</Label>
+                                            <Input
+                                                value={sourceUrl}
+                                                onChange={(e) => setSourceUrl(e.target.value)}
+                                                className="h-10 text-[13px] focus-visible:ring-[#2563ff]"
+                                            />
+                                            <p className="mt-1.5 text-left text-[11px] text-gray-400">
+                                                Edit this field to change the canvas' website URL. This will also move all comments associated with
+                                                the previous website URL to the new URL.
+                                            </p>
+                                        </div>
+                                    </div>
+                                </TabsContent>
+
+                                {/* Ownership Tab */}
+                                <TabsContent value="ownership" className="min-h-[460px] pt-4 text-left">
+                                    <p className="text-[13px] leading-relaxed text-[#4a4a4a]">
+                                        Transfer canvas ownership of <strong className="font-semibold text-gray-900">{title}</strong> to another
+                                        member of your team.
+                                    </p>
+
+                                    <div className="mt-6 max-h-[300px] space-y-4 overflow-y-auto">
+                                        {/* Current Owner Info */}
+                                        {members
+                                            .filter((m) => m.id === ownerId)
+                                            .map((owner) => (
+                                                <div key={owner.id} className="flex w-full items-center justify-between border-b border-gray-50 py-2">
+                                                    <div className="flex items-center">
+                                                        <div
+                                                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-medium text-white select-none ${avatarColor(owner.name)}`}
+                                                        >
+                                                            {owner.avatar ? (
+                                                                <img src={owner.avatar} alt={owner.name} className="h-full w-full object-cover" />
+                                                            ) : (
+                                                                avatarInitials(owner.name)
+                                                            )}
+                                                        </div>
+                                                        <div className="ml-3">
+                                                            <p className="text-sm font-semibold text-gray-900">{owner.name}</p>
+                                                            <p className="text-xs text-gray-500">{owner.email}</p>
+                                                        </div>
+                                                    </div>
+                                                    <span className="rounded bg-gray-100 px-2 py-0.5 text-[12px] font-semibold text-gray-400">
+                                                        Owner
+                                                    </span>
+                                                </div>
+                                            ))}
+
+                                        {/* List other team members to transfer ownership to */}
+                                        {members
+                                            .filter((m) => m.id !== ownerId)
+                                            .map((member) => (
+                                                <div
+                                                    key={member.id}
+                                                    className="flex w-full items-center justify-between border-b border-gray-50 py-2"
+                                                >
+                                                    <div className="flex items-center">
+                                                        <div
+                                                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-medium text-white select-none ${avatarColor(member.name)}`}
+                                                        >
+                                                            {member.avatar ? (
+                                                                <img src={member.avatar} alt={member.name} className="h-full w-full object-cover" />
+                                                            ) : (
+                                                                avatarInitials(member.name)
+                                                            )}
+                                                        </div>
+                                                        <div className="ml-3">
+                                                            <p className="text-sm font-semibold text-gray-900">{member.name}</p>
+                                                            <p className="text-xs text-gray-500">{member.email}</p>
+                                                        </div>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setOwnerId(member.id)}
+                                                        className="text-[12px] font-semibold text-[#2563ff] hover:underline"
+                                                    >
+                                                        Make owner
+                                                    </button>
+                                                </div>
+                                            ))}
+
+                                        {/* Invite trigger if no other members are found */}
+                                        {members.length <= 1 && (
+                                            <p className="mt-6 rounded-lg bg-gray-50 py-4 text-center text-[13px] text-gray-500">
+                                                You do not have anyone on your team.{' '}
+                                                <a href="/settings/account" className="font-semibold text-[#2563ff] hover:underline">
+                                                    Invite people to join.
+                                                </a>
+                                            </p>
+                                        )}
+                                    </div>
+                                </TabsContent>
+
+                                {/* Notifications Tab */}
+                                <TabsContent value="notifications" className="min-h-[460px] space-y-4 pt-4 text-left">
+                                    <div className="space-y-3">
+                                        <Label className="text-[13px] font-medium text-gray-700">Show in-app notifications for</Label>
+                                        <div className="space-y-2.5">
+                                            <label className="flex cursor-pointer items-center gap-3">
+                                                <input
+                                                    type="radio"
+                                                    name="notifications"
+                                                    value="all"
+                                                    checked={notificationPreference === 'all'}
+                                                    onChange={() => setNotificationPreference('all')}
+                                                    className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
+                                                />
+                                                <span className="text-[13px] text-gray-700">All activity and comments</span>
+                                            </label>
+                                            <label className="flex cursor-pointer items-center gap-3">
+                                                <input
+                                                    type="radio"
+                                                    name="notifications"
+                                                    value="replies"
+                                                    checked={notificationPreference === 'replies'}
+                                                    onChange={() => setNotificationPreference('replies')}
+                                                    className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
+                                                />
+                                                <span className="text-[13px] text-gray-700">Only replies or activity on my comments</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </TabsContent>
+
+                                {errorMsg && <p className="mt-3 text-[12px] font-medium text-red-600">{errorMsg}</p>}
+
+                                <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-4">
+                                    <Button type="button" variant="outline" onClick={() => setIsSettingsOpen(false)} className="h-9 px-4 text-[13px]">
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        onClick={handleSaveSettings}
+                                        disabled={isSaving}
+                                        className="h-9 bg-[#2563ff] px-4 text-[13px] text-white hover:bg-[#164ff0]"
+                                    >
+                                        {isSaving ? 'Saving...' : 'Save changes'}
+                                    </Button>
+                                </div>
+                            </Tabs>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Confirmation Modal */}
+            <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                <DialogContent className="max-w-[400px] overflow-auto rounded-xl border border-gray-100 bg-white p-6 shadow-xl">
+                    <DialogHeader>
+                        <DialogTitle className="sr-only">Delete Canvas</DialogTitle>
+                        <DialogDescription className="pt-2 text-[15px] font-medium text-[#111]">
+                            Do you really want to permanently delete this canvas? You can choose to archive it instead.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="mt-8 flex flex-row justify-end gap-3 sm:justify-end">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setIsDeleteDialogOpen(false)}
+                            className="h-9 rounded-md border-gray-200 bg-white px-4 text-[14px] font-medium text-[#111] hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-blue-600"
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="default"
+                            onClick={() => {
+                                setIsDeleteDialogOpen(false);
+                                onArchive?.(canvas);
+                            }}
+                            className="h-9 rounded-md bg-[#8c8782] px-4 text-[14px] font-medium text-white hover:bg-[#6f6964] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                        >
+                            Archive instead
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            onClick={() => {
+                                setIsDeleteDialogOpen(false);
+                                onDelete?.(canvas);
+                            }}
+                            className="h-9 rounded-md bg-red-600 px-4 text-[14px] font-medium text-white hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+                        >
+                            Delete
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </article>

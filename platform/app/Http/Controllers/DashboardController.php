@@ -20,6 +20,7 @@ class DashboardController extends Controller
 
         return Inertia::render('dashboard', [
             'projects' => fn () => $workspace ? $this->projects($workspace, $canvasFilter) : [],
+            'unassignedCanvases' => fn () => $workspace ? $this->unassignedCanvases($workspace, $canvasFilter) : [],
             'projectCount' => fn () => $workspace ? $workspace->projects()->count() : 0,
             'canvasCount' => fn () => $workspace ? $workspace->canvases()->count() : 0,
             'canvasFilter' => $canvasFilter,
@@ -110,8 +111,9 @@ class DashboardController extends Controller
                     'versionsCount' => $canvas->versions_count ?? 1,
                     'archivedAt' => $canvas->archived_at?->toISOString(),
                     'createdAt' => $canvas->created_at?->toISOString(),
-                    'canArchive' => Gate::forUser($user)->allows('archive', $canvas),
-                    'canRestore' => Gate::forUser($user)->allows('restore', $canvas),
+                    'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
+                    'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
+                    'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                 ])->all(),
                 'canUpdate' => Gate::forUser($user)->allows('update', $project),
                 'canArchive' => Gate::forUser($user)->allows('archive', $project),
@@ -129,5 +131,37 @@ class DashboardController extends Controller
             'all' => $query,
             default => $query->whereNull('archived_at'),
         };
+    }
+
+    private function unassignedCanvases(Workspace $workspace, string $canvasFilter): array
+    {
+        $user = request()->user();
+        $query = $workspace->canvases()->whereNull('project_id');
+        $query = $this->applyCanvasFilter($query, $canvasFilter);
+
+        return $query
+            ->withCount('versions')
+            ->with('thumbnailAsset')
+            ->latest()
+            ->limit(10)
+            ->get(['id', 'public_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
+            ->map(fn (Canvas $canvas): array => [
+                'id' => $canvas->public_id,
+                'title' => $canvas->title,
+                'normalizedUrl' => $canvas->normalized_url,
+                'thumbnailUrl' => $canvas->thumbnailAsset
+                    ? (($canvas->thumbnailAsset->disk === 'public'
+                        ? "/storage/{$canvas->thumbnailAsset->path}"
+                        : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                        .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
+                    : null,
+                'status' => $canvas->status,
+                'versionsCount' => $canvas->versions_count ?? 1,
+                'archivedAt' => $canvas->archived_at?->toISOString(),
+                'createdAt' => $canvas->created_at?->toISOString(),
+                'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
+                'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
+                'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
+            ])->all();
     }
 }

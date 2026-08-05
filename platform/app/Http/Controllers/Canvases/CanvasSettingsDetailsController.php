@@ -19,9 +19,9 @@ class CanvasSettingsDetailsController extends Controller
     {
         Gate::forUser($request->user())->authorize('view', $canvas);
 
-        $canvas->loadMissing('project.workspace.members.user');
+        $canvas->loadMissing('workspace.members.user');
 
-        $members = $canvas->project->workspace->members->map(fn ($member) => [
+        $members = $canvas->workspace->members->map(fn ($member) => [
             'id' => $member->user->public_id,
             'name' => $member->user->name,
             'email' => $member->user->email,

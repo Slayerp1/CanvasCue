@@ -1,5 +1,6 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
+import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -14,7 +15,9 @@ import {
     FolderLock,
     FolderPlus,
     Globe,
+    ImageIcon,
     LoaderCircle,
+    Mail,
     MessageSquare,
     MoreHorizontal,
     Plus,
@@ -24,6 +27,7 @@ import {
     Trash2,
     TriangleAlert,
     Users,
+    Video,
     X,
 } from 'lucide-react';
 import { FormEventHandler, useEffect, useState } from 'react';
@@ -79,6 +83,7 @@ function EmailReminderPreview({ projectName, canvasTitle, deadlineAt }: { projec
 export default function ProjectShow({ project, canvasFilter }: ProjectShowProps) {
     const { auth } = usePage().props as any;
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+    const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
@@ -801,10 +806,43 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             </DropdownMenuContent>
                         </DropdownMenu>
                         {project.canCreateCanvas && !isArchived && (
-                            <button type="button" id="new-canvas-btn" onClick={() => setIsNewCanvasOpen(true)} className="btn-primary gap-2">
-                                <Plus className="size-4" strokeWidth={2.5} />
-                                New canvas
-                            </button>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button type="button" id="new-canvas-btn" className="btn-primary gap-2">
+                                        <Plus className="size-4" strokeWidth={2.5} />
+                                        New canvas
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-[180px] p-2" sideOffset={8}>
+                                    <DropdownMenuItem
+                                        onClick={() => setIsNewCanvasOpen(true)}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
+                                        <Globe className="size-4 text-[#8c8782]" />
+                                        Website
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                        <ImageIcon className="size-4 text-[#8c8782]" />
+                                        PDF / Images
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                        <Mail className="size-4 text-[#8c8782]" />
+                                        Email
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        disabled
+                                        className="flex items-center justify-between gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <Video className="size-4 text-[#8c8782]" />
+                                            Videos
+                                        </div>
+                                        <span className="rounded-full bg-[#f93c65] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white uppercase">
+                                            New
+                                        </span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         )}
                     </div>
                 </div>
@@ -843,14 +881,22 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             {project.canvases.map((canvas) => (
                                 <CanvasCard
                                     key={canvas.id}
-                                    canvas={
-                                        {
-                                            ...canvas,
-                                            projectName: project.name,
-                                            projectColor: project.color,
-                                            projectId: project.id,
-                                        } as any
-                                    }
+                                    canvas={{
+                                        ...canvas,
+                                        projectId: project.id,
+                                        projectName: project.name,
+                                        projectColor: project.color,
+                                        source_url: canvas.normalizedUrl,
+                                        thumbnailUrl: canvas.thumbnailUrl ?? undefined,
+                                        domain: new URL(canvas.normalizedUrl).hostname,
+                                        commentsCount: 0,
+                                        createdAt: canvas.createdAt ?? '',
+                                    }}
+                                    onOpen={() => router.visit(route('canvases.review', canvas.id))}
+                                    onMove={(c) => setSelectedCanvasForMove(c)}
+                                    onArchive={(c) => router.post(route('canvases.archive', c.id))}
+                                    onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
+                                    onDelete={(c) => router.delete(route('canvases.destroy', c.id))}
                                 />
                             ))}
                         </div>
@@ -860,6 +906,8 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 
             {/* New Canvas Modal */}
             <NewCanvasModal open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projectId={project.id} projectName={project.name} />
+
+            <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />
 
             {/* Share Project Modal */}
             <Dialog open={isShareModalOpen} onOpenChange={setIsShareModalOpen}>

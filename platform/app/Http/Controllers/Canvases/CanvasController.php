@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Canvases;
 use App\Domain\Canvases\Actions\ArchiveCanvas;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
+use App\Domain\Canvases\Actions\DeleteCanvas;
 use App\Domain\Canvases\Actions\FinishCanvasReview;
 use App\Domain\Canvases\Actions\ReopenCanvasReview;
 use App\Domain\Canvases\Actions\RestoreCanvas;
@@ -32,6 +33,7 @@ use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -508,7 +510,30 @@ HTML;
         }
 
         try {
-            $createWebsiteCanvas->handle($project, $request->user(), $safeUrl, $request->validated('title'));
+            $createWebsiteCanvas->handle($project->workspace, $request->user(), $safeUrl, $request->validated('title'), $project);
+        } catch (QuotaExceeded) {
+            throw ValidationException::withMessages(['source_url' => 'This workspace has reached its canvas limit.']);
+        }
+
+        return to_route('dashboard')->with('status', 'canvas-created');
+    }
+
+    public function storeGlobal(
+        StoreCanvasRequest $request,
+        Workspace $workspace,
+        WebsiteUrlSafety $websiteUrlSafety,
+        CreateWebsiteCanvas $createWebsiteCanvas,
+    ): RedirectResponse {
+        try {
+            $safeUrl = $websiteUrlSafety->validate($request->string('source_url')->toString());
+        } catch (UnsafeWebsiteUrlException $exception) {
+            throw ValidationException::withMessages([
+                'source_url' => $this->messageForUnsafeUrl($exception->reason),
+            ]);
+        }
+
+        try {
+            $createWebsiteCanvas->handle($workspace, $request->user(), $safeUrl, $request->validated('title'));
         } catch (QuotaExceeded) {
             throw ValidationException::withMessages(['source_url' => 'This workspace has reached its canvas limit.']);
         }
@@ -522,7 +547,16 @@ HTML;
 
         $archiveCanvas->handle($canvas);
 
-        return to_route('dashboard')->with('status', 'canvas-archived');
+        return back()->with('status', 'canvas-archived');
+    }
+
+    public function destroy(Request $request, Canvas $canvas, DeleteCanvas $deleteCanvas): RedirectResponse
+    {
+        Gate::forUser($request->user())->authorize('delete', $canvas);
+
+        $deleteCanvas->handle($canvas);
+
+        return back()->with('status', 'canvas-deleted');
     }
 
     public function restore(Request $request, Canvas $canvas, RestoreCanvas $restoreCanvas): RedirectResponse
@@ -532,6 +566,47 @@ HTML;
         $restoreCanvas->handle($canvas);
 
         return to_route('dashboard')->with('status', 'canvas-restored');
+    }
+
+    public function move(Request $request, Canvas $canvas): RedirectResponse
+    {
+        if (! Gate::forUser($request->user())->allows('update', $canvas)) {
+            \Log::error('Move Canvas 403: User cannot update canvas', [
+                'user_id' => $request->user()->id,
+                'canvas_id' => $canvas->id,
+                'canvas_archived' => $canvas->archived_at,
+                'project_archived' => $canvas->project?->archived_at,
+                'can_update_project' => $canvas->project ? Gate::forUser($request->user())->allows('update', $canvas->project) : true,
+            ]);
+            abort(403, 'You do not have permission to update this canvas.');
+        }
+
+        $request->validate([
+            'project_id' => 'nullable|string',
+        ]);
+
+        $projectId = $request->input('project_id');
+        $project = null;
+
+        if ($projectId) {
+            $project = Project::where('public_id', $projectId)->firstOrFail();
+
+            if (! Gate::forUser($request->user())->allows('view', $project)) {
+                \Log::error('Move Canvas 403: User cannot view target project');
+                abort(403, 'You do not have permission to view the target project.');
+            }
+
+            if ($project->workspace_id !== $canvas->workspace_id) {
+                \Log::error('Move Canvas 403: Cross-workspace move');
+                abort(403, 'Cannot move canvas across workspaces.');
+            }
+        }
+
+        $canvas->update([
+            'project_id' => $project ? $project->id : null,
+        ]);
+
+        return back()->with('success', 'Canvas successfully moved.');
     }
 
     public function finishReview(Request $request, Canvas $canvas, FinishCanvasReview $finishCanvasReview): RedirectResponse

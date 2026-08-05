@@ -7,6 +7,7 @@ use App\Domain\Canvases\Services\SafeWebsiteUrl;
 use App\Models\Canvas;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\DB;
 
 class CreateWebsiteCanvas
@@ -17,13 +18,13 @@ class CreateWebsiteCanvas
         private readonly QuotaService $quotaService,
     ) {}
 
-    public function handle(Project $project, User $creator, SafeWebsiteUrl $url, ?string $title = null): Canvas
+    public function handle(Workspace $workspace, User $creator, SafeWebsiteUrl $url, ?string $title = null, ?Project $project = null): Canvas
     {
-        return DB::transaction(function () use ($project, $creator, $url, $title): Canvas {
-            $this->quotaService->reserveCanvas($project->workspace);
+        return DB::transaction(function () use ($workspace, $creator, $url, $title, $project): Canvas {
+            $this->quotaService->reserveCanvas($workspace);
             $canvas = Canvas::create([
-                'workspace_id' => $project->workspace_id,
-                'project_id' => $project->id,
+                'workspace_id' => $workspace->id,
+                'project_id' => $project?->id,
                 'created_by_user_id' => $creator->id,
                 'type' => Canvas::TYPE_WEBSITE,
                 'title' => $title ?: $url->host,

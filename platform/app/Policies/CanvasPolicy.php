@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\Canvas;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Workspace;
 
 class CanvasPolicy
 {
@@ -15,6 +16,10 @@ class CanvasPolicy
 
     public function view(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->project) {
+            return $user->can('view', $canvas->workspace);
+        }
+
         return $user->can('view', $canvas->project);
     }
 
@@ -24,8 +29,17 @@ class CanvasPolicy
             && $user->can('update', $project);
     }
 
+    public function createGlobal(User $user, Workspace $workspace): bool
+    {
+        return $user->can('view', $workspace);
+    }
+
     public function update(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->project) {
+            return $canvas->archived_at === null && $user->can('view', $canvas->workspace);
+        }
+
         return $canvas->archived_at === null
             && $canvas->project->archived_at === null
             && $user->can('update', $canvas->project);
@@ -33,6 +47,10 @@ class CanvasPolicy
 
     public function archive(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->project) {
+            return $canvas->archived_at === null && $user->can('view', $canvas->workspace);
+        }
+
         return $canvas->archived_at === null
             && $canvas->project->archived_at === null
             && $user->can('archive', $canvas->project);
@@ -40,8 +58,22 @@ class CanvasPolicy
 
     public function restore(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->project) {
+            return $canvas->archived_at !== null && $user->can('view', $canvas->workspace);
+        }
+
         return $canvas->archived_at !== null
             && $canvas->project->archived_at === null
             && $user->can('update', $canvas->project);
+    }
+
+    public function delete(User $user, Canvas $canvas): bool
+    {
+        if (! $canvas->project) {
+            return $user->can('view', $canvas->workspace);
+        }
+
+        return $canvas->project->archived_at === null
+            && $user->can('archive', $canvas->project);
     }
 }
