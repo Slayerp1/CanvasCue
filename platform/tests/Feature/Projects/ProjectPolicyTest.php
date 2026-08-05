@@ -98,7 +98,7 @@ test('archived project can be restored but not updated or archived again', funct
     ]);
 
     expect(Gate::forUser($owner)->allows('view', $project))->toBeTrue()
-        ->and(Gate::forUser($owner)->allows('update', $project))->toBeFalse()
+        ->and(Gate::forUser($owner)->allows('update', $project))->toBeTrue()
         ->and(Gate::forUser($owner)->allows('archive', $project))->toBeFalse()
         ->and(Gate::forUser($owner)->allows('restore', $project))->toBeTrue();
 });

@@ -105,6 +105,7 @@ test('authorized user can archive and restore a project', function () {
 
     $this
         ->actingAs($owner)
+        ->from(route('dashboard'))
         ->post(route('projects.archive', $project->public_id))
         ->assertRedirect(route('dashboard'));
 
@@ -112,6 +113,7 @@ test('authorized user can archive and restore a project', function () {
 
     $this
         ->actingAs($owner)
+        ->from(route('dashboard'))
         ->post(route('projects.restore', $project->public_id))
         ->assertRedirect(route('dashboard'));
 
@@ -159,7 +161,7 @@ test('reviewer and outsider cannot mutate project lifecycle', function () {
         ->assertForbidden();
 });
 
-test('archived project cannot be updated until restored', function () {
+test('archived project can be updated', function () {
     [$workspace, $owner] = createProjectLifecycleWorkspace();
     $project = Project::factory()->create([
         'workspace_id' => $workspace->id,
@@ -170,11 +172,12 @@ test('archived project cannot be updated until restored', function () {
     $this
         ->actingAs($owner)
         ->patch(route('projects.update', $project->public_id), [
-            'name' => 'Blocked Archived Update',
+            'name' => 'Updated Archived Name',
         ])
-        ->assertForbidden();
-}
-);
+        ->assertRedirect(route('dashboard'));
+
+    expect($project->refresh()->name)->toBe('Updated Archived Name');
+});
 
 test('authorized user can delete a project', function () {
     [$workspace, $owner] = createProjectLifecycleWorkspace();

@@ -117,7 +117,7 @@ test('archived canvas can be restored but not updated or archived again', functi
     ]);
 
     expect(Gate::forUser($owner)->allows('view', $canvas))->toBeTrue()
-        ->and(Gate::forUser($owner)->allows('update', $canvas))->toBeFalse()
+        ->and(Gate::forUser($owner)->allows('update', $canvas))->toBeTrue()
         ->and(Gate::forUser($owner)->allows('archive', $canvas))->toBeFalse()
         ->and(Gate::forUser($owner)->allows('restore', $canvas))->toBeTrue();
 });

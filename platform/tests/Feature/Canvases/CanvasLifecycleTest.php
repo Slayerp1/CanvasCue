@@ -45,6 +45,7 @@ test('authorized user can archive and restore a canvas', function () {
 
     $this
         ->actingAs($owner)
+        ->from(route('dashboard'))
         ->post(route('canvases.archive', $canvas->public_id))
         ->assertRedirect(route('dashboard'));
 

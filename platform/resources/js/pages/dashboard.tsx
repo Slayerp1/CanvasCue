@@ -21,6 +21,7 @@ export default function Dashboard() {
             color: string | null;
             archivedAt: string | null;
             canCreateCanvas: boolean;
+            canvasCount?: number;
             canvases: Array<{
                 id: string;
                 title: string;
@@ -197,7 +198,7 @@ export default function Dashboard() {
                                                             </TooltipProvider>
                                                         </div>
                                                     </DropdownMenuTrigger>
-                                                    <DropdownMenuContent align="top" className="w-[180px] p-2">
+                                                    <DropdownMenuContent align="end" className="w-[180px] p-2">
                                                         <DropdownMenuItem onClick={() => setProjectToEdit(project)} className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50 cursor-pointer">
                                                             <Settings className="size-4 text-gray-600" />
                                                             Project settings
