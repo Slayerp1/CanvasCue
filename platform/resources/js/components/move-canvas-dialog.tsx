@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { type MockCanvas } from '@/data/mock-canvases';
 import { router, usePage } from '@inertiajs/react';
-import { Folder, FolderMinus, LoaderCircle, Plus } from 'lucide-react';
+import { Folder, FolderOpen, FolderMinus, LoaderCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas | null; open: boolean; onClose: () => void }) {
@@ -75,39 +75,43 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-            <DialogContent className="max-w-[420px] rounded-2xl border-none p-0 shadow-lg sm:rounded-2xl">
+            <DialogContent className="max-w-[420px] rounded-2xl border-none p-0 shadow-lg sm:rounded-2xl overflow-hidden">
                 <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100">
                     <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">Move Canvas to Project</DialogTitle>
                     <DialogDescription className="sr-only">Choose a project to move this canvas to.</DialogDescription>
                 </div>
-                <div className="tw-1ixscod p-6 pt-2">
+                <div className="tw-1ixscod p-5">
                     <div className="max-h-[315px] overflow-y-auto">
                         <div className="mb-0.5 flex items-center justify-between">
                             <h3 className="mb-0.5 ml-4 text-left text-xs font-semibold text-gray-700 uppercase">Projects</h3>
                             <button
                                 onClick={() => setIsCreatingProject(true)}
-                                className="group flex items-center justify-center rounded p-1 hover:bg-gray-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                                className="group flex items-center justify-center rounded p-1 hover:bg-gray-100 "
                             >
                                 <Plus className="size-4 text-gray-500 group-hover:text-gray-700" strokeWidth={2} />
                                 <span className="sr-only">New project</span>
                             </button>
                         </div>
 
-                        <div className="-ml-5">
-                            <div className="ml-5">
+                        <div className="mt-1">
+                            <div>
                                 {activeProjects.map((project) => (
                                     <div key={project.id} className="relative mt-1">
                                         <button
                                             type="button"
                                             onClick={() => setSelectedProjectId(project.id)}
-                                            className={`w-full rounded px-4 py-2 text-left text-sm font-medium transition-colors duration-200 ${
-                                                selectedProjectId === project.id ? 'bg-[#e7e6e5] text-gray-800' : 'text-gray-700 hover:bg-gray-200'
+                                            className={`w-full rounded px-4 py-2.5 text-left text-[14px] font-medium transition-colors duration-200 ${
+                                                selectedProjectId === project.id ? 'bg-[#ebf0ff] text-[#2563ff]' : 'text-[#4b4642] hover:bg-gray-100'
                                             }`}
                                         >
                                             <span className="flex max-w-[92%] items-center">
-                                                <Folder className="mr-2 size-4 text-gray-500" />
+                                                {selectedProjectId === project.id ? (
+                                                    <FolderOpen className="mr-3 size-[18px] text-[#2563ff]" />
+                                                ) : (
+                                                    <Folder className="mr-3 size-[18px] text-[#86837f]" />
+                                                )}
                                                 <span className="mr-0.5 inline-block truncate">{project.name}</span>
-                                                <span className="whitespace-nowrap text-gray-500">({project.canvasCount ?? 0})</span>
+                                                <span className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-[#2563ff]/80' : 'text-[#86837f]'}`}>({project.canvasCount ?? 0})</span>
                                             </span>
                                         </button>
                                     </div>
