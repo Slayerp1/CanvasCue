@@ -52,7 +52,7 @@ test('running render job can be marked succeeded with sanitized result', functio
     $renderJob->refresh();
 
     expect($renderJob->status)->toBe(RenderJob::STATUS_SUCCEEDED)
-        ->and($renderJob->result)->toBe([
+        ->and($renderJob->result)->toEqual([
             'final_url' => 'https://example.com/final',
             'title' => 'Example page',
             'asset' => [

@@ -10,6 +10,8 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
+        config(['inertia.testing.page_paths' => [resource_path('js/pages')]]);
+
         $this->withoutVite();
     }
 }
