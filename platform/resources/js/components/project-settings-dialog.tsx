@@ -1,4 +1,5 @@
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { router, useForm } from '@inertiajs/react';
 import axios from 'axios';
 import { ArrowLeft, Calendar, ChevronRight, Clock, Globe, LoaderCircle, MessageSquare, Send, Trash2, X } from 'lucide-react';
@@ -896,10 +897,19 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                         </div>
                                                                         <div className="space-y-1">
                                                                             <p className="text-[13px] leading-relaxed text-[#111]">
-                                                                                Reminder scheduled to send to{' '}
-                                                                                <strong className="font-medium text-black">
-                                                                                    {group.map((r) => r.email).join(', ')}
-                                                                                </strong>{' '}
+                                                                                Reminder scheduled to send to
+                                                                            </p>
+                                                                            <div className="mt-1 flex flex-wrap gap-1">
+                                                                                {group.map((r) => (
+                                                                                    <span
+                                                                                        key={r.email}
+                                                                                        className="inline-flex items-center rounded-full bg-[#eef2ff] px-2 py-0.5 text-[11px] font-medium text-[#3730a3]"
+                                                                                    >
+                                                                                        {r.email}
+                                                                                    </span>
+                                                                                ))}
+                                                                            </div>
+                                                                            <p className="mt-1 text-[13px] leading-relaxed text-[#111]">
                                                                                 on {formatReminderDateTime(primaryRem.send_at)}, {getTimezoneName()}
                                                                             </p>
                                                                             <p className="text-[11px] text-[#8c8782]">
@@ -930,56 +940,34 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                 </DialogContent>
             </Dialog>
 
-            {/* Delete Confirmation Modal */}
-            <Dialog
+            <ConfirmationDialog
                 open={!!groupToDelete}
-                onOpenChange={(open) => {
-                    if (!open) setGroupToDelete(null);
+                onOpenChange={(open) => !open && setGroupToDelete(null)}
+                title="Delete scheduled reminder?"
+                description={`This will delete ${
+                    groupToDelete?.length === 1 ? 'this scheduled reminder' : `these ${groupToDelete?.length} scheduled reminders`
+                }. The recipients will no longer receive this email.`}
+                confirmLabel={isDeletingGroup ? 'Deleting…' : 'Delete reminder'}
+                variant="danger"
+                loading={isDeletingGroup}
+                onConfirm={async () => {
+                    if (!groupToDelete) return;
+                    setIsDeletingGroup(true);
+                    const idsToDelete = groupToDelete.map((r) => r.id);
+                    for (const r of groupToDelete) {
+                        await axios
+                            .delete(route('canvases.reminders.destroy', { reminder: r.id }), {
+                                headers: { Accept: 'application/json' },
+                            })
+                            .catch((e) => console.error(e));
+                    }
+                    setCanvasReminders((prev) => prev.filter((r) => !idsToDelete.includes(r.id)));
+                    setIsDeletingGroup(false);
+                    setGroupToDelete(null);
+                    setDeleteToast('Scheduled reminder deleted successfully.');
+                    setTimeout(() => setDeleteToast(null), 3000);
                 }}
-            >
-                <DialogContent className="max-w-[400px] overflow-auto rounded-xl border border-gray-100 bg-white p-6 shadow-xl">
-                    <DialogHeader>
-                        <DialogTitle className="sr-only">Delete Scheduled Reminders</DialogTitle>
-                        <DialogDescription className="pt-2 text-[15px] font-medium text-[#111]">
-                            Are you sure you want to delete {groupToDelete?.length === 1 ? 'this scheduled reminder' : 'these scheduled reminders'}?
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter className="mt-8 flex flex-row justify-end gap-3 sm:justify-end">
-                        <button
-                            type="button"
-                            onClick={() => setGroupToDelete(null)}
-                            disabled={isDeletingGroup}
-                            className="h-9 rounded-md border border-gray-200 bg-white px-4 text-[14px] font-medium text-[#111] hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-blue-600"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            onClick={async () => {
-                                if (!groupToDelete) return;
-                                setIsDeletingGroup(true);
-                                const idsToDelete = groupToDelete.map((r) => r.id);
-                                for (const r of groupToDelete) {
-                                    await axios
-                                        .delete(route('canvases.reminders.destroy', { reminder: r.id }), {
-                                            headers: { Accept: 'application/json' },
-                                        })
-                                        .catch((e) => console.error(e));
-                                }
-                                setCanvasReminders((prev) => prev.filter((r) => !idsToDelete.includes(r.id)));
-                                setIsDeletingGroup(false);
-                                setGroupToDelete(null);
-                                setDeleteToast('Scheduled reminder deleted successfully.');
-                                setTimeout(() => setDeleteToast(null), 3000);
-                            }}
-                            disabled={isDeletingGroup}
-                            className="flex h-9 items-center justify-center rounded-md bg-red-600 px-4 text-[14px] font-medium text-white hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-600 disabled:opacity-50"
-                        >
-                            {isDeletingGroup ? 'Deleting...' : 'Delete'}
-                        </button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            />
 
             {/* Local Toast for Deletion Success */}
             {deleteToast && (

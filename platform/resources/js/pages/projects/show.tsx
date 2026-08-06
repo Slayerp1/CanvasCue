@@ -1,5 +1,7 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { EmptyState } from '@/components/empty-state';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -80,6 +82,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
+    const [canvasToDelete, setCanvasToDelete] = useState<any | null>(null);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
     const [shareEmailInput, setShareEmailInput] = useState('');
@@ -870,7 +873,22 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                 {/* Canvas grid */}
                 <section className="mt-6" aria-label="Project canvases">
                     {project.canvases.length === 0 ? (
-                        <EmptyCanvasState isArchived={isArchived} canCreate={project.canCreateCanvas} onNewCanvas={() => setIsNewCanvasOpen(true)} />
+                        isArchived ? (
+                            <EmptyState
+                                icon={FolderLock}
+                                title="Project is archived"
+                                description="Restore this project to add new canvases and continue collecting feedback."
+                            />
+                        ) : (
+                            <EmptyState
+                                icon={Globe}
+                                title="No canvases yet"
+                                description="Create a canvas from any safe public URL to start collecting feedback."
+                                action={
+                                    project.canCreateCanvas ? { label: 'New canvas', onClick: () => setIsNewCanvasOpen(true), icon: Plus } : undefined
+                                }
+                            />
+                        )
                     ) : (
                         <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
                             {project.canvases.map((canvas) => (
@@ -891,7 +909,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     onMove={(c) => setSelectedCanvasForMove(c)}
                                     onArchive={(c) => router.post(route('canvases.archive', c.id))}
                                     onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
-                                    onDelete={(c) => router.delete(route('canvases.destroy', c.id))}
+                                    onDelete={(c) => setCanvasToDelete(c)}
                                 />
                             ))}
                         </div>
@@ -903,6 +921,20 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
             <NewCanvasModal open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projectId={project.id} projectName={project.name} />
 
             <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />
+
+            {/* Canvas Delete Confirmation */}
+            <ConfirmationDialog
+                open={!!canvasToDelete}
+                onOpenChange={(v) => !v && setCanvasToDelete(null)}
+                title="Delete canvas?"
+                description="This will permanently delete the canvas and all its comments. This action cannot be undone."
+                confirmLabel="Delete canvas"
+                variant="danger"
+                onConfirm={() => {
+                    if (canvasToDelete) router.delete(route('canvases.destroy', canvasToDelete.id));
+                    setCanvasToDelete(null);
+                }}
+            />
 
             {/* Share Project Modal */}
             <Dialog open={isShareModalOpen} onOpenChange={setIsShareModalOpen}>
@@ -1135,26 +1167,6 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 }
 
 // ── Empty state ──────────────────────────────────────────────────────────────
-
-function EmptyCanvasState({ isArchived, canCreate, onNewCanvas }: { isArchived: boolean; canCreate: boolean; onNewCanvas: () => void }) {
-    if (isArchived) {
-        return (
-            <div className="rounded-2xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] p-12 text-center">
-                <p className="text-[14px] text-[#8c8782]">This project is archived. Restore it to add new canvases.</p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] py-16 text-center">
-            <div className="mx-auto grid size-12 place-items-center rounded-xl border-2 border-dashed border-[#c4c0bb] text-[#8c8782]">
-                <Globe className="size-6" strokeWidth={1.5} />
-            </div>
-            <h2 className="mt-5 text-[16px] font-medium text-[#111]">No canvases in this project</h2>
-            <p className="mt-2 max-w-xs text-[14px] text-[#8c8782]">Create a canvas from any safe public URL to start collecting feedback.</p>
-        </div>
-    );
-}
 
 // ── New Canvas Modal ─────────────────────────────────────────────────────────
 
