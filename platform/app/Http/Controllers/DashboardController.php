@@ -74,11 +74,11 @@ class DashboardController extends Controller
             ->withCount('canvases')
             ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
                 ->withCount('versions')
-                ->with('thumbnailAsset')
+                ->with(['thumbnailAsset', 'invitations'])
                 ->latest()
-                ->limit(5)
                 ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id']),
-                'members.user:id,public_id,name'])
+                'members.user:id,public_id,name',
+                'workspace.members.user:id,public_id,name,email'])
             ->latest()
             ->limit(10)
             ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
@@ -97,25 +97,33 @@ class DashboardController extends Controller
                 'archivedAt' => $project->archived_at?->toISOString(),
                 'createdAt' => $project->created_at?->toISOString(),
                 'canvasCount' => $project->canvases_count,
-                'canvases' => $project->canvases->map(fn (Canvas $canvas): array => [
-                    'id' => $canvas->public_id,
-                    'projectId' => $project->public_id,
-                    'title' => $canvas->title,
-                    'normalizedUrl' => $canvas->normalized_url,
-                    'thumbnailUrl' => $canvas->thumbnailAsset
-                        ? (($canvas->thumbnailAsset->disk === 'public'
-                            ? "/storage/{$canvas->thumbnailAsset->path}"
-                            : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                            .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
-                        : null,
-                    'status' => $canvas->status,
-                    'versionsCount' => $canvas->versions_count ?? 1,
-                    'archivedAt' => $canvas->archived_at?->toISOString(),
-                    'createdAt' => $canvas->created_at?->toISOString(),
-                    'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
-                    'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
-                    'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
-                ])->all(),
+                'canvases' => $project->canvases->map(function (Canvas $canvas) use ($user, $project): array {
+                    $viewers = [];
+
+                    return [
+                        'id' => $canvas->public_id,
+                        'projectId' => $project->public_id,
+                        'title' => $canvas->title,
+                        'normalizedUrl' => $canvas->normalized_url,
+                        'thumbnailUrl' => $canvas->thumbnailAsset
+                            ? (($canvas->thumbnailAsset->disk === 'public'
+                                ? "/storage/{$canvas->thumbnailAsset->path}"
+                                : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                                .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
+                            : null,
+                        'status' => $canvas->status,
+                        'versionsCount' => $canvas->versions_count ?? 1,
+                        'archivedAt' => $canvas->archived_at?->toISOString(),
+                        'createdAt' => $canvas->created_at?->toISOString(),
+                        'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
+                        'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
+                        'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
+                        'guestAccessMode' => $canvas->guest_access_mode,
+                        'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
+                        'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
+                        'viewers' => $viewers,
+                    ];
+                })->all(),
                 'canUpdate' => Gate::forUser($user)->allows('update', $project),
                 'canArchive' => Gate::forUser($user)->allows('archive', $project),
                 'canRestore' => Gate::forUser($user)->allows('restore', $project),
@@ -137,33 +145,41 @@ class DashboardController extends Controller
     private function unassignedCanvases(Workspace $workspace, string $canvasFilter): array
     {
         $user = request()->user();
-        $query = $workspace->canvases()->whereNull('project_id');
-        $query = $this->applyCanvasFilter($query, $canvasFilter);
-
-        return $query
-            ->withCount('versions')
-            ->with('thumbnailAsset')
+        return $workspace->canvases()
+            ->whereNull('project_id')
+            ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
+            ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
+            ->withCount(['versions', 'commentThreads'])
+            ->with(['thumbnailAsset', 'invitations'])
             ->latest()
             ->limit(10)
             ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
-            ->map(fn (Canvas $canvas): array => [
-                'id' => $canvas->public_id,
-                'projectId' => null,
-                'title' => $canvas->title,
-                'normalizedUrl' => $canvas->normalized_url,
-                'thumbnailUrl' => $canvas->thumbnailAsset
-                    ? (($canvas->thumbnailAsset->disk === 'public'
-                        ? "/storage/{$canvas->thumbnailAsset->path}"
-                        : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                        .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
-                    : null,
-                'status' => $canvas->status,
-                'versionsCount' => $canvas->versions_count ?? 1,
-                'archivedAt' => $canvas->archived_at?->toISOString(),
-                'createdAt' => $canvas->created_at?->toISOString(),
-                'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
-                'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
-                'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
-            ])->all();
+            ->map(function (Canvas $canvas) use ($user, $workspace): array {
+                $viewers = [];
+
+                return [
+                    'id' => $canvas->public_id,
+                    'projectId' => null,
+                    'title' => $canvas->title,
+                    'normalizedUrl' => $canvas->normalized_url,
+                    'thumbnailUrl' => $canvas->thumbnailAsset
+                        ? (($canvas->thumbnailAsset->disk === 'public'
+                            ? "/storage/{$canvas->thumbnailAsset->path}"
+                            : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                            .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
+                        : null,
+                    'status' => $canvas->status,
+                    'versionsCount' => $canvas->versions_count ?? 1,
+                    'archivedAt' => $canvas->archived_at?->toISOString(),
+                    'createdAt' => $canvas->created_at?->toISOString(),
+                    'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
+                    'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
+                    'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
+                    'guestAccessMode' => $canvas->guest_access_mode,
+                    'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
+                    'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
+                    'viewers' => $viewers,
+                ];
+            })->all();
     }
 }

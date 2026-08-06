@@ -30,22 +30,15 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
 
         setIsCreating(true);
         try {
-            const response = await fetch(route('workspaces.projects.store', currentWorkspace.id), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '',
-                },
-                body: JSON.stringify({ name: newProjectName.trim() }),
+            const { default: axios } = await import('axios');
+            const response = await axios.post(route('workspaces.projects.store', currentWorkspace.id), {
+                name: newProjectName.trim(),
             });
 
-            if (response.ok) {
-                const data = await response.json();
-                if (data.project) {
-                    setSelectedProjectId(data.project.id);
-                }
-                router.reload({ only: ['projects'] });
+            if (response.data && response.data.project) {
+                setSelectedProjectId(response.data.project.id);
             }
+            router.reload({ only: ['projects'] });
         } catch (error) {
             console.error('Failed to create project', error);
         } finally {

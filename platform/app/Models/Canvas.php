@@ -126,4 +126,10 @@ class Canvas extends Model
     {
         return $this->hasMany(CanvasReminder::class);
     }
+
+    /** @return HasMany<CanvasInvitation, Canvas> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(CanvasInvitation::class);
+    }
 }

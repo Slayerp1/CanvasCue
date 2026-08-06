@@ -1,189 +1,487 @@
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useForm } from '@inertiajs/react';
-import { Share2 } from 'lucide-react';
-import { FormEventHandler, useState } from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { avatarColor } from '@/lib/avatar';
+import { router, useForm } from '@inertiajs/react';
+import { CalendarIcon, ChevronDown, ChevronLeft, Clock, Copy, Info, Share2, X } from 'lucide-react';
+import { useState } from 'react';
 
 interface ShareModalProps {
     canvas: any;
+    children?: React.ReactNode;
 }
 
-export function ShareModal({ canvas }: ShareModalProps) {
+export function ShareModal({ canvas, children }: ShareModalProps) {
     const [isOpen, setIsOpen] = useState(false);
+    const [view, setView] = useState<'main' | 'deadline' | 'reminders' | 'password'>('main');
 
-    // We mock existing settings from the canvas object or default them
-    // since `canvas` type might not have all these yet, we will fallback safely
-    const existingMode = (canvas as any).guestAccessMode || 'disabled';
-    const existingCommenting = (canvas as any).guestCommentingEnabled || false;
+    const [showPersonalMessage, setShowPersonalMessage] = useState(false);
+    const [isLinkCopied, setIsLinkCopied] = useState(false);
+    const [showPauseConfirm, setShowPauseConfirm] = useState(false);
 
-    const settingsForm = useForm({
-        guest_access_mode: existingMode,
-        guest_commenting_enabled: existingCommenting,
-        password: '',
-        feedback_deadline_at: '',
+    // Use actual viewers if available, otherwise fallback to mock
+    const viewers = canvas.viewers || [];
+
+    const { data: settingsData, setData: setSettingsData, post: postSettings } = useForm({
+        guest_access_mode: canvas.guestAccessMode || 'Anyone with the link',
+        guest_commenting_enabled: canvas.guestCommentingEnabled !== false,
+        feedback_deadline_at: canvas.feedbackDeadlineAt || '',
     });
 
-    const linkForm = useForm({
-        expires_in_days: '',
-    });
-
-    const inviteForm = useForm({
+    const { data: inviteData, setData: setInviteData, post: postInvite, reset: resetInvite, processing: isInviting } = useForm({
         email: '',
         message: '',
-        expires_in_days: '',
     });
 
-    const updateSettings: FormEventHandler = (e) => {
-        e.preventDefault();
-        settingsForm.post(route('canvases.settings.update', canvas.id), {
-            preserveScroll: true,
-            onSuccess: () => alert('Settings updated'),
-        });
+    const handleCopyLink = () => {
+        const url = route('canvases.review', canvas.id);
+        const absoluteUrl = url.startsWith('http') ? url : window.location.origin + url;
+        navigator.clipboard.writeText(absoluteUrl);
+        setIsLinkCopied(true);
+        setTimeout(() => setIsLinkCopied(false), 2000);
     };
 
-    const generateLink: FormEventHandler = (e) => {
-        e.preventDefault();
-        linkForm.post(route('canvases.share-links.generate', canvas.id), {
-            preserveScroll: true,
-            onSuccess: () => alert('Link generated. In a real app this would display the new link.'),
-        });
+    const handlePauseToggle = (checked: boolean) => {
+        if (!checked) {
+            setShowPauseConfirm(true);
+        } else {
+            setSettingsData('guest_commenting_enabled', true);
+            updateSettings({ guest_commenting_enabled: true });
+        }
     };
 
-    const inviteGuest: FormEventHandler = (e) => {
-        e.preventDefault();
-        inviteForm.post(route('canvases.invitations.store', canvas.id), {
+    const confirmPause = () => {
+        setSettingsData('guest_commenting_enabled', false);
+        setSettingsData('feedback_deadline_at', '');
+        setShowPauseConfirm(false);
+        updateSettings({ guest_commenting_enabled: false, feedback_deadline_at: '' });
+    };
+
+    const cancelPause = () => {
+        setShowPauseConfirm(false);
+    };
+
+    const handleAccessModeChange = (mode: string) => {
+        setSettingsData('guest_access_mode', mode);
+        updateSettings({ guest_access_mode: mode });
+    };
+
+    const updateSettings = (overrideData: any = {}) => {
+        router.post(route('canvases.share.settings', canvas.id), { ...settingsData, ...overrideData }, {
             preserveScroll: true,
+            preserveState: true,
             onSuccess: () => {
-                inviteForm.reset();
-                alert('Invitation sent');
-            },
+                // Settings updated
+            }
         });
     };
+
+    const sendInvites = () => {
+        if (!inviteData.email) return;
+        postInvite(route('canvases.share.invite', canvas.id), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                resetInvite();
+                setShowPersonalMessage(false);
+            }
+        });
+    };
+
+    const renderMainView = () => (
+        <div className="relative flex h-full flex-col bg-white">
+            <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center justify-between rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100 px-6">
+                <h2 className="text-base font-medium text-gray-800">Share Canvas</h2>
+            </div>
+
+            <div className="flex flex-col gap-4 px-6 py-5">
+                <div>
+                    <label className="mb-2 block text-[13px] font-medium text-[#1a1a1a]">Enter email addresses</label>
+                    <div className="flex gap-2">
+                        <Input
+                            placeholder="name@company.com"
+                            className="flex-1 rounded-md border-gray-300 focus-visible:ring-1 focus-visible:ring-blue-500"
+                            value={inviteData.email}
+                            onChange={(e) => setInviteData('email', e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && sendInvites()}
+                        />
+                        <Button
+                            variant="outline"
+                            className="flex items-center gap-2 border-gray-300 px-4 text-[#1a1a1a] shadow-sm hover:bg-gray-50"
+                            onClick={handleCopyLink}
+                        >
+                            <Copy className="h-4 w-4 text-gray-500" />
+                            {isLinkCopied ? 'Copied!' : 'Copy link'}
+                        </Button>
+                    </div>
+                </div>
+
+                {!showPersonalMessage ? (
+                    <button
+                        onClick={() => setShowPersonalMessage(true)}
+                        className="w-fit text-left text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                    >
+                        Include a personal message
+                    </button>
+                ) : (
+                    <Textarea
+                        placeholder="Add a personal message..."
+                        className="min-h-[80px] rounded-md border-gray-300 text-sm focus-visible:ring-1 focus-visible:ring-blue-500"
+                        value={inviteData.message}
+                        onChange={(e) => setInviteData('message', e.target.value)}
+                    />
+                )}
+
+                <Button 
+                    className="mt-1 h-10 w-[120px] rounded-md bg-[#4176FA] text-[14px] font-medium text-white shadow-sm hover:bg-blue-600"
+                    onClick={sendInvites}
+                    disabled={isInviting || !inviteData.email}
+                >
+                    {isInviting ? 'Sending...' : 'Send invites'}
+                </Button>
+            </div>
+
+            {viewers.length > 0 && (
+                <div className="border-t border-gray-100 px-6 py-5">
+                    <h3 className="mb-3 text-[13px] font-medium text-[#1a1a1a]">Previously viewed</h3>
+                    <div className="custom-scrollbar max-h-[140px] overflow-y-auto pr-2">
+                        <div className="grid grid-cols-2 gap-y-4">
+                            {viewers.map((viewer: any) => (
+                                <div key={viewer.id} className="flex items-center gap-3">
+                                    <div
+                                        className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-medium text-white"
+                                        style={{ backgroundColor: avatarColor(viewer.initials) }}
+                                    >
+                                        {viewer.initials}
+                                    </div>
+                                    <div className="flex flex-col">
+                                        <span className="w-[120px] truncate text-[13px] leading-tight font-medium text-[#1a1a1a]" title={viewer.email}>{viewer.name}</span>
+                                        <span className="text-[12px] text-gray-500">{viewer.time}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className="border-t border-gray-100 px-6 py-5">
+                <div className="flex items-start justify-between">
+                    <div>
+                        <h3 className="text-[14px] font-medium text-[#1a1a1a]">Control access</h3>
+                        <p className="mt-0.5 text-[13px] text-gray-500">Set who can access this canvas.</p>
+                    </div>
+
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button
+                                variant="outline"
+                                className="h-9 min-w-[170px] justify-between gap-2 rounded-md border-gray-300 px-3 text-[13px] font-medium text-[#1a1a1a] shadow-sm hover:bg-gray-50"
+                            >
+                                {settingsData.guest_access_mode}
+                                <ChevronDown className="h-4 w-4 text-gray-500" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-[170px] rounded-lg border-gray-200 p-1 shadow-md">
+                            <DropdownMenuItem
+                                onClick={() => handleAccessModeChange('Only me')}
+                                className="cursor-pointer rounded-md py-2 text-[13px] text-[#1a1a1a]"
+                            >
+                                Only me
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() => handleAccessModeChange('Only my team')}
+                                className="cursor-pointer rounded-md py-2 text-[13px] text-[#1a1a1a]"
+                            >
+                                Only my team
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() => handleAccessModeChange('Anyone with the link')}
+                                className="cursor-pointer rounded-md py-2 text-[13px] text-[#1a1a1a]"
+                            >
+                                Anyone with the link
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                <div className="mt-4">
+                    <p className="text-[13px] font-medium text-[#1a1a1a]">Want to make this more secure?</p>
+                    <button onClick={() => setView('password')} className="mt-0.5 text-[13px] font-medium text-blue-500 hover:text-blue-600">
+                        Set up a password for this canvas &gt;
+                    </button>
+                </div>
+            </div>
+
+            <div className="relative rounded-b-xl border-t border-gray-100 bg-[#fcfcfc] px-6 py-5">
+                <div className="flex items-start justify-between">
+                    <div className="pr-8">
+                        <h3 className="text-[14px] font-medium text-[#1a1a1a]">Pause commenting</h3>
+                        <p className="mt-1 text-[13px] leading-snug text-gray-500">
+                            Disable guest commenting now. Your team members can still leave comments and replies.
+                        </p>
+                    </div>
+                    <Switch
+                        checked={!settingsData.guest_commenting_enabled}
+                        onCheckedChange={(checked) => handlePauseToggle(!checked)}
+                        className="mt-1 data-[state=checked]:bg-[#4176FA]"
+                    />
+                </div>
+
+                {!settingsData.guest_commenting_enabled && (
+                    <div className="mt-4 flex items-start gap-3 rounded-lg border border-[#E0E9FF] bg-[#F2F6FF] p-3">
+                        <div className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#4176FA] text-white">
+                            <Info className="h-3 w-3" />
+                        </div>
+                        <p className="text-[13px] leading-relaxed text-[#4176FA]">
+                            Commenting has been paused.
+                        </p>
+                    </div>
+                )}
+
+                <div className="mt-4">
+                    <button onClick={() => setView('deadline')} className="text-[13px] font-medium text-blue-500 hover:text-blue-600">
+                        Schedule reminders or edit deadline &gt;
+                    </button>
+                </div>
+
+                {showPauseConfirm && (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center rounded-b-xl bg-[#3a3736]/40 backdrop-blur-[1px]">
+                        <div className="w-[85%] rounded-[16px] border border-gray-800 bg-[#1a1a1a] p-5 shadow-2xl">
+                            <h4 className="mb-3 text-[15px] font-medium text-white">usepastel.com says</h4>
+                            <p className="mb-6 text-[14px] leading-relaxed text-[#a1a1aa]">
+                                Pausing comments now will delete your existing feedback deadline. Your canvas will be in read-only mode, effective
+                                immediately.
+                            </p>
+                            <div className="flex justify-end gap-3">
+                                <Button
+                                    onClick={cancelPause}
+                                    variant="outline"
+                                    className="h-9 rounded-full border-0 bg-transparent px-5 text-[14px] text-white hover:bg-white/10 hover:text-white"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    onClick={confirmPause}
+                                    className="h-9 rounded-full border-0 bg-[#4176FA] px-5 text-[14px] text-white hover:bg-blue-600"
+                                >
+                                    OK
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+
+    const renderDeadlineView = () => (
+        <div className="relative flex h-full flex-col bg-[#fdfdfd]">
+            <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center justify-between rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100 px-6">
+                <button
+                    onClick={() => setView('main')}
+                    className="flex items-center text-base font-medium text-gray-800 transition-colors hover:text-gray-600"
+                >
+                    <ChevronLeft className="mr-1 h-5 w-5 text-gray-500" />
+                    Back to Share Canvas Settings
+                </button>
+            </div>
+
+            <div className="mb-4 bg-white p-6 shadow-sm">
+                <h3 className="text-[15px] font-semibold text-[#1a1a1a]">Feedback deadline</h3>
+                <p className="mt-1 mb-4 text-[13px] text-gray-500">Schedule a deadline in the future to automatically pause commenting.</p>
+
+                <div className="mb-4 flex gap-4">
+                    <div className="relative flex-1">
+                        <Input defaultValue="August 6th 2026" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
+                        <CalendarIcon className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    </div>
+                    <div className="relative flex-1">
+                        <Input defaultValue="10:57 pm" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
+                        <Clock className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    </div>
+                </div>
+
+                <p className="mb-6 text-[13px] leading-relaxed text-gray-500 italic">
+                    Commenting has been set to pause on August 6th 2026 at 10:57pm, India Standard Time
+                </p>
+
+                <div className="flex gap-3">
+                    <Button className="h-10 rounded-md bg-[#4176FA] px-4 text-[14px] font-medium text-white hover:bg-blue-600">
+                        Update deadline
+                    </Button>
+                    <Button
+                        variant="outline"
+                        className="h-10 rounded-md border-gray-300 px-4 text-[14px] font-medium text-[#1a1a1a] shadow-sm hover:bg-gray-50"
+                    >
+                        Delete deadline
+                    </Button>
+                </div>
+            </div>
+
+            <div className="rounded-b-xl bg-white p-6 shadow-sm">
+                <h3 className="text-[14px] font-semibold text-[#1a1a1a]">Automated reminders</h3>
+                <p className="mt-1 mb-3 text-[13px] text-gray-500">Schedule automated reminders to follow up with anyone for their review.</p>
+
+                <button onClick={() => setView('reminders')} className="text-[13px] font-medium text-blue-500 hover:text-blue-600">
+                    Schedule reminders &gt;
+                </button>
+            </div>
+        </div>
+    );
+
+    const renderRemindersView = () => (
+        <div className="relative flex h-full flex-col bg-[#fdfdfd]">
+            <div className="flex items-center border-b border-gray-100 bg-white px-4 py-4">
+                <button
+                    onClick={() => setView('deadline')}
+                    className="flex items-center text-[15px] font-medium text-[#1a1a1a] transition-colors hover:text-gray-700"
+                >
+                    <ChevronLeft className="mr-1 h-5 w-5 text-gray-500" />
+                    Back to Feedback Deadline
+                </button>
+                <button onClick={() => setIsOpen(false)} className="ml-auto text-gray-400 transition-colors hover:text-gray-600">
+                    <X className="h-5 w-5" />
+                </button>
+            </div>
+
+            <div className="mb-4 bg-white p-6 shadow-sm">
+                <h3 className="mb-4 text-[15px] font-semibold text-[#1a1a1a]">Deadline reminders</h3>
+
+                <div className="mb-6 flex border-b border-gray-200">
+                    <button className="w-1/2 border-b-2 border-[#4176FA] px-4 py-2 text-center text-[14px] font-medium text-[#4176FA]">
+                        New reminder
+                    </button>
+                    <button className="w-1/2 border-b-2 border-transparent px-4 py-2 text-center text-[14px] font-medium text-gray-500 transition-colors hover:text-gray-700">
+                        Reminder queue
+                    </button>
+                </div>
+
+                <div className="mb-2 flex gap-6">
+                    <div className="flex-1">
+                        <label className="mb-2 block text-[13px] font-medium text-[#1a1a1a]">Enter emails to send reminders to:</label>
+                        <Input placeholder="team.member@company.com" className="text-[14px] focus-visible:ring-blue-500" />
+                    </div>
+
+                    <div className="flex-1">
+                        <label className="mb-2 block text-[13px] font-medium text-[#1a1a1a]">Select day and time:</label>
+                        <div className="space-y-3">
+                            <div className="relative">
+                                <Input placeholder="Select day" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
+                                <CalendarIcon className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                            </div>
+                            <div className="relative">
+                                <Input placeholder="Select time" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
+                                <Clock className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                            </div>
+                            <p className="mt-1 text-right text-[12px] text-gray-500">India Standard Time</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div className="flex-1 rounded-b-xl bg-white p-6 shadow-sm">
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
+                    <div className="border-b border-gray-100 bg-gray-50 py-2 text-center">
+                        <span className="text-[12px] font-medium tracking-widest text-gray-500 uppercase">Example email reminder</span>
+                    </div>
+
+                    <div className="p-6 pt-5">
+                        <p className="mb-4 text-[14px] font-medium text-[#1a1a1a]">Hey there,</p>
+                        <p className="mb-6 text-[14px] leading-relaxed text-[#1a1a1a]">
+                            Just a quick reminder! <span className="font-bold">Valentin</span> is waiting for your feedback on{' '}
+                            <span className="border-b border-gray-300 pb-[1px] font-bold">Homepage Review</span>. You have{' '}
+                            <span className="font-bold">15 days left</span> before commenting is paused on Dec 10, 2024 at 6:52am.
+                        </p>
+
+                        <Button className="mb-6 h-9 rounded-md bg-[#1a1a1a] px-5 text-[13px] font-medium text-white hover:bg-black">
+                            Leave feedback
+                        </Button>
+
+                        <p className="text-[14px] leading-tight font-medium text-[#1a1a1a]">Cheers,</p>
+                        <p className="mt-1 text-[14px] leading-tight font-medium text-[#1a1a1a]">Team Pastel</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+
+    const renderPasswordView = () => (
+        <div className="relative flex h-full flex-col bg-white">
+            <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center justify-between rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100 px-6">
+                <button
+                    onClick={() => setView('main')}
+                    className="flex items-center text-base font-medium text-gray-800 transition-colors hover:text-gray-600"
+                >
+                    <ChevronLeft className="mr-1 h-5 w-5 text-gray-500" />
+                    Back to Share Canvas Settings
+                </button>
+            </div>
+
+            <div className="flex flex-col gap-4 px-6 py-6 pb-8">
+                <div>
+                    <h3 className="text-[14px] font-medium text-[#1a1a1a]">Set Up Secure Password</h3>
+                    <p className="mt-1 text-[13px] text-gray-500">Only those with the password will be able to access it.</p>
+                </div>
+                
+                <div className="mt-2">
+                    <label className="mb-1.5 block text-[13px] font-medium text-[#1a1a1a]">Password</label>
+                    <Input 
+                        type="password" 
+                        placeholder="••••••••" 
+                        className="h-10 rounded-md border-gray-300 text-[14px] focus-visible:ring-1 focus-visible:ring-blue-500"
+                    />
+                </div>
+
+                <div className="mt-4">
+                    <Button className="h-9 w-[70px] rounded-md bg-[#4176FA] text-[14px] font-medium text-white shadow-sm hover:bg-blue-600">
+                        Save
+                    </Button>
+                </div>
+            </div>
+        </div>
+    );
 
     return (
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
             <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="gap-2">
-                    <Share2 className="h-4 w-4" />
-                    Share
-                </Button>
+                {children ? (
+                    children
+                ) : (
+                    <Button variant="outline" size="sm" className="gap-2">
+                        <Share2 className="h-4 w-4" />
+                        Share
+                    </Button>
+                )}
             </DialogTrigger>
-            <DialogContent className="!gap-0 overflow-hidden p-0 sm:max-w-[500px]">
-                <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100">
-                    <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">Share Canvas</DialogTitle>
-                    <DialogDescription className="sr-only">Manage who has access to review this canvas.</DialogDescription>
-                </div>
+            <DialogContent className="!gap-0 overflow-y-auto rounded-xl border-0 bg-transparent p-0 shadow-2xl sm:max-w-[560px] max-h-[90vh] custom-scrollbar">
+                <style
+                    dangerouslySetInnerHTML={{
+                        __html: `
+                    .custom-scrollbar::-webkit-scrollbar {
+                        width: 6px;
+                    }
+                    .custom-scrollbar::-webkit-scrollbar-track {
+                        background: transparent; 
+                    }
+                    .custom-scrollbar::-webkit-scrollbar-thumb {
+                        background: #d1d5db; 
+                        border-radius: 10px;
+                    }
+                    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+                        background: #9ca3af; 
+                    }
+                `,
+                    }}
+                />
 
-                <div className="p-6">
-                    <Tabs defaultValue="settings" className="mt-4">
-                        <TabsList className="grid w-full grid-cols-3">
-                            <TabsTrigger value="settings">Settings</TabsTrigger>
-                            <TabsTrigger value="link">Share Link</TabsTrigger>
-                            <TabsTrigger value="invite">Invite</TabsTrigger>
-                        </TabsList>
-
-                        <TabsContent value="settings" className="space-y-4 pt-4">
-                            <form onSubmit={updateSettings} className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label>Guest Access Mode</Label>
-                                    <Select
-                                        value={settingsForm.data.guest_access_mode}
-                                        onValueChange={(v) => settingsForm.setData('guest_access_mode', v)}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select mode" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="disabled">Disabled</SelectItem>
-                                            <SelectItem value="link">Anyone with the link</SelectItem>
-                                            <SelectItem value="invited">Invited guests only</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-
-                                <div className="flex items-center justify-between rounded-lg border p-3">
-                                    <div className="space-y-0.5">
-                                        <Label>Guest Commenting</Label>
-                                        <p className="text-muted-foreground text-sm">Allow guests to leave comments</p>
-                                    </div>
-                                    <Switch
-                                        checked={settingsForm.data.guest_commenting_enabled}
-                                        onCheckedChange={(c: boolean) => settingsForm.setData('guest_commenting_enabled', c)}
-                                    />
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label>Password Protection (Optional)</Label>
-                                    <Input
-                                        type="password"
-                                        placeholder="Enter a new password to set/change"
-                                        value={settingsForm.data.password}
-                                        onChange={(e) => settingsForm.setData('password', e.target.value)}
-                                    />
-                                    {settingsForm.errors.password && <div className="text-destructive text-sm">{settingsForm.errors.password}</div>}
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label>Feedback Deadline (Optional)</Label>
-                                    <Input
-                                        type="date"
-                                        value={settingsForm.data.feedback_deadline_at}
-                                        onChange={(e) => settingsForm.setData('feedback_deadline_at', e.target.value)}
-                                    />
-                                </div>
-
-                                <Button type="submit" disabled={settingsForm.processing} className="w-full">
-                                    Save Settings
-                                </Button>
-                            </form>
-                        </TabsContent>
-
-                        <TabsContent value="link" className="space-y-4 pt-4">
-                            <form onSubmit={generateLink} className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label>Expires in (days, optional)</Label>
-                                    <Input
-                                        type="number"
-                                        placeholder="e.g. 7"
-                                        value={linkForm.data.expires_in_days}
-                                        onChange={(e) => linkForm.setData('expires_in_days', e.target.value)}
-                                    />
-                                </div>
-                                <Button type="submit" disabled={linkForm.processing} className="w-full">
-                                    Generate New Link
-                                </Button>
-                            </form>
-                        </TabsContent>
-
-                        <TabsContent value="invite" className="space-y-4 pt-4">
-                            <form onSubmit={inviteGuest} className="space-y-4">
-                                <div className="space-y-2">
-                                    <Label>Email address</Label>
-                                    <Input
-                                        type="email"
-                                        required
-                                        placeholder="guest@example.com"
-                                        value={inviteForm.data.email}
-                                        onChange={(e) => inviteForm.setData('email', e.target.value)}
-                                    />
-                                    {inviteForm.errors.email && <div className="text-destructive text-sm">{inviteForm.errors.email}</div>}
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Message (Optional)</Label>
-                                    <Input value={inviteForm.data.message} onChange={(e) => inviteForm.setData('message', e.target.value)} />
-                                </div>
-                                <Button type="submit" disabled={inviteForm.processing} className="w-full">
-                                    Send Invitation
-                                </Button>
-                            </form>
-                        </TabsContent>
-                    </Tabs>
-                </div>
+                {view === 'main' && renderMainView()}
+                {view === 'deadline' && renderDeadlineView()}
+                {view === 'reminders' && renderRemindersView()}
+                {view === 'password' && renderPasswordView()}
             </DialogContent>
         </Dialog>
     );

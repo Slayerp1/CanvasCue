@@ -22,6 +22,13 @@ export interface MockCanvas {
     canArchive?: boolean;
     canRestore?: boolean;
     canUpdate?: boolean;
+    viewers?: Array<{
+        id: string;
+        name: string;
+        email: string;
+        initials: string;
+        time: string;
+    }>;
 }
 
 export interface MockProject {

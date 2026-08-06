@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Projects;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Projects\Actions\ArchiveProject;
 use App\Domain\Projects\Actions\CreateProject;
 use App\Domain\Projects\Actions\RestoreProject;
@@ -49,30 +50,35 @@ class ProjectController extends Controller
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
             ->withCount(['versions', 'commentThreads'])
-            ->with('thumbnailAsset')
+            ->with(['thumbnailAsset', 'invitations'])
             ->latest()
             ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id', 'guest_access_mode', 'guest_commenting_enabled', 'feedback_deadline_at'])
-            ->map(fn (Canvas $canvas) => [
-                'id' => $canvas->public_id,
-                'title' => $canvas->title,
-                'normalizedUrl' => $canvas->normalized_url,
-                'thumbnailUrl' => $canvas->thumbnailAsset
-                    ? ($canvas->thumbnailAsset->disk === 'public'
-                        ? "/storage/{$canvas->thumbnailAsset->path}"
-                        : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                    : null,
-                'status' => $canvas->status,
-                'versionsCount' => $canvas->versions_count ?? 1,
-                'commentsCount' => $canvas->comment_threads_count ?? 0,
-                'archivedAt' => $canvas->archived_at?->toISOString(),
-                'createdAt' => $canvas->created_at?->toISOString(),
-                'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
-                'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
-                'guestAccessMode' => $canvas->guest_access_mode,
-                'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
-                'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
-                'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
-            ])
+            ->map(function (Canvas $canvas) use ($user, $project): array {
+                $viewers = [];
+
+                return [
+                    'id' => $canvas->public_id,
+                    'title' => $canvas->title,
+                    'normalizedUrl' => $canvas->normalized_url,
+                    'thumbnailUrl' => $canvas->thumbnailAsset
+                        ? ($canvas->thumbnailAsset->disk === 'public'
+                            ? "/storage/{$canvas->thumbnailAsset->path}"
+                            : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
+                        : null,
+                    'status' => $canvas->status,
+                    'versionsCount' => $canvas->versions_count ?? 1,
+                    'commentsCount' => $canvas->comment_threads_count ?? 0,
+                    'archivedAt' => $canvas->archived_at?->toISOString(),
+                    'createdAt' => $canvas->created_at?->toISOString(),
+                    'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
+                    'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
+                    'guestAccessMode' => $canvas->guest_access_mode,
+                    'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
+                    'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
+                    'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
+                    'viewers' => $viewers,
+                ];
+            })
             ->all();
 
         return Inertia::render('projects/show', [
@@ -105,7 +111,7 @@ class ProjectController extends Controller
 
     public function update(UpdateProjectRequest $request, Project $project, UpdateProject $updateProject): RedirectResponse
     {
-        $updateProject->handle($project, $request->validated());
+        $updateProject->handle($project, $request->user(), $request->validated());
 
         if ($request->boolean('redirect_back')) {
             $message = $request->input('flash_message') ?? 'Successfully updated project.';
@@ -120,7 +126,7 @@ class ProjectController extends Controller
     {
         Gate::forUser($request->user())->authorize('archive', $project);
 
-        $archiveProject->handle($project);
+        $archiveProject->handle($project, $request->user());
 
         return back()->with('status', 'project-archived')->with('info', "{$project->name} has been archived.");
     }
@@ -129,18 +135,28 @@ class ProjectController extends Controller
     {
         Gate::forUser($request->user())->authorize('restore', $project);
 
-        $restoreProject->handle($project);
+        $restoreProject->handle($project, $request->user());
 
         return back()->with('status', 'project-restored')->with('success', "{$project->name} has been restored.");
     }
 
-    public function destroy(Request $request, Project $project): RedirectResponse
+    public function destroy(Request $request, Project $project, RecordActivity $recordActivity): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('delete', $project);
 
         $name = $project->name;
+        $workspaceId = $project->workspace_id;
+
         $project->delete();
 
-        return to_route('dashboard')->with('success', "Successfully deleted project: {$name}");
+        $recordActivity->handle(
+            $workspaceId,
+            $request->user(),
+            $project,
+            'project.deleted',
+            ['project_name' => $name]
+        );
+
+        return to_route('dashboard')->with('status', 'project-deleted')->with('info', "{$name} has been deleted.");
     }
 }

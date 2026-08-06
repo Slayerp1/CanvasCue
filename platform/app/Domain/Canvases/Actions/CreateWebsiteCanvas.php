@@ -2,6 +2,7 @@
 
 namespace App\Domain\Canvases\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Canvases\Services\QuotaService;
 use App\Domain\Canvases\Services\SafeWebsiteUrl;
 use App\Models\Canvas;
@@ -16,6 +17,7 @@ class CreateWebsiteCanvas
         private readonly QueueThumbnailRender $queueThumbnailRender,
         private readonly CreateCanvasVersion $createCanvasVersion,
         private readonly QuotaService $quotaService,
+        private readonly RecordActivity $recordActivity,
     ) {}
 
     public function handle(Workspace $workspace, User $creator, SafeWebsiteUrl $url, ?string $title = null, ?Project $project = null): Canvas
@@ -42,6 +44,14 @@ class CreateWebsiteCanvas
 
             $this->createCanvasVersion->execute($canvas);
             $this->queueThumbnailRender->handle($canvas);
+
+            $this->recordActivity->handle(
+                $workspace->id,
+                $creator,
+                $canvas,
+                'canvas.created',
+                ['canvas_public_id' => $canvas->public_id]
+            );
 
             return $canvas;
         });

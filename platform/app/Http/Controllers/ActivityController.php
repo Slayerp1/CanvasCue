@@ -83,6 +83,20 @@ class ActivityController extends Controller
     private function labelFor(string $eventType): string
     {
         return match ($eventType) {
+            'canvas.created' => 'Created a canvas',
+            'canvas.archived' => 'Archived a canvas',
+            'canvas.restored' => 'Restored a canvas',
+            'canvas.deleted' => 'Deleted a canvas',
+            'canvas.access_settings_changed' => 'Updated canvas access settings',
+            'canvas.share_link_created' => 'Created a canvas share link',
+            'canvas.share_link_revoked' => 'Revoked a canvas share link',
+            'project.created' => 'Created a project',
+            'project.updated' => 'Updated a project',
+            'project.archived' => 'Archived a project',
+            'project.restored' => 'Restored a project',
+            'workspace.invitation_sent' => 'Sent a workspace invitation',
+            'workspace.invitation_revoked' => 'Revoked a workspace invitation',
+            'workspace_member_joined' => 'Joined the workspace',
             'comment_thread.created' => 'Created a comment thread',
             'comment.created' => 'Replied to a comment thread',
             'comment.updated' => 'Edited a comment',
@@ -104,6 +118,11 @@ class ActivityController extends Controller
             'status',
             'previous_priority',
             'priority',
+            'project_name',
+            'previous_visibility',
+            'visibility',
+            'invited_email',
+            'role',
         ];
 
         return collect($properties)

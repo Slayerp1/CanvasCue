@@ -6,9 +6,21 @@ import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ArchiveRestore, ChevronDown, Folder, Globe, HelpCircle, Image as ImageIcon, Mail, MoreHorizontal, Plus, Trash2, Video } from 'lucide-react';
+import {
+    ArchiveRestore,
+    ChevronDown,
+    Folder,
+    Globe,
+    HelpCircle,
+    Image as ImageIcon,
+    Mail,
+    MoreHorizontal,
+    Plus,
+    Settings,
+    Trash2,
+    Video,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 export default function Dashboard() {
@@ -182,28 +194,23 @@ export default function Dashboard() {
                                         <div className="absolute top-1/2 right-2 z-10 -translate-y-1/2">
                                             <span>
                                                 <DropdownMenu>
-                                                    <TooltipProvider delayDuration={100}>
-                                                        <Tooltip>
-                                                            <TooltipTrigger asChild>
-                                                                <DropdownMenuTrigger asChild>
-                                                                    <button
-                                                                        type="button"
-                                                                        className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
-                                                                    >
-                                                                        <MoreHorizontal className="size-4" />
-                                                                        <span className="sr-only">More options</span>
-                                                                    </button>
-                                                                </DropdownMenuTrigger>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent
-                                                                side="top"
-                                                                className="border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-900 shadow-sm"
-                                                            >
-                                                                More options
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    </TooltipProvider>
+                                                    <DropdownMenuTrigger asChild>
+                                                        <button
+                                                            type="button"
+                                                            className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
+                                                        >
+                                                            <MoreHorizontal className="size-4" />
+                                                            <span className="sr-only">More options</span>
+                                                        </button>
+                                                    </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" className="w-[180px] p-2">
+                                                        <DropdownMenuItem
+                                                            onClick={() => setProjectToEdit(project)}
+                                                            className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-gray-100"
+                                                        >
+                                                            <Settings className="size-4 text-gray-500" />
+                                                            Project settings
+                                                        </DropdownMenuItem>
                                                         <DropdownMenuItem
                                                             onClick={() => router.post(route('projects.restore', project.id))}
                                                             className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"

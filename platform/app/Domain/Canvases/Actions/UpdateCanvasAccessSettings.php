@@ -2,11 +2,14 @@
 
 namespace App\Domain\Canvases\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\Canvas;
 use App\Models\User;
 
 class UpdateCanvasAccessSettings
 {
+    public function __construct(private readonly RecordActivity $recordActivity) {}
+
     public function handle(
         Canvas $canvas,
         User $actor,
@@ -26,5 +29,13 @@ class UpdateCanvasAccessSettings
         }
 
         $canvas->update($data);
+
+        $this->recordActivity->handle(
+            $canvas->workspace_id,
+            $actor,
+            $canvas,
+            'canvas.access_settings_changed',
+            ['canvas_public_id' => $canvas->public_id]
+        );
     }
 }

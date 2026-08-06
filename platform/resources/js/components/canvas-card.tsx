@@ -1,4 +1,5 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -67,7 +68,17 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
     const handleCopy = (e: React.MouseEvent) => {
         e.stopPropagation();
-        onCopyLink?.(canvas);
+
+        // Prefer explicit onCopyLink if provided, otherwise fallback to copying the review route directly
+        if (onCopyLink) {
+            onCopyLink(canvas);
+        } else {
+            const url = route('canvases.review', canvas.id);
+            // route() returns a relative path sometimes depending on Ziggy setup, ensure it's absolute
+            const absoluteUrl = url.startsWith('http') ? url : window.location.origin + url;
+            navigator.clipboard.writeText(absoluteUrl);
+        }
+
         setIsCopied(true);
         setTimeout(() => setIsCopied(false), 2000);
     };
@@ -213,98 +224,84 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     </TooltipContent>
                                 </Tooltip>
                                 <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onShare?.(canvas);
-                                            }}
-                                            className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                                            aria-label="Share canvas"
-                                        >
-                                            <Share className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
-                                        </button>
-                                    </TooltipTrigger>
+                                    <ShareModal canvas={canvas}>
+                                        <TooltipTrigger asChild>
+                                            <button
+                                                type="button"
+                                                onClick={(e) => e.stopPropagation()}
+                                                className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                                aria-label="Share canvas"
+                                            >
+                                                <Share className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
+                                            </button>
+                                        </TooltipTrigger>
+                                    </ShareModal>
                                     <TooltipContent side="bottom" className="border-0 bg-[#1a1a1a] px-2 py-1 text-[12px] text-white">
                                         Share canvas
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
 
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
-                                            <DropdownMenuTrigger asChild>
-                                                <button
-                                                    type="button"
-                                                    className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                                                    aria-label="More options"
-                                                >
-                                                    <MoreHorizontal className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
-                                                </button>
-                                            </DropdownMenuTrigger>
-                                            <DropdownMenuContent
-                                                align="end"
-                                                className="w-48 border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg"
+                            <DropdownMenu open={isDropdownOpen} onOpenChange={setIsDropdownOpen}>
+                                <DropdownMenuTrigger asChild>
+                                    <button
+                                        type="button"
+                                        className="grid size-7 place-items-center rounded text-white transition-colors hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                                        aria-label="More options"
+                                    >
+                                        <MoreHorizontal className="-mt-0.5 size-[1.2em]" strokeWidth={2} />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48 border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg">
+                                    {canvas.canUpdate !== false && (
+                                        <>
+                                            <DropdownMenuItem
+                                                onClick={() => setIsSettingsOpen(true)}
+                                                className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
                                             >
-                                                {canvas.canUpdate !== false && (
-                                                    <>
-                                                        <DropdownMenuItem
-                                                            onClick={() => setIsSettingsOpen(true)}
-                                                            className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                        >
-                                                            <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
-                                                            <DropdownMenuShortcut>S</DropdownMenuShortcut>
-                                                        </DropdownMenuItem>
-                                                        {!isArchived && (
-                                                            <DropdownMenuItem
-                                                                onClick={() => onMove?.(canvas)}
-                                                                className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                            >
-                                                                <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
-                                                                <DropdownMenuShortcut>M</DropdownMenuShortcut>
-                                                            </DropdownMenuItem>
-                                                        )}
-                                                    </>
-                                                )}
-                                                {isArchived
-                                                    ? canvas.canRestore !== false && (
-                                                          <DropdownMenuItem
-                                                              onClick={() => onUnarchive?.(canvas)}
-                                                              className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                          >
-                                                              <ArchiveRestore className="mr-2 size-4 text-[#6f6964]" /> Unarchive canvas{' '}
-                                                              <DropdownMenuShortcut>U</DropdownMenuShortcut>
-                                                          </DropdownMenuItem>
-                                                      )
-                                                    : canvas.canArchive !== false && (
-                                                          <DropdownMenuItem
-                                                              onClick={() => onArchive?.(canvas)}
-                                                              className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
-                                                          >
-                                                              <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
-                                                              <DropdownMenuShortcut>A</DropdownMenuShortcut>
-                                                          </DropdownMenuItem>
-                                                      )}
-                                                {canvas.canUpdate !== false && (
-                                                    <DropdownMenuItem
-                                                        onClick={() => setIsDeleteDialogOpen(true)}
-                                                        className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
-                                                    >
-                                                        <Trash2 className="mr-2 size-4" /> Delete canvas{' '}
-                                                        <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
-                                                    </DropdownMenuItem>
-                                                )}
-                                            </DropdownMenuContent>
-                                        </DropdownMenu>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="bottom" className="border-0 bg-[#1a1a1a] px-2 py-1 text-[12px] text-white">
-                                        More options
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
+                                                <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
+                                                <DropdownMenuShortcut>S</DropdownMenuShortcut>
+                                            </DropdownMenuItem>
+                                            {!isArchived && (
+                                                <DropdownMenuItem
+                                                    onClick={() => onMove?.(canvas)}
+                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                >
+                                                    <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
+                                                    <DropdownMenuShortcut>M</DropdownMenuShortcut>
+                                                </DropdownMenuItem>
+                                            )}
+                                        </>
+                                    )}
+                                    {isArchived
+                                        ? canvas.canRestore !== false && (
+                                              <DropdownMenuItem
+                                                  onClick={() => onUnarchive?.(canvas)}
+                                                  className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                              >
+                                                  <ArchiveRestore className="mr-2 size-4 text-[#6f6964]" /> Unarchive canvas{' '}
+                                                  <DropdownMenuShortcut>U</DropdownMenuShortcut>
+                                              </DropdownMenuItem>
+                                          )
+                                        : canvas.canArchive !== false && (
+                                              <DropdownMenuItem
+                                                  onClick={() => onArchive?.(canvas)}
+                                                  className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                              >
+                                                  <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
+                                                  <DropdownMenuShortcut>A</DropdownMenuShortcut>
+                                              </DropdownMenuItem>
+                                          )}
+                                    {canvas.canUpdate !== false && (
+                                        <DropdownMenuItem
+                                            onClick={() => setIsDeleteDialogOpen(true)}
+                                            className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
+                                        >
+                                            <Trash2 className="mr-2 size-4" /> Delete canvas <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </div>
 
                         {/* URL bottom center */}

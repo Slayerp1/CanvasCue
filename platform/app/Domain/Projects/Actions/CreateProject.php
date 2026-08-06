@@ -2,12 +2,15 @@
 
 namespace App\Domain\Projects\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 
 class CreateProject
 {
+    public function __construct(private readonly RecordActivity $recordActivity) {}
+
     /**
      * @param  array{name: string, description?: string|null, color?: string|null, visibility?: string|null, member_ids?: string[]|null}  $data
      */
@@ -37,6 +40,14 @@ class CreateProject
 
             $project->members()->attach($userIds);
         }
+
+        $this->recordActivity->handle(
+            $workspace->id,
+            $creator,
+            $project,
+            'project.created',
+            ['project_name' => $project->name]
+        );
 
         return $project;
     }

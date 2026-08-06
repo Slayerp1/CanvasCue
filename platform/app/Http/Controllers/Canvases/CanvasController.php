@@ -545,7 +545,7 @@ HTML;
     {
         Gate::forUser($request->user())->authorize('archive', $canvas);
 
-        $archiveCanvas->handle($canvas);
+        $archiveCanvas->handle($canvas, $request->user());
 
         return back()->with('status', 'canvas-archived');
     }
@@ -554,16 +554,16 @@ HTML;
     {
         Gate::forUser($request->user())->authorize('delete', $canvas);
 
-        $deleteCanvas->handle($canvas);
+        $deleteCanvas->handle($canvas, $request->user());
 
-        return back()->with('status', 'canvas-deleted');
+        return to_route('dashboard')->with('status', 'canvas-deleted');
     }
 
     public function restore(Request $request, Canvas $canvas, RestoreCanvas $restoreCanvas): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('restore', $canvas);
 
-        $restoreCanvas->handle($canvas);
+        $restoreCanvas->handle($canvas, $request->user());
 
         return to_route('dashboard')->with('status', 'canvas-restored');
     }

@@ -2,15 +2,18 @@
 
 namespace App\Domain\Projects\Actions;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\Project;
 use App\Models\User;
 
 class UpdateProject
 {
+    public function __construct(private readonly RecordActivity $recordActivity) {}
+
     /**
      * @param  array{name: string, description?: string|null, color?: string|null, visibility?: string|null, member_ids?: string[]|null}  $data
      */
-    public function handle(Project $project, array $data): Project
+    public function handle(Project $project, User $actor, array $data): Project
     {
         $updateData = [
             'name' => $data['name'],
@@ -43,6 +46,14 @@ class UpdateProject
                 $project->members()->detach();
             }
         }
+
+        $this->recordActivity->handle(
+            $project->workspace_id,
+            $actor,
+            $project,
+            'project.updated',
+            ['project_name' => $project->name]
+        );
 
         return $project;
     }

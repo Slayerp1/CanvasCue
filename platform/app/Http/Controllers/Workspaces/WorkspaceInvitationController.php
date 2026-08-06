@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Workspaces;
 
+use App\Domain\Activity\Actions\RecordActivity;
 use App\Http\Controllers\Controller;
 use App\Mail\WorkspaceInvitationMail;
 use App\Models\Workspace;
@@ -18,7 +19,7 @@ class WorkspaceInvitationController extends Controller
     /**
      * Store a newly created invitation in storage.
      */
-    public function store(Request $request, Workspace $workspace): RedirectResponse
+    public function store(Request $request, Workspace $workspace, RecordActivity $recordActivity): RedirectResponse
     {
         Gate::authorize('manage', [WorkspaceInvitation::class, $workspace]);
 
@@ -63,13 +64,21 @@ class WorkspaceInvitationController extends Controller
 
         Mail::to($validated['email'])->send(new WorkspaceInvitationMail($invitation, $acceptUrl));
 
+        $recordActivity->handle(
+            $workspace->id,
+            $request->user(),
+            $invitation,
+            'workspace.invitation_sent',
+            ['invited_email' => $invitation->email, 'role' => $invitation->role]
+        );
+
         return back()->with('success', 'Invitation sent successfully.');
     }
 
     /**
      * Revoke the specified invitation.
      */
-    public function destroy(Request $request, Workspace $workspace, WorkspaceInvitation $invitation): RedirectResponse
+    public function destroy(Request $request, Workspace $workspace, WorkspaceInvitation $invitation, RecordActivity $recordActivity): RedirectResponse
     {
         Gate::authorize('manage', [WorkspaceInvitation::class, $workspace]);
 
@@ -79,6 +88,14 @@ class WorkspaceInvitationController extends Controller
 
         if ($invitation->isPending()) {
             $invitation->update(['revoked_at' => now()]);
+
+            $recordActivity->handle(
+                $workspace->id,
+                $request->user(),
+                $invitation,
+                'workspace.invitation_revoked',
+                ['invited_email' => $invitation->email]
+            );
         }
 
         return back()->with('success', 'Invitation revoked.');
