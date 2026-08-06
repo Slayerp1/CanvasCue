@@ -91,6 +91,7 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
                     {notification.createdAt && <time className="text-[13px] text-[#8c8782]">{formatTime(notification.createdAt)}</time>}
                 </div>
                 {notificationDetail(notification) && <p className="mt-1 text-[13px] text-[#6f6964]">{notificationDetail(notification)}</p>}
+                <p className="mt-2 text-[12px] italic text-[#8c8782]">{notificationReason(notification)}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                     {reviewHref && (
                         <Link
@@ -135,6 +136,21 @@ function notificationDetail(notification: AppNotification) {
     }
 
     return null;
+}
+
+function notificationReason(notification: AppNotification) {
+    switch (notification.eventType) {
+        case 'comment.mentioned':
+            return 'You are receiving this because you were mentioned.';
+        case 'comment.created':
+            return 'You are receiving this because you are participating in this thread.';
+        case 'comment_thread.status_updated':
+            return 'You are receiving this because you are participating in or assigned to this thread.';
+        case 'comment_thread.triage_updated':
+            return 'You are receiving this because you are assigned to this thread.';
+        default:
+            return 'You are receiving this because of your activity on this canvas.';
+    }
 }
 
 function humanizeKey(key: string) {
