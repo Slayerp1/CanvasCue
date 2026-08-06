@@ -34,7 +34,7 @@ class CanvasReminderController extends Controller
         return response()->json($reminders);
     }
 
-    public function store(Request $request, Canvas $canvas): RedirectResponse
+    public function store(Request $request, Canvas $canvas): RedirectResponse|JsonResponse
     {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
@@ -63,14 +63,28 @@ class CanvasReminderController extends Controller
         $remLabel = $createdCount === 1 ? 'reminder' : 'reminders';
         $recLabel = $emailsCount === 1 ? 'recipient' : 'recipients';
 
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Successfully scheduled {$createdCount} {$remLabel} to send to {$emailsCount} {$recLabel}."
+            ]);
+        }
+
         return back()->with('success', "Successfully scheduled {$createdCount} {$remLabel} to send to {$emailsCount} {$recLabel}.");
     }
 
-    public function destroy(Request $request, CanvasReminder $reminder): RedirectResponse
+    public function destroy(Request $request, CanvasReminder $reminder): RedirectResponse|JsonResponse
     {
         Gate::forUser($request->user())->authorize('update', $reminder->canvas);
 
         $reminder->delete();
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Successfully deleted the scheduled reminder.'
+            ]);
+        }
 
         return back()->with('success', 'Successfully deleted the scheduled reminder.');
     }

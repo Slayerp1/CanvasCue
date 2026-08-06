@@ -75,6 +75,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
         Route::post('workspaces/{workspace:public_id}/canvases', [CanvasController::class, 'storeGlobal'])->name('workspaces.canvases.store');
+        Route::get('projects/{project:public_id}/canvases', [\App\Http\Controllers\Api\ProjectCanvasesController::class, 'index'])->name('projects.canvases.index');
         Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
         Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
         Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');

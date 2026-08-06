@@ -6,7 +6,20 @@ import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import { ChevronDown, Folder, Globe, HelpCircle, Image as ImageIcon, Mail, Plus, Video, MoreHorizontal, Settings, ArchiveRestore, Trash2 } from 'lucide-react';
+import {
+    ArchiveRestore,
+    ChevronDown,
+    Folder,
+    Globe,
+    HelpCircle,
+    Image as ImageIcon,
+    Mail,
+    MoreHorizontal,
+    Plus,
+    Settings,
+    Trash2,
+    Video,
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 export default function Dashboard() {
@@ -48,9 +61,7 @@ export default function Dashboard() {
         canvasFilter?: string;
     }>().props;
     const displayProjects = useMemo(() => {
-        return projects
-            .filter((p) => p.archivedAt === null)
-            .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+        return projects.filter((p) => p.archivedAt === null).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     }, [projects]);
 
     const allCanvases = useMemo(
@@ -177,21 +188,27 @@ export default function Dashboard() {
                         {isProjectsExpanded && (
                             <div className="mt-5 mb-3 grid auto-rows-auto grid-cols-[repeat(auto-fill,minmax(310px,1fr))] gap-x-5 gap-y-2">
                                 {archivedProjects.map((project) => (
-                                    <div key={project.id} className="relative group">
-                                        <div className="absolute top-1/2 -translate-y-1/2 right-2 z-10">
+                                    <div key={project.id} className="group relative">
+                                        <div className="absolute top-1/2 right-2 z-10 -translate-y-1/2">
                                             <span>
                                                 <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>
-                                                        <div className="hidden group-hover:inline-block data-[state=open]:inline-block cursor-pointer outline-none">
+                                                        <div className="hidden cursor-pointer outline-none group-hover:inline-block data-[state=open]:inline-block">
                                                             <TooltipProvider delayDuration={100}>
                                                                 <Tooltip>
                                                                     <TooltipTrigger asChild>
-                                                                        <button type="button" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-gray-200 text-gray-500 transition-colors focus:outline-none">
+                                                                        <button
+                                                                            type="button"
+                                                                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-200 focus:outline-none"
+                                                                        >
                                                                             <MoreHorizontal className="size-4" />
                                                                             <span className="sr-only">More options</span>
                                                                         </button>
                                                                     </TooltipTrigger>
-                                                                    <TooltipContent side="top" className="bg-white text-gray-900 border border-gray-200 shadow-sm text-xs px-2.5 py-1">
+                                                                    <TooltipContent
+                                                                        side="top"
+                                                                        className="border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-900 shadow-sm"
+                                                                    >
                                                                         More options
                                                                     </TooltipContent>
                                                                 </Tooltip>
@@ -199,15 +216,24 @@ export default function Dashboard() {
                                                         </div>
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" className="w-[180px] p-2">
-                                                        <DropdownMenuItem onClick={() => setProjectToEdit(project)} className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50 cursor-pointer">
+                                                        <DropdownMenuItem
+                                                            onClick={() => setProjectToEdit(project)}
+                                                            className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
+                                                        >
                                                             <Settings className="size-4 text-gray-600" />
                                                             Project settings
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => router.post(route('projects.restore', project.id))} className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50 cursor-pointer">
+                                                        <DropdownMenuItem
+                                                            onClick={() => router.post(route('projects.restore', project.id))}
+                                                            className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
+                                                        >
                                                             <ArchiveRestore className="size-4 text-gray-600" />
                                                             Unarchive project
                                                         </DropdownMenuItem>
-                                                        <DropdownMenuItem onClick={() => router.delete(route('projects.destroy', project.id))} className="gap-3 py-2 text-[14px] text-red-500 focus:text-red-600 focus:bg-red-50 data-[disabled]:opacity-50 cursor-pointer">
+                                                        <DropdownMenuItem
+                                                            onClick={() => router.delete(route('projects.destroy', project.id))}
+                                                            className="cursor-pointer gap-3 py-2 text-[14px] text-red-500 focus:bg-red-50 focus:text-red-600 data-[disabled]:opacity-50"
+                                                        >
                                                             <Trash2 className="size-4 text-red-500" />
                                                             Delete project
                                                         </DropdownMenuItem>
@@ -217,7 +243,7 @@ export default function Dashboard() {
                                         </div>
                                         <button
                                             onClick={() => router.visit(route('projects.show', [project.id]))}
-                                            className="flex items-center w-full py-3 px-4 rounded-lg border border-gray-200 hover:bg-gray-100 focus:bg-gray-100 active:bg-gray-100 transition-colors ease-in-out duration-150"
+                                            className="flex w-full items-center rounded-lg border border-gray-200 px-4 py-3 transition-colors duration-150 ease-in-out hover:bg-gray-100 focus:bg-gray-100 active:bg-gray-100"
                                         >
                                             <Folder className="mr-2.5 size-4 text-gray-500" strokeWidth={2} />
                                             <span className="truncate text-[14px] font-medium text-[#111]">{project.name}</span>
@@ -311,7 +337,7 @@ export default function Dashboard() {
                                         <div key={project.id}>
                                             <Link
                                                 href={route('projects.show', project.id)}
-                                                className="mb-4 flex w-fit items-center gap-2 text-[14px] font-medium text-[#111] hover:underline"
+                                                className="mb-4 flex w-fit items-center gap-2 text-sm font-medium text-black hover:underline"
                                             >
                                                 <Folder className="size-4 text-[#8c8782]" strokeWidth={2} />
                                                 {project.name}{' '}

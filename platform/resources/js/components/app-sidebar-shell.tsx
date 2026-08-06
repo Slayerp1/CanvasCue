@@ -1,5 +1,6 @@
 import { CommandPalette } from '@/components/command-palette';
 import { FlashToast } from '@/components/flash-toast';
+import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -42,6 +43,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
     const [newProjectName, setNewProjectName] = useState('New project');
     const [isInlineSubmitting, setIsInlineSubmitting] = useState(false);
     const [projectToDelete, setProjectToDelete] = useState<any | null>(null);
+    const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const projectForm = useForm({ name: '', description: '' });
 
@@ -223,7 +225,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent
                                         align="end"
-                                        className="z-[99] w-40 rounded-lg border border-gray-200 bg-white p-1 text-[#262626] shadow-md"
+                                        className="z-[99] w-40 border border-gray-200 bg-white p-1 text-[#262626] shadow-md"
                                     >
                                         <DropdownMenuItem
                                             onSelect={() => setSortBy('name')}
@@ -359,11 +361,11 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent
                                                         align="end"
-                                                        className="z-[99] w-48 rounded-lg border border-gray-200 bg-white p-1 text-[#262626] shadow-md"
+                                                        className="z-[99] w-48 border border-gray-200 bg-white p-1 text-[#262626] shadow-md"
                                                     >
                                                         <DropdownMenuItem
                                                             onSelect={() => {
-                                                                router.visit(route('projects.show', project.id));
+                                                                setProjectToEdit(project);
                                                             }}
                                                             className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium focus:bg-gray-100"
                                                         >
@@ -528,7 +530,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             <DropdownMenuContent
                                 align="end"
                                 side="top"
-                                className="w-52 rounded-lg bg-white p-1 text-[#262626] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
+                                className="w-52 bg-white p-1 text-[#262626] shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
                             >
                                 <UserMenuContent user={auth.user} />
                             </DropdownMenuContent>
@@ -660,6 +662,8 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <ProjectSettingsDialog project={projectToEdit} open={!!projectToEdit} onClose={() => setProjectToEdit(null)} />
         </div>
     );
 }

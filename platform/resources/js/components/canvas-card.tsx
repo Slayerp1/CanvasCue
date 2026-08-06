@@ -1,13 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuSeparator,
-    DropdownMenuShortcut,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -253,7 +246,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent
                                                 align="end"
-                                                className="w-48 rounded-xl border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg"
+                                                className="w-48 border border-[#e5e5e5] bg-white p-1 text-[#111] shadow-lg"
                                             >
                                                 {canvas.canUpdate !== false && (
                                                     <>
@@ -275,7 +268,6 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                         )}
                                                     </>
                                                 )}
-                                                <DropdownMenuSeparator className="my-1 bg-[#e5e5e5]" />
                                                 {isArchived
                                                     ? canvas.canRestore !== false && (
                                                           <DropdownMenuItem

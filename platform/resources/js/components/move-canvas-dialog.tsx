@@ -1,7 +1,7 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { type MockCanvas } from '@/data/mock-canvases';
 import { router, usePage } from '@inertiajs/react';
-import { Folder, FolderOpen, FolderMinus, LoaderCircle, Plus } from 'lucide-react';
+import { Folder, FolderMinus, FolderOpen, LoaderCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas | null; open: boolean; onClose: () => void }) {
@@ -70,19 +70,19 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                     onClose();
                 },
                 onError: (errors) => {
-                    console.error("Move error:", errors);
+                    console.error('Move error:', errors);
                     setIsMoving(false);
                 },
                 onFinish: () => {
                     setIsMoving(false);
-                }
+                },
             },
         );
     };
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-            <DialogContent className="max-w-[420px] rounded-2xl border-none p-0 shadow-lg sm:rounded-2xl overflow-hidden">
+            <DialogContent className="max-w-[420px] overflow-hidden rounded-2xl border-none p-0 shadow-lg sm:rounded-2xl">
                 <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100">
                     <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">Move Canvas to Project</DialogTitle>
                     <DialogDescription className="sr-only">Choose a project to move this canvas to.</DialogDescription>
@@ -93,7 +93,7 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                             <h3 className="mb-0.5 ml-4 text-left text-xs font-semibold text-gray-700 uppercase">Projects</h3>
                             <button
                                 onClick={() => setIsCreatingProject(true)}
-                                className="group flex items-center justify-center rounded p-1 hover:bg-gray-100 "
+                                className="group flex items-center justify-center rounded p-1 hover:bg-gray-100"
                             >
                                 <Plus className="size-4 text-gray-500 group-hover:text-gray-700" strokeWidth={2} />
                                 <span className="sr-only">New project</span>
@@ -111,14 +111,18 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                                                 selectedProjectId === project.id ? 'bg-[#ebf0ff] text-blue-600' : 'text-[#4b4642] hover:bg-gray-100'
                                             }`}
                                         >
-                                            <span className="flex max-w-[92%] items-center  ml-5 mr-3">
+                                            <span className="mr-3 ml-5 flex max-w-[92%] items-center">
                                                 {selectedProjectId === project.id ? (
-                                                    <FolderOpen className="mr-3 size-[18px]  mt-0.5  text-blue-600" />
+                                                    <FolderOpen className="mt-0.5 mr-3 size-[18px] text-blue-600" />
                                                 ) : (
                                                     <Folder className="mr-3 size-[18px] text-[#86837f]" />
                                                 )}
                                                 <span className="mr-0.5 inline-block truncate">{project.name}</span>
-                                                <span className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-blue-600/80' : 'text-[#86837f]'}`}>({project.canvasCount ?? 0})</span>
+                                                <span
+                                                    className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-blue-600/80' : 'text-[#86837f]'}`}
+                                                >
+                                                    ({project.canvasCount ?? 0})
+                                                </span>
                                             </span>
                                         </button>
                                     </div>
