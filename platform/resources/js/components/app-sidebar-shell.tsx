@@ -13,7 +13,7 @@ import { type SharedData } from '@/types';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Archive, ArrowUpDown, Menu, Bell, ChevronDown, Folder, Home, Plus, Search, X } from 'lucide-react';
-import { FormEventHandler, ReactNode, useState } from 'react';
+import { FormEventHandler, ReactNode, useState, useEffect } from 'react';
 
 export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'archive' | 'project';
 
@@ -37,6 +37,27 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
     const sharedData = usePage<SharedData>().props;
     const { auth, currentWorkspace, unreadNotificationCount = 0 } = sharedData;
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+        const [localUnreadCount, setLocalUnreadCount] = useState(unreadNotificationCount);
+
+    useEffect(() => {
+        setLocalUnreadCount(unreadNotificationCount);
+    }, [unreadNotificationCount]);
+
+    useEffect(() => {
+        if (!auth?.user || typeof window === 'undefined' || !window.Echo) return;
+
+        const channelName = `App.Models.User.${auth.user.id}`;
+        const channel = window.Echo.private(channelName);
+        
+        channel.notification(() => {
+            setLocalUnreadCount((prev) => prev + 1);
+        });
+
+        return () => {
+            channel.stopListening('.Illuminate\\Notifications\\Events\\BroadcastNotificationCreated');
+        };
+    }, [auth?.user]);
+
     const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
     const [createProjectOpen, setCreateProjectOpen] = useState(false);
     const [sortBy, setSortBy] = useState<'name' | 'visibility' | 'newest' | 'oldest'>('name');
@@ -125,7 +146,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
             label: 'New activity',
             id: 'activity',
             href: route('activity'),
-            badge: unreadNotificationCount,
+            badge: localUnreadCount,
         },
         {
             icon: Archive,
