@@ -188,7 +188,7 @@ export default function Dashboard() {
                                                                 <DropdownMenuTrigger asChild>
                                                                     <button
                                                                         type="button"
-                                                                        className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 outline-none transition-colors group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
+                                                                        className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
                                                                     >
                                                                         <MoreHorizontal className="size-4" />
                                                                         <span className="sr-only">More options</span>

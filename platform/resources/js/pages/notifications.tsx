@@ -81,7 +81,10 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
             {!notification.isRead && <span className="mt-3 size-2 shrink-0 rounded-full bg-[#2563ff]" aria-hidden="true" />}
             {notification.isRead && <span className="mt-3 size-2 shrink-0" aria-hidden="true" />}
 
-            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]" aria-hidden="true">
+            <div
+                className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]"
+                aria-hidden="true"
+            >
                 {notification.actorName ? initials(notification.actorName) : 'CC'}
             </div>
             <div className="min-w-0 flex-1">
@@ -91,7 +94,7 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
                     {notification.createdAt && <time className="text-[13px] text-[#8c8782]">{formatTime(notification.createdAt)}</time>}
                 </div>
                 {notificationDetail(notification) && <p className="mt-1 text-[13px] text-[#6f6964]">{notificationDetail(notification)}</p>}
-                <p className="mt-2 text-[12px] italic text-[#8c8782]">{notificationReason(notification)}</p>
+                <p className="mt-2 text-[12px] text-[#8c8782] italic">{notificationReason(notification)}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                     {reviewHref && (
                         <Link
