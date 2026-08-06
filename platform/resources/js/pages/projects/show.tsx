@@ -2,6 +2,7 @@ import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { EmptyState } from '@/components/empty-state';
+import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -82,6 +83,11 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
+    const [isLoadingCanvases, setIsLoadingCanvases] = useState(false);
+
+    useEffect(() => {
+        setIsLoadingCanvases(false);
+    }, [project.canvases]);
     const [canvasToDelete, setCanvasToDelete] = useState<any | null>(null);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
@@ -858,7 +864,10 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
                                     localCanvasFilter === tab.value ? 'bg-white text-[#111] shadow-sm' : 'text-[#6f6964] hover:text-[#111]'
                                 }`}
-                                onClick={() => setLocalCanvasFilter(tab.value)}
+                                onClick={() => {
+                                    setLocalCanvasFilter(tab.value);
+                                    if (localCanvasFilter !== tab.value) setIsLoadingCanvases(true);
+                                }}
                                 preserveScroll
                             >
                                 {tab.label}
@@ -872,7 +881,11 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 
                 {/* Canvas grid */}
                 <section className="mt-6" aria-label="Project canvases">
-                    {project.canvases.length === 0 ? (
+                    {isLoadingCanvases ? (
+                        <div className="mt-6">
+                            <SkeletonCardGrid count={Math.max(1, project.canvases.length)} />
+                        </div>
+                    ) : project.canvases.length === 0 ? (
                         isArchived ? (
                             <EmptyState
                                 icon={FolderLock}
