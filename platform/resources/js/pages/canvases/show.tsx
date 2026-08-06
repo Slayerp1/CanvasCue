@@ -1,6 +1,6 @@
+import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
-import AppLayout from '@/layouts/app-layout';
 import { type BreadcrumbItem, type CanvasDetail } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 
@@ -26,7 +26,7 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
     const isFinished = canvas.status === 'review_finished';
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppSidebarShell activePage="home">
             <Head title={canvas.title} />
             <div className="flex h-full flex-1 flex-col gap-6 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
@@ -126,6 +126,6 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                     </section>
                 </div>
             </div>
-        </AppLayout>
+        </AppSidebarShell>
     );
 }

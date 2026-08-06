@@ -3,6 +3,7 @@ import { Transition } from '@headlessui/react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useRef, useState } from 'react';
 
+import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import InputError from '@/components/input-error';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -13,7 +14,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { cn } from '@/lib/utils';
@@ -78,7 +78,7 @@ export default function Profile({
     };
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppSidebarShell activePage="settings">
             <Head title="Profile settings" />
 
             <SettingsLayout>
@@ -217,7 +217,7 @@ export default function Profile({
                         )}
 
                         {/* Sticky Save changes button */}
-                        <div className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-end gap-4 border-t border-gray-200 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-md md:left-64 md:px-8">
+                        <div className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-end gap-4 border-t border-gray-200 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-md">
                             <Transition
                                 show={recentlySuccessful}
                                 enter="transition ease-in-out"
@@ -242,7 +242,7 @@ export default function Profile({
                     </form>
                 </div>
             </SettingsLayout>
-        </AppLayout>
+        </AppSidebarShell>
     );
 }
 

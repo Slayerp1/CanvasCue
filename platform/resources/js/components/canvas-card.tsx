@@ -1,5 +1,6 @@
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -582,48 +583,23 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
             </Dialog>
 
             {/* Delete Confirmation Modal */}
-            <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <DialogContent className="max-w-[400px] overflow-auto rounded-xl border border-gray-100 bg-white p-6 shadow-xl">
-                    <DialogHeader>
-                        <DialogTitle className="sr-only">Delete Canvas</DialogTitle>
-                        <DialogDescription className="pt-2 text-[15px] font-medium text-[#111]">
-                            Do you really want to permanently delete this canvas? You can choose to archive it instead.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <DialogFooter className="mt-8 flex flex-row justify-end gap-3 sm:justify-end">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setIsDeleteDialogOpen(false)}
-                            className="h-9 rounded-md border-gray-200 bg-white px-4 text-[14px] font-medium text-[#111] hover:bg-gray-50 focus-visible:ring-2 focus-visible:ring-blue-600"
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="default"
-                            onClick={() => {
-                                setIsDeleteDialogOpen(false);
-                                onArchive?.(canvas);
-                            }}
-                            className="h-9 rounded-md bg-[#8c8782] px-4 text-[14px] font-medium text-white hover:bg-[#6f6964] focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
-                        >
-                            Archive instead
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            onClick={() => {
-                                setIsDeleteDialogOpen(false);
-                                onDelete?.(canvas);
-                            }}
-                            className="h-9 rounded-md bg-red-600 px-4 text-[14px] font-medium text-white hover:bg-red-700 focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-                        >
-                            Delete
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmationDialog
+                open={isDeleteDialogOpen}
+                onOpenChange={setIsDeleteDialogOpen}
+                title="Delete canvas?"
+                description="This will permanently delete the canvas and all its comments. This action cannot be undone. You can archive it instead to keep the data."
+                confirmLabel="Delete canvas"
+                cancelLabel="Archive instead"
+                variant="danger"
+                onConfirm={() => {
+                    setIsDeleteDialogOpen(false);
+                    onDelete?.(canvas);
+                }}
+                onCancel={() => {
+                    setIsDeleteDialogOpen(false);
+                    onArchive?.(canvas);
+                }}
+            />
         </article>
     );
 }

@@ -1,25 +1,14 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { CanvasCard } from '@/components/canvas-card';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { EmptyState } from '@/components/empty-state';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    ArchiveRestore,
-    ChevronDown,
-    Folder,
-    Globe,
-    HelpCircle,
-    Image as ImageIcon,
-    Mail,
-    MoreHorizontal,
-    Plus,
-    Settings,
-    Trash2,
-    Video,
-} from 'lucide-react';
+import { ArchiveRestore, ChevronDown, Folder, Globe, HelpCircle, Image as ImageIcon, Mail, MoreHorizontal, Plus, Trash2, Video } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 export default function Dashboard() {
@@ -100,6 +89,7 @@ export default function Dashboard() {
 
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
+    const [projectToDelete, setProjectToDelete] = useState<any | null>(null);
 
     const archivedProjects = projects
         .filter((p) => p.archivedAt !== null)
@@ -217,13 +207,6 @@ export default function Dashboard() {
                                                     </DropdownMenuTrigger>
                                                     <DropdownMenuContent align="end" className="w-[180px] p-2">
                                                         <DropdownMenuItem
-                                                            onClick={() => setProjectToEdit(project)}
-                                                            className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
-                                                        >
-                                                            <Settings className="size-4 text-gray-600" />
-                                                            Project settings
-                                                        </DropdownMenuItem>
-                                                        <DropdownMenuItem
                                                             onClick={() => router.post(route('projects.restore', project.id))}
                                                             className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
                                                         >
@@ -231,7 +214,7 @@ export default function Dashboard() {
                                                             Unarchive project
                                                         </DropdownMenuItem>
                                                         <DropdownMenuItem
-                                                            onClick={() => router.delete(route('projects.destroy', project.id))}
+                                                            onClick={() => setProjectToDelete(project)}
                                                             className="cursor-pointer gap-3 py-2 text-[14px] text-red-500 focus:bg-red-50 focus:text-red-600 data-[disabled]:opacity-50"
                                                         >
                                                             <Trash2 className="size-4 text-red-500" />
@@ -391,7 +374,12 @@ export default function Dashboard() {
                             <ChevronDown className="size-3.5 transition-transform group-hover:text-[#111]" style={{ transform: 'rotate(0deg)' }} />
                             CANVASES (0)
                         </button>
-                        <EmptyCanvasState onNewCanvas={() => setIsNewCanvasOpen(true)} />
+                        <EmptyState
+                            icon={Globe}
+                            title="No canvases yet"
+                            description="Create a website canvas from any safe public URL to start gathering feedback."
+                            action={{ label: 'New canvas', onClick: () => setIsNewCanvasOpen(true), icon: Plus }}
+                        />
                     </section>
                 )}
             </div>
@@ -414,30 +402,20 @@ export default function Dashboard() {
 
             {/* Project Settings Dialog */}
             <ProjectSettingsDialog project={projectToEdit} open={!!projectToEdit} onClose={() => setProjectToEdit(null)} />
+
+            {/* Project Delete Confirmation */}
+            <ConfirmationDialog
+                open={!!projectToDelete}
+                onOpenChange={(v) => !v && setProjectToDelete(null)}
+                title="Delete project?"
+                description={`"${projectToDelete?.name}" and all its canvases will be permanently deleted. This cannot be undone.`}
+                confirmLabel="Delete project"
+                variant="danger"
+                onConfirm={() => {
+                    if (projectToDelete) router.delete(route('projects.destroy', projectToDelete.id));
+                    setProjectToDelete(null);
+                }}
+            />
         </AppSidebarShell>
-    );
-}
-
-// ── Empty state ──────────────────────────────────────────────────────────────
-
-function EmptyCanvasState({ onNewCanvas }: { onNewCanvas: () => void }) {
-    return (
-        <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] py-20 text-center">
-            <div className="mx-auto grid size-14 place-items-center rounded-2xl border-2 border-dashed border-[#c4c0bb] bg-white text-[#8c8782] shadow-sm">
-                <Globe className="size-6" strokeWidth={1.5} />
-            </div>
-            <h2 className="mt-5 text-[18px] font-medium text-[#111]">No canvases yet</h2>
-            <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-[#8c8782]">
-                Create a website canvas from any safe public URL to start gathering feedback.
-            </p>
-            <button
-                type="button"
-                onClick={onNewCanvas}
-                className="mt-8 inline-flex items-center gap-2 rounded-lg bg-[#2563ff] px-5 py-2.5 text-[14px] font-medium text-white shadow-sm transition-colors hover:bg-[#164ff0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2"
-            >
-                <Plus className="size-4" strokeWidth={2.5} />
-                New canvas
-            </button>
-        </div>
     );
 }

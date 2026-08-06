@@ -17,7 +17,7 @@ import { FormEventHandler, ReactNode, useState } from 'react';
 export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'archive' | 'project';
 
 interface AppSidebarShellProps {
-    activePage: AppSidebarActivePage;
+    activePage?: AppSidebarActivePage | 'settings';
     children: ReactNode;
     projects?: Array<{
         id: string;
@@ -138,7 +138,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
         <div className={`flex bg-white font-sans text-[#262626] ${fullHeight ? 'h-screen w-screen overflow-hidden' : ''}`}>
             {/* Sidebar */}
             <aside
-                className={`flex shrink-0 flex-col border-r border-[#dedbd8] bg-[#f7f6f5] transition-all duration-300 ${
+                className={`relative z-50 flex shrink-0 flex-col border-r border-[#dedbd8] bg-[#f7f6f5] transition-all duration-300 ${
                     isSidebarOpen ? 'w-[280px]' : 'w-[64px]'
                 } ${fullHeight ? 'h-screen' : 'self-stretch'}`}
             >

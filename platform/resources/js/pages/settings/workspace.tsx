@@ -1,3 +1,4 @@
+import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -5,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { type BreadcrumbItem, type SharedData } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
@@ -78,7 +78,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
     };
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppSidebarShell activePage="settings">
             <Head title="Workspace settings" />
             <SettingsLayout>
                 <div className="space-y-0 text-left font-sans text-[#262626]">
@@ -326,6 +326,6 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                     </Dialog>
                 </div>
             </SettingsLayout>
-        </AppLayout>
+        </AppSidebarShell>
     );
 }

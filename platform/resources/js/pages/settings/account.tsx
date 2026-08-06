@@ -1,3 +1,4 @@
+import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -5,7 +6,6 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import AppLayout from '@/layouts/app-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { type BreadcrumbItem, type SharedData } from '@/types';
@@ -69,7 +69,7 @@ export default function Account({ assetDownloadsEnabled = true, members = [], in
     const noInvitesLeft = isFreePlan && members.length + invitationsCount >= 10;
 
     return (
-        <AppLayout breadcrumbs={breadcrumbs}>
+        <AppSidebarShell activePage="settings">
             <Head title="Account settings" />
             <SettingsLayout>
                 <div className="space-y-0 text-left font-sans text-[#262626]">
@@ -247,7 +247,7 @@ export default function Account({ assetDownloadsEnabled = true, members = [], in
                     <div className="h-20" />
 
                     {/* Sticky Save changes button */}
-                    <div className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-end gap-4 border-t border-gray-200 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-md md:left-64 md:px-8">
+                    <div className="fixed right-0 bottom-0 left-0 z-40 flex items-center justify-end gap-4 border-t border-gray-200 bg-white/80 px-6 py-4 shadow-sm backdrop-blur-md">
                         <Transition
                             show={recentlySuccessful}
                             enter="transition ease-in-out"
@@ -272,6 +272,6 @@ export default function Account({ assetDownloadsEnabled = true, members = [], in
                     </div>
                 </div>
             </SettingsLayout>
-        </AppLayout>
+        </AppSidebarShell>
     );
 }
