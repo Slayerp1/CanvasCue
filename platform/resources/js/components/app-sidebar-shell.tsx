@@ -217,7 +217,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     <DropdownMenuTrigger asChild>
                                         <button
                                             type="button"
-                                            className="grid size-6 place-items-center rounded-md text-gray-500 transition-colors hover:bg-white hover:text-gray-800 focus:outline-none"
+                                            className="grid size-6 place-items-center rounded-md text-gray-500 transition-colors hover:bg-white hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
                                             aria-label="Sort projects"
                                         >
                                             <ArrowUpDown className="size-3.5" />
@@ -340,7 +340,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                     <DropdownMenuTrigger asChild>
                                                         <button
                                                             type="button"
-                                                            className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none"
+                                                            className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
                                                             aria-label="More actions"
                                                         >
                                                             <svg
@@ -352,6 +352,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                                 strokeLinejoin="round"
                                                                 className="size-3.5"
                                                                 xmlns="http://www.w3.org/2000/svg"
+                                                                aria-hidden="true"
                                                             >
                                                                 <circle cx="12" cy="12" r="1"></circle>
                                                                 <circle cx="19" cy="12" r="1"></circle>
@@ -451,7 +452,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                     onClick={() => {
                                                         router.visit(route('projects.show', project.id));
                                                     }}
-                                                    className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none"
+                                                    className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
                                                     aria-label="Add sub-project"
                                                 >
                                                     <Plus className="size-3" />
@@ -577,7 +578,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             <button
                                 type="button"
                                 onClick={() => setCreateProjectOpen(false)}
-                                className="absolute top-[18px] right-4 z-10 text-gray-800 hover:text-gray-950 focus:outline-none"
+                                className="absolute top-[18px] right-4 z-10 text-gray-800 hover:text-gray-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
                                 aria-label="Close dialog"
                             >
                                 <X className="size-4" />
@@ -632,7 +633,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                         <DialogClose asChild>
                             <button
                                 type="button"
-                                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none"
+                                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
                             >
                                 Cancel
                             </button>
@@ -655,7 +656,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     });
                                 }
                             }}
-                            className="rounded-md bg-[#2563ff] px-4 py-2 text-sm font-medium text-white hover:bg-[#1d4ed8] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md bg-[#2563ff] px-4 py-2 text-sm font-medium text-white hover:bg-[#1d4ed8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isDeleting ? 'Deleting...' : 'Delete'}
                         </button>

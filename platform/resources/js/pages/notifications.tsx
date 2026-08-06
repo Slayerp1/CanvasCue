@@ -14,7 +14,7 @@ export default function NotificationsPage() {
         <AppSidebarShell activePage="notifications">
             <Head title="Notifications" />
 
-            <div className="mx-auto max-w-5xl px-8 py-8">
+            <div className="mx-auto max-w-5xl px-4 py-8 sm:px-8">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4">
                     <div>
@@ -24,10 +24,7 @@ export default function NotificationsPage() {
                             {hasUnread && (
                                 <>
                                     {' '}
-                                    ·{' '}
-                                    <span className="font-medium text-[#2563ff]">
-                                        {unreadNotificationCount} unread
-                                    </span>
+                                    · <span className="font-medium text-[#2563ff]">{unreadNotificationCount} unread</span>
                                 </>
                             )}
                         </p>
@@ -36,13 +33,7 @@ export default function NotificationsPage() {
                     {hasUnread && (
                         <button
                             type="button"
-                            onClick={() =>
-                                router.post(
-                                    route('notifications.read-all'),
-                                    {},
-                                    { preserveScroll: true },
-                                )
-                            }
+                            onClick={() => router.post(route('notifications.read-all'), {}, { preserveScroll: true })}
                             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-medium text-[#111] transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
                         >
                             <CheckCheck className="size-4 text-[#2563ff]" />
@@ -87,25 +78,19 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
     return (
         <li className={`flex gap-4 px-6 py-5 transition-colors ${notification.isRead ? 'bg-white' : 'bg-[#f5f8ff]'}`}>
             {/* Unread indicator */}
-            {!notification.isRead && (
-                <span className="mt-3 size-2 shrink-0 rounded-full bg-[#2563ff]" aria-hidden="true" />
-            )}
+            {!notification.isRead && <span className="mt-3 size-2 shrink-0 rounded-full bg-[#2563ff]" aria-hidden="true" />}
             {notification.isRead && <span className="mt-3 size-2 shrink-0" aria-hidden="true" />}
 
-            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]">
+            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]" aria-hidden="true">
                 {notification.actorName ? initials(notification.actorName) : 'CC'}
             </div>
             <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="font-medium text-[#111]">{notification.actorName ?? 'System'}</span>
                     <span className="text-[14px] text-[#4b4642]">{notification.label}</span>
-                    {notification.createdAt && (
-                        <time className="text-[13px] text-[#8c8782]">{formatTime(notification.createdAt)}</time>
-                    )}
+                    {notification.createdAt && <time className="text-[13px] text-[#8c8782]">{formatTime(notification.createdAt)}</time>}
                 </div>
-                {notificationDetail(notification) && (
-                    <p className="mt-1 text-[13px] text-[#6f6964]">{notificationDetail(notification)}</p>
-                )}
+                {notificationDetail(notification) && <p className="mt-1 text-[13px] text-[#6f6964]">{notificationDetail(notification)}</p>}
                 <div className="mt-3 flex flex-wrap gap-2">
                     {reviewHref && (
                         <Link

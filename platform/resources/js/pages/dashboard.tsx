@@ -182,29 +182,27 @@ export default function Dashboard() {
                                         <div className="absolute top-1/2 right-2 z-10 -translate-y-1/2">
                                             <span>
                                                 <DropdownMenu>
-                                                    <DropdownMenuTrigger asChild>
-                                                        <div className="hidden cursor-pointer outline-none group-hover:inline-block data-[state=open]:inline-block">
-                                                            <TooltipProvider delayDuration={100}>
-                                                                <Tooltip>
-                                                                    <TooltipTrigger asChild>
-                                                                        <button
-                                                                            type="button"
-                                                                            className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-200 focus:outline-none"
-                                                                        >
-                                                                            <MoreHorizontal className="size-4" />
-                                                                            <span className="sr-only">More options</span>
-                                                                        </button>
-                                                                    </TooltipTrigger>
-                                                                    <TooltipContent
-                                                                        side="top"
-                                                                        className="border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-900 shadow-sm"
+                                                    <TooltipProvider delayDuration={100}>
+                                                        <Tooltip>
+                                                            <TooltipTrigger asChild>
+                                                                <DropdownMenuTrigger asChild>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 outline-none transition-colors group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
                                                                     >
-                                                                        More options
-                                                                    </TooltipContent>
-                                                                </Tooltip>
-                                                            </TooltipProvider>
-                                                        </div>
-                                                    </DropdownMenuTrigger>
+                                                                        <MoreHorizontal className="size-4" />
+                                                                        <span className="sr-only">More options</span>
+                                                                    </button>
+                                                                </DropdownMenuTrigger>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent
+                                                                side="top"
+                                                                className="border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-900 shadow-sm"
+                                                            >
+                                                                More options
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </TooltipProvider>
                                                     <DropdownMenuContent align="end" className="w-[180px] p-2">
                                                         <DropdownMenuItem
                                                             onClick={() => router.post(route('projects.restore', project.id))}
@@ -263,7 +261,7 @@ export default function Dashboard() {
                                     <div
                                         className="grid gap-x-4 gap-y-6"
                                         style={{
-                                            gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                                            gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
                                         }}
                                     >
                                         {unassignedCanvases.map((canvas) => {
@@ -331,7 +329,7 @@ export default function Dashboard() {
                                             <div
                                                 className="grid gap-x-4 gap-y-6"
                                                 style={{
-                                                    gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+                                                    gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
                                                 }}
                                             >
                                                 {project.canvases.map((canvas) => {
