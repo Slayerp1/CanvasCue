@@ -11,7 +11,8 @@ import { UserMenuContent } from '@/components/user-menu-content';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { type SharedData } from '@/types';
 import { Link, router, useForm, usePage } from '@inertiajs/react';
-import { Archive, ArrowUpDown, Bell, ChevronDown, Folder, Home, Plus, Search, X } from 'lucide-react';
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Archive, ArrowUpDown, Menu, Bell, ChevronDown, Folder, Home, Plus, Search, X } from 'lucide-react';
 import { FormEventHandler, ReactNode, useState } from 'react';
 
 export type AppSidebarActivePage = 'home' | 'activity' | 'notifications' | 'archive' | 'project';
@@ -134,14 +135,10 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
         },
     ];
 
-    return (
-        <div className={`flex bg-white font-sans text-[#262626] ${fullHeight ? 'h-screen w-screen overflow-hidden' : ''}`}>
-            {/* Sidebar */}
-            <aside
-                className={`relative z-50 flex shrink-0 flex-col border-r border-[#dedbd8] bg-[#f7f6f5] transition-all duration-300 ${
-                    isSidebarOpen ? 'w-[280px]' : 'w-[64px]'
-                } ${fullHeight ? 'h-screen' : 'self-stretch'}`}
-            >
+    
+    const renderSidebarContent = () => (
+        <>
+
                 {/* Header */}
                 <div className={`flex items-center py-5 ${isSidebarOpen ? 'justify-between pr-[22px] pl-[26px]' : 'justify-center'}`}>
                     {isSidebarOpen && (
@@ -548,6 +545,42 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                         </div>
                     )}
                 </div>
+            
+        </>
+    );
+
+return (
+        <div className={`flex flex-col md:flex-row bg-white font-sans text-[#262626] ${fullHeight ? 'h-[100dvh] w-screen overflow-hidden' : ''}`}>
+
+            {/* Mobile Header */}
+            <div className="flex md:hidden items-center justify-between border-b border-[#dedbd8] bg-[#f7f6f5] px-4 py-3 shrink-0">
+                <Link
+                    href={route('dashboard')}
+                    className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                >
+                    <img src="/canvascue-logo.svg" alt="CanvasCue" className="mt-1 h-[22px] w-auto outline-none select-none" />
+                </Link>
+                <Sheet>
+                    <SheetTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8 text-gray-600 hover:bg-gray-200" aria-label="Open menu">
+                            <Menu className="h-5 w-5" />
+                        </Button>
+                    </SheetTrigger>
+                    <SheetContent side="left" className="w-[280px] p-0 border-r-0">
+                        <div className="flex h-full flex-col bg-[#f7f6f5]">
+                            {renderSidebarContent()}
+                        </div>
+                    </SheetContent>
+                </Sheet>
+            </div>
+
+            {/* Sidebar */}
+            <aside
+                className={`hidden md:flex relative z-50 shrink-0 flex-col border-r border-[#dedbd8] bg-[#f7f6f5] transition-all duration-300 ${
+                    isSidebarOpen ? 'w-[280px]' : 'w-[64px]'
+                } ${fullHeight ? 'h-screen' : 'self-stretch'}`}
+            >
+                {renderSidebarContent()}
             </aside>
 
             {/* Main content */}
