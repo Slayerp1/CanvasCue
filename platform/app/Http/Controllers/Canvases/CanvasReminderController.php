@@ -66,7 +66,7 @@ class CanvasReminderController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => "Successfully scheduled {$createdCount} {$remLabel} to send to {$emailsCount} {$recLabel}."
+                'message' => "Successfully scheduled {$createdCount} {$remLabel} to send to {$emailsCount} {$recLabel}.",
             ]);
         }
 
@@ -82,7 +82,7 @@ class CanvasReminderController extends Controller
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Successfully deleted the scheduled reminder.'
+                'message' => 'Successfully deleted the scheduled reminder.',
             ]);
         }
 

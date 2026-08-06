@@ -9,21 +9,15 @@ import { type ProjectDetail } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     Archive,
-    ArrowLeft,
-    Calendar,
     ChevronRight,
-    Clock,
     FolderLock,
     FolderPlus,
     Globe,
     ImageIcon,
-    LoaderCircle,
     Mail,
-    MessageSquare,
     MoreHorizontal,
     Plus,
     RotateCcw,
-    Send,
     Settings,
     Trash2,
     TriangleAlert,
@@ -1053,11 +1047,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
             </Dialog>
 
             {/* Project Settings Dialog */}
-            <ProjectSettingsDialog
-                project={project}
-                open={isProjectSettingsOpen}
-                onClose={() => handleSetSettingsOpen(false)}
-            />
+            <ProjectSettingsDialog project={project} open={isProjectSettingsOpen} onClose={() => handleSetSettingsOpen(false)} />
 
             {/* Delete Project Confirmation Dialog */}
             <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
