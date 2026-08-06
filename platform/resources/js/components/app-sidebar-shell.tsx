@@ -707,7 +707,9 @@ function SidebarNavItem({
                 <span className="ml-auto rounded-full bg-[#2563ff] px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>
             )}
             {!isSidebarOpen && badge > 0 && (
-                <span className="absolute top-2 right-2 flex size-2 rounded-full bg-[#2563ff]">
+                <span className="absolute top-2 right-2 flex size-2">
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2563ff] opacity-60" />
+                    <span className="relative inline-flex size-2 rounded-full bg-[#2563ff]" />
                     <span className="sr-only">{badge} unread</span>
                 </span>
             )}

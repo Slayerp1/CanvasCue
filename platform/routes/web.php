@@ -48,6 +48,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('activity', ActivityController::class)->name('activity');
         Route::get('notifications', [NotificationsController::class, 'index'])->name('notifications.index');
         Route::post('notifications/{notification}/read', [NotificationsController::class, 'markRead'])->name('notifications.read');
+        Route::post('notifications/read-all', [NotificationsController::class, 'markAllRead'])->name('notifications.read-all');
 
         Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
         Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])->name('proxy.resource');

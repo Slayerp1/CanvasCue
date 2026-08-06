@@ -27,6 +27,13 @@ class NotificationsController extends Controller
         return back()->with('status', 'notification-marked-read');
     }
 
+    public function markAllRead(Request $request): RedirectResponse
+    {
+        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+
+        return back()->with('status', 'notifications-all-read');
+    }
+
     /**
      * @return array<int, array{id: string, label: string, eventType: string|null, actorName: string|null, createdAt: string|null, readAt: string|null, isRead: bool, canvasId: string|null, threadId: string|null, properties: array<string, mixed>}>
      */
