@@ -21,6 +21,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     const [showPersonalMessage, setShowPersonalMessage] = useState(false);
     const [isLinkCopied, setIsLinkCopied] = useState(false);
     const [showPauseConfirm, setShowPauseConfirm] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
     
     const [deadlineDate, setDeadlineDate] = useState(() => {
         if (!canvas.feedbackDeadlineAt) return '';
@@ -116,11 +117,15 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     };
 
     const handleDeleteDeadline = () => {
+        setShowDeleteConfirm(true);
+    };
+
+    const confirmDeleteDeadline = () => {
         setDeadlineDate('');
         setDeadlineTime('');
         setSettingsData('feedback_deadline_at', '');
         updateSettings({ feedback_deadline_at: '' });
-        setView('main');
+        setShowDeleteConfirm(false);
     };
 
     const sendInvites = () => {
@@ -334,7 +339,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 </button>
             </div>
 
-            <div className="mb-4 bg-white p-6 shadow-sm">
+            <div className="mb-4 bg-white p-6 shadow-sm relative">
                 <h3 className="text-[15px] font-semibold text-[#1a1a1a]">Feedback deadline</h3>
                 <p className="mt-1 mb-4 text-[13px] text-gray-500">Schedule a deadline in the future to automatically pause commenting.</p>
 
@@ -384,6 +389,31 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         Delete deadline
                     </Button>
                 </div>
+                
+                {showDeleteConfirm && (
+                    <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#fdfdfd]/70 backdrop-blur-[1px]">
+                        <div className="w-[85%] rounded-[16px] border border-gray-800 bg-[#1a1a1a] p-5 shadow-2xl">
+                            <h4 className="mb-3 text-[15px] font-medium text-white">usepastel.com says</h4>
+                            <p className="mb-6 text-[14px] leading-relaxed text-[#a1a1aa]">
+                                Are you sure you want to delete this future feedback deadline?
+                            </p>
+                            <div className="flex justify-end gap-3">
+                                <Button
+                                    onClick={() => setShowDeleteConfirm(false)}
+                                    className="h-9 rounded-md bg-[#27272a] px-4 text-[13px] font-medium text-white hover:bg-[#3f3f46]"
+                                >
+                                    Cancel
+                                </Button>
+                                <Button
+                                    onClick={confirmDeleteDeadline}
+                                    className="h-9 rounded-md bg-blue-600 px-4 text-[13px] font-medium text-white hover:bg-blue-700"
+                                >
+                                    OK
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                )}
             </div>
 
             <div className="rounded-b-xl bg-white p-6 shadow-sm">
