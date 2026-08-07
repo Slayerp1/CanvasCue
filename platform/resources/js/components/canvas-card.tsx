@@ -24,6 +24,7 @@ import {
     Share,
     Trash2,
     UserRoundCheck,
+    Monitor,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -528,8 +529,37 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 </TabsContent>
 
                                 {/* Notifications Tab */}
-                                <TabsContent value="notifications" className="min-h-[460px] space-y-4 pt-4 text-left">
-                                    <div className="space-y-3">
+                                <TabsContent value="notifications" className="min-h-[460px] space-y-5 pt-4 text-left">
+                                    <p className="text-[13px] text-gray-600">
+                                        Adjust canvas notifications for <strong className="font-semibold text-gray-900">{canvas.title}</strong>.
+                                    </p>
+
+                                    {/* Mock Notification Illustration Card */}
+                                    <div className="flex max-w-sm items-center justify-between gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+                                        <div className="flex items-center gap-3">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#2563ff] text-xs font-bold text-white">
+                                                1
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <div className="flex items-baseline gap-1.5">
+                                                    <span className="text-[13px] font-semibold text-gray-900">Mia</span>
+                                                    <span className="text-[10px] text-gray-400 font-medium">June 11</span>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <div className="h-2 w-32 rounded bg-gray-100" />
+                                                    <div className="h-2 w-24 rounded bg-gray-100" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="flex flex-col items-center gap-2">
+                                            <Monitor className="size-5 text-gray-400" />
+                                            <span className="flex size-5 items-center justify-center rounded-full bg-[#f93c65] text-[10px] font-bold text-white leading-none">
+                                                5
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-3 pt-2">
                                         <Label className="text-[13px] font-medium text-gray-700">Show in-app notifications for</Label>
                                         <div className="space-y-2.5">
                                             <label className="flex cursor-pointer items-center gap-3">
