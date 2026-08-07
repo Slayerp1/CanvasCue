@@ -47,7 +47,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
     // settings form state
     const [title, setTitle] = useState(canvas.title);
-    const [sourceUrl, setSourceUrl] = useState(canvas.source_url || '');
+    const [sourceUrl, setSourceUrl] = useState(canvas.normalizedUrl || canvas.source_url || '');
     const [ownerId, setOwnerId] = useState('');
     const [notificationPreference, setNotificationPreference] = useState('all');
 
