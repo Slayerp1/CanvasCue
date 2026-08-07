@@ -671,7 +671,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             {/* Floating Top Right Toast for Settings Save Success */}
             {successMsg && (
-                <div className="animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[200] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md bg-[#03b875] px-4 py-3 text-[13px] font-medium text-white shadow-lg transition-all duration-300">
+                <div className="animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[200] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md bg-emerald-600 px-4 py-3 text-[13px] font-medium text-white shadow-lg transition-all duration-300">
                     <span className="leading-snug">{successMsg}</span>
                     <button
                         type="button"
