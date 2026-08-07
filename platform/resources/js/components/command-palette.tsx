@@ -67,7 +67,7 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
     };
 
     return (
-        <CommandDialog open={open} onOpenChange={setOpen}>
+        <CommandDialog open={open} onOpenChange={setOpen} shouldFilter={false}>
             <CommandInput placeholder="Search canvases, projects, and comments..." value={query} onValueChange={setQuery} />
             <CommandList>
                 <CommandEmpty>{loading ? 'Searching...' : 'No results found.'}</CommandEmpty>
