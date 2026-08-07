@@ -405,7 +405,10 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             {/* Radix UI Dialog Settings Modal */}
             <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-                <DialogContent className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] !gap-0 overflow-hidden rounded-xl border border-gray-100 bg-white p-0 shadow-xl sm:max-w-[550px]">
+                <DialogContent 
+                    onInteractOutside={(e) => e.preventDefault()}
+                    className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] !gap-0 overflow-hidden rounded-xl border border-gray-100 bg-white p-0 shadow-xl sm:max-w-[550px]"
+                >
                     <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100">
                         <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">Canvas Settings</DialogTitle>
                         <DialogDescription className="sr-only">
