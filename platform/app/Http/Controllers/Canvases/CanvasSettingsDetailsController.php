@@ -73,8 +73,8 @@ class CanvasSettingsDetailsController extends Controller
         // Update Canvas Details
         $canvas->update([
             'title' => $validated['title'],
-            'source_url' => $safeUrl,
-            'normalized_url' => $safeUrl,
+            'source_url' => $safeUrl->original,
+            'normalized_url' => $safeUrl->normalized,
             'created_by_user_id' => $owner->id,
         ]);
 
