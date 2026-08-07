@@ -1,35 +1,31 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-08-05 Asia/Kolkata
+**Last updated:** 2026-08-07 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
 
-Aligned feature policy tests and lifecycle verification tests with recent policy modifications allowing canvas/project updates when archived:
-- Corrected test cases in [CanvasPolicyTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Canvases/CanvasPolicyTest.php) and [ProjectPolicyTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Projects/ProjectPolicyTest.php) to assert that updates are allowed on archived resources.
-- Corrected test cases in [CanvasLifecycleTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Canvases/CanvasLifecycleTest.php) and [ProjectLifecycleTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Projects/ProjectLifecycleTest.php) to use `from(route('dashboard'))` before requests redirecting via `back()`.
-- Fixed TypeScript compiler type errors in [dashboard.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/pages/dashboard.tsx) concerning invalid dropdown menu alignment values and missing type attributes in Inertia props.
-- Standardized `DropdownMenuContent` border-radius to `rounded-md` across the app, replacing inconsistently hardcoded values in multiple files.
-- Removed the unnecessary menu separator in `CanvasCard` dropdown.
-- Added standard descriptive placeholder text to the project description field in the `ProjectSettingsDialog`.
-- Executed lint checks, type check compile, production assets build, and all 242 backend tests successfully.
+Completed Phase 7 polish tasks:
+- Added skeleton loading states (`SkeletonCardGrid`) to dashboard canvas sections, wired to Inertia `router.on('start'/'finish')` events
+- Added `role="main"` to dashboard main content wrapper
+- Added `aria-label` to `SidebarNavItem` Link for screen readers in icon-only collapsed mode
+- Improved Search button `aria-label` to include keyboard shortcut `(⌘K)` hint
+- Verified data storage audit: all three flows (`guest_access_mode`, `feedback_deadline_at`, `canvas_reminders`) confirmed saving to MySQL correctly
+- All Phase 7 backend features already built: Activity feed, Notifications, Email prefs, Workspace search — all tested and passing
 
 ## Active phase/issue
 
-Post-Phase 6 verification and UI standardizations.
+Phase 7: Activity, notifications, search, and polish — **near complete**
+
+Remaining optional items:
+- Product analytics (privacy-respecting) — deferred
+- Broader WCAG 2.2 AA audit with automated tooling (e.g., axe-core Playwright)
 
 ## Files changed
 
-- [app-sidebar-shell.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/components/app-sidebar-shell.tsx): Standardized dropdown border radius.
-- [nav-user.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/components/nav-user.tsx): Standardized dropdown border radius.
-- [canvas-card.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/components/canvas-card.tsx): Removed dropdown separator and standardized border radius.
-- [project-settings-dialog.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/components/project-settings-dialog.tsx): Added project description placeholder.
-- [dashboard.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/pages/dashboard.tsx): Fixed TypeScript properties and alignment types.
-- [CanvasLifecycleTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Canvases/CanvasLifecycleTest.php): Redirect test fix.
-- [CanvasPolicyTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Canvases/CanvasPolicyTest.php): Assertion check for updating archived canvases.
-- [ProjectLifecycleTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Projects/ProjectLifecycleTest.php): Redirect test fix and updating archived project test alignment.
-- [ProjectPolicyTest.php](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/tests/Feature/Projects/ProjectPolicyTest.php): Assertion check for updating archived projects.
+- [dashboard.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/pages/dashboard.tsx): Skeleton loading state, role=main
+- [app-sidebar-shell.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/components/app-sidebar-shell.tsx): aria-label on nav items and search button
 
 ## Migrations added
 
@@ -41,15 +37,22 @@ Post-Phase 6 verification and UI standardizations.
 
 ## Security/authorization behavior
 
-- Archived projects and canvases now support metadata/settings updates by authorized tenants while retaining system safety constraints.
+- No changes to auth/authorization
 
 ## Tests run and results
 
-- `php artisan test` — 242 tests passed (1246 assertions).
-- `npx tsc --noEmit` — Clean execution.
-- `./vendor/bin/pint --test` — Passed.
-- `npm run build` — Compiled successfully.
+- `npx tsc --noEmit` — Zero errors
+- `npm run build` — Clean (2.09s, 2049 modules)
+- `php artisan test` — 248 tests passed (1268 assertions)
 
 ## Next recommended issue
 
-Proceed to the next planned implementation phase task.
+Proceed to **Phase 8: Proxy hardening and extension fallback** or optionally run a full WCAG 2.2 AA automated audit with axe-core Playwright before exiting Phase 7.
+
+Phase 8 tasks:
+1. Implement controlled rewrite proxy (after SSRF threat model approval)
+2. SSRF/DNS-rebinding protections
+3. Resource and navigation rewriting
+4. Compatibility telemetry
+5. Build minimal Chrome extension
+6. Extension authentication and canvas selection
