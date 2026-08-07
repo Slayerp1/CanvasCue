@@ -344,16 +344,18 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             type="date" 
                             value={deadlineDate} 
                             onChange={(e) => setDeadlineDate(e.target.value)} 
-                            className="pr-10 text-[14px] focus-visible:ring-blue-500" 
+                            className="pr-10 text-[14px] focus-visible:ring-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" 
                         />
+                        <CalendarIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
                     <div className="relative flex-1">
                         <Input 
                             type="time" 
                             value={deadlineTime} 
                             onChange={(e) => setDeadlineTime(e.target.value)} 
-                            className="pr-10 text-[14px] focus-visible:ring-blue-500" 
+                            className="pr-10 text-[14px] focus-visible:ring-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" 
                         />
+                        <Clock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
                 </div>
 
