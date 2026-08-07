@@ -9,7 +9,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { type MockCanvas } from '@/data/mock-canvases';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
-import { router } from '@inertiajs/react';
 import {
     Archive,
     ArchiveRestore,
@@ -19,12 +18,12 @@ import {
     FolderInput,
     LoaderCircle,
     MessageSquare,
+    Monitor,
     MoreHorizontal,
     Settings,
     Share,
     Trash2,
     UserRoundCheck,
-    Monitor,
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -290,7 +289,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         <>
                                             <DropdownMenuItem
                                                 onClick={() => setIsSettingsOpen(true)}
-                                                className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                className="cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
                                             >
                                                 <Settings className="mr-2 size-4 text-[#6f6964]" /> Canvas settings{' '}
                                                 <DropdownMenuShortcut>S</DropdownMenuShortcut>
@@ -298,7 +297,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             {!isArchived && (
                                                 <DropdownMenuItem
                                                     onClick={() => onMove?.(canvas)}
-                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                    className="cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
                                                 >
                                                     <FolderInput className="mr-2 size-4 text-[#6f6964]" /> Move canvas{' '}
                                                     <DropdownMenuShortcut>M</DropdownMenuShortcut>
@@ -310,7 +309,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         ? canvas.canRestore !== false && (
                                               <DropdownMenuItem
                                                   onClick={() => onUnarchive?.(canvas)}
-                                                  className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                  className="cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
                                               >
                                                   <ArchiveRestore className="mr-2 size-4 text-[#6f6964]" /> Unarchive canvas{' '}
                                                   <DropdownMenuShortcut>U</DropdownMenuShortcut>
@@ -319,7 +318,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         : canvas.canArchive !== false && (
                                               <DropdownMenuItem
                                                   onClick={() => onArchive?.(canvas)}
-                                                  className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
+                                                  className="cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-[#111] focus:bg-gray-100 focus:text-[#111]"
                                               >
                                                   <Archive className="mr-2 size-4 text-[#6f6964]" /> Archive canvas{' '}
                                                   <DropdownMenuShortcut>A</DropdownMenuShortcut>
@@ -328,7 +327,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     {canvas.canUpdate !== false && (
                                         <DropdownMenuItem
                                             onClick={() => setIsDeleteDialogOpen(true)}
-                                            className="cursor-pointer rounded-md px-2 py-1.5 text-[13px] font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
+                                            className="cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium text-red-600 focus:bg-red-50 focus:text-red-700"
                                         >
                                             <Trash2 className="mr-2 size-4" /> Delete canvas <DropdownMenuShortcut>⌘⌫</DropdownMenuShortcut>
                                         </DropdownMenuItem>
@@ -338,7 +337,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         </div>
 
                         {/* URL bottom center */}
-                        <span className="absolute right-0 bottom-4 left-0 mx-auto text-[13px] font-medium text-white">{displayedDomain}</span>
+                        <span className="absolute right-0 bottom-4 left-0 mx-auto text-sm font-medium text-white">{displayedDomain}</span>
                     </div>
                 </div>
             </div>
@@ -350,7 +349,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <h3 className="text-left text-sm font-medium text-gray-800">
                             <button
                                 type="button"
-                                className="max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out hover:bg-gray-150 focus:bg-gray-150 focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:bg-gray-150"
+                                className="hover:bg-gray-150 focus:bg-gray-150 active:bg-gray-150 max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2"
                                 onClick={() => onOpen?.(canvas)}
                                 title={displayedTitle}
                             >
@@ -359,7 +358,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         </h3>
                     </div>
                     <div className="flex items-center text-left">
-                        <div className="flex items-center text-[13px] text-[#8c8782]">
+                        <div className="flex items-center text-sm text-[#8c8782]">
                             <span>{date}</span>
                             &nbsp;·&nbsp;Website&nbsp;·&nbsp;
                             <TooltipProvider>
@@ -424,7 +423,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             {/* Radix UI Dialog Settings Modal */}
             <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-                <DialogContent 
+                <DialogContent
                     onInteractOutside={(e) => e.preventDefault()}
                     className="max-h-[calc(100dvh-24px)] max-w-[calc(100dvw-24px)] !gap-0 overflow-hidden rounded-xl border border-gray-100 bg-white p-0 shadow-xl sm:max-w-[550px]"
                 >
@@ -443,13 +442,13 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         ) : (
                             <Tabs defaultValue="edit" className="mt-0">
                                 <TabsList className="grid w-full grid-cols-3 rounded-lg bg-gray-100 p-1">
-                                    <TabsTrigger value="edit" className="rounded-md py-1.5 text-[13px] font-medium">
+                                    <TabsTrigger value="edit" className="rounded-md py-1.5 text-sm font-medium">
                                         Edit canvas
                                     </TabsTrigger>
-                                    <TabsTrigger value="ownership" className="rounded-md py-1.5 text-[13px] font-medium">
+                                    <TabsTrigger value="ownership" className="rounded-md py-1.5 text-sm font-medium">
                                         Ownership
                                     </TabsTrigger>
-                                    <TabsTrigger value="notifications" className="rounded-md py-1.5 text-[13px] font-medium">
+                                    <TabsTrigger value="notifications" className="rounded-md py-1.5 text-sm font-medium">
                                         Notifications
                                     </TabsTrigger>
                                 </TabsList>
@@ -463,19 +462,19 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     )}
                                     <div className="space-y-4">
                                         <div>
-                                            <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas name</Label>
+                                            <Label className="mb-1.5 block text-left text-sm font-medium text-gray-900">Canvas name</Label>
                                             <Input
                                                 value={title}
                                                 onChange={(e) => setTitle(e.target.value)}
-                                                className="h-10 text-[13px] focus-visible:ring-[#2563ff]"
+                                                className="h-10 text-sm focus-visible:ring-[#2563ff]"
                                             />
                                         </div>
                                         <div>
-                                            <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas website URL</Label>
+                                            <Label className="mb-1.5 block text-left text-sm font-medium text-gray-900">Canvas website URL</Label>
                                             <Input
                                                 value={sourceUrl}
                                                 disabled
-                                                className="h-10 text-[13px] bg-gray-50 text-gray-500 cursor-not-allowed focus-visible:ring-0"
+                                                className="h-10 cursor-not-allowed bg-gray-50 text-sm text-gray-500 focus-visible:ring-0"
                                             />
                                             <p className="mt-1.5 text-left text-[11px] text-gray-400">
                                                 Edit this field to change the canvas' website URL. This will also move all comments associated with
@@ -487,7 +486,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
                                 {/* Ownership Tab */}
                                 <TabsContent value="ownership" className="min-h-[460px] pt-4 text-left">
-                                    <p className="text-[13px] leading-relaxed text-[#4a4a4a]">
+                                    <p className="text-sm leading-relaxed text-[#4a4a4a]">
                                         Transfer canvas ownership of <strong className="font-semibold text-gray-900">{title}</strong> to another
                                         member of your team.
                                     </p>
@@ -500,7 +499,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                 <div key={owner.id} className="flex w-full items-center justify-between border-b border-gray-50 py-2">
                                                     <div className="flex items-center">
                                                         <div
-                                                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-medium text-white select-none ${avatarColor(owner.name)}`}
+                                                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-sm font-medium text-white select-none ${avatarColor(owner.name)}`}
                                                         >
                                                             {owner.avatar ? (
                                                                 <img src={owner.avatar} alt={owner.name} className="h-full w-full object-cover" />
@@ -529,7 +528,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                 >
                                                     <div className="flex items-center">
                                                         <div
-                                                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-[13px] font-medium text-white select-none ${avatarColor(member.name)}`}
+                                                            className={`flex h-8 w-8 items-center justify-center overflow-hidden rounded-full text-sm font-medium text-white select-none ${avatarColor(member.name)}`}
                                                         >
                                                             {member.avatar ? (
                                                                 <img src={member.avatar} alt={member.name} className="h-full w-full object-cover" />
@@ -554,7 +553,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
                                         {/* Invite trigger if no other members are found */}
                                         {members.length <= 1 && (
-                                            <p className="mt-6 rounded-lg bg-gray-50 py-4 text-center text-[13px] text-gray-500">
+                                            <p className="mt-6 rounded-lg bg-gray-50 py-4 text-center text-sm text-gray-500">
                                                 You do not have anyone on your team.{' '}
                                                 <a href="/settings/account" className="font-semibold text-[#2563ff] hover:underline">
                                                     Invite people to join.
@@ -566,7 +565,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
                                 {/* Notifications Tab */}
                                 <TabsContent value="notifications" className="min-h-[460px] space-y-5 pt-4 text-left">
-                                    <p className="text-[13px] text-gray-600">
+                                    <p className="text-sm text-gray-600">
                                         Adjust canvas notifications for <strong className="font-semibold text-gray-900">{canvas.title}</strong>.
                                     </p>
 
@@ -578,8 +577,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             </div>
                                             <div className="space-y-1.5">
                                                 <div className="flex items-baseline gap-1.5">
-                                                    <span className="text-[13px] font-semibold text-gray-900">Mia</span>
-                                                    <span className="text-[10px] text-gray-400 font-medium">June 11</span>
+                                                    <span className="text-sm font-semibold text-gray-900">Mia</span>
+                                                    <span className="text-[10px] font-medium text-gray-400">June 11</span>
                                                 </div>
                                                 <div className="space-y-1">
                                                     <div className="h-2 w-32 rounded bg-gray-100" />
@@ -589,14 +588,14 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         </div>
                                         <div className="flex flex-col items-center gap-2">
                                             <Monitor className="size-5 text-gray-400" />
-                                            <span className="flex size-5 items-center justify-center rounded-full bg-[#f93c65] text-[10px] font-bold text-white leading-none">
+                                            <span className="flex size-5 items-center justify-center rounded-full bg-[#f93c65] text-[10px] leading-none font-bold text-white">
                                                 5
                                             </span>
                                         </div>
                                     </div>
 
                                     <div className="space-y-4 pt-2">
-                                        <Label className="text-[13px] font-medium text-gray-700">Show in-app notifications for</Label>
+                                        <Label className="mb-2 text-sm font-medium text-gray-700">Show in-app notifications for</Label>
                                         <div className="space-y-2.5">
                                             <label className="flex cursor-pointer items-center gap-3">
                                                 <input
@@ -607,7 +606,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     onChange={() => setNotificationPreference('all')}
                                                     className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
                                                 />
-                                                <span className="text-[13px] text-gray-700">All activity and comments</span>
+                                                <span className="text-sm text-gray-700">All activity and comments</span>
                                             </label>
                                             <label className="flex cursor-pointer items-center gap-3">
                                                 <input
@@ -618,7 +617,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     onChange={() => setNotificationPreference('replies')}
                                                     className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
                                                 />
-                                                <span className="text-[13px] text-gray-700">Only replies or activity on my comments</span>
+                                                <span className="text-sm text-gray-700">Only replies or activity on my comments</span>
                                             </label>
                                         </div>
                                     </div>
@@ -627,7 +626,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 {errorMsg && <p className="mt-3 text-[12px] font-medium text-red-600">{errorMsg}</p>}
 
                                 <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-4">
-                                    <Button type="button" variant="outline" onClick={() => setIsSettingsOpen(false)} className="h-9 px-4 text-[13px]">
+                                    <Button type="button" variant="outline" onClick={() => setIsSettingsOpen(false)} className="h-9 px-4 text-sm">
                                         Cancel
                                     </Button>
                                     <Button
@@ -639,7 +638,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                 ownerId === initialOwnerId &&
                                                 notificationPreference === initialNotificationPreference)
                                         }
-                                        className="h-9 bg-[#2563ff] px-4 text-[13px] text-white hover:bg-[#164ff0] transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                                        className="h-9 bg-[#2563ff] px-4 text-sm text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                                     >
                                         {isSaving ? 'Saving...' : 'Save changes'}
                                     </Button>
@@ -671,7 +670,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             {/* Floating Top Right Toast for Settings Save Success */}
             {successMsg && (
-                <div className="animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[200] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md bg-emerald-600 px-4 py-3 text-[13px] font-medium text-white shadow-lg transition-all duration-300">
+                <div className="animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[200] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md bg-emerald-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition-all duration-300">
                     <span className="leading-snug">{successMsg}</span>
                     <button
                         type="button"
