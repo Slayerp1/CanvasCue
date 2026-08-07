@@ -25,6 +25,7 @@ import {
     Trash2,
     UserRoundCheck,
     Monitor,
+    X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
@@ -668,10 +669,18 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 }}
             />
 
-            {/* Floating Bottom Center Toast for Settings Save Success */}
+            {/* Floating Top Right Toast for Settings Save Success */}
             {successMsg && (
-                <div className="animate-in fade-in slide-in-from-bottom-4 fixed bottom-4 left-1/2 z-[200] -translate-x-1/2 rounded-full bg-gray-900 px-6 py-2.5 text-[14px] font-medium text-white shadow-lg">
-                    {successMsg}
+                <div className="animate-in fade-in slide-in-from-top-5 fixed top-6 right-6 z-[200] flex max-w-sm min-w-[280px] items-center justify-between gap-3 rounded-md bg-[#03b875] px-4 py-3 text-[13px] font-medium text-white shadow-lg transition-all duration-300">
+                    <span className="leading-snug">{successMsg}</span>
+                    <button
+                        type="button"
+                        onClick={() => setSuccessMsg('')}
+                        className="ml-4 cursor-pointer opacity-85 transition-opacity hover:opacity-100"
+                        aria-label="Close alert"
+                    >
+                        <X className="size-3.5" />
+                    </button>
                 </div>
             )}
         </article>
