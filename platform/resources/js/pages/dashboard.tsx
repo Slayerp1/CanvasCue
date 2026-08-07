@@ -286,37 +286,37 @@ export default function Dashboard() {
                                     {isLoading ? (
                                         <SkeletonCardGrid count={unassignedCanvases.length || 3} />
                                     ) : (
-                                    <div
-                                        className="grid gap-x-4 gap-y-6"
-                                        style={{
-                                            gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
-                                        }}
-                                    >
-                                        {unassignedCanvases.map((canvas) => {
-                                            const augmentedCanvas = {
-                                                ...canvas,
-                                                projectId: undefined,
-                                                projectName: undefined,
-                                                projectColor: undefined,
-                                                source_url: canvas.normalizedUrl,
-                                                thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                                domain: new URL(canvas.normalizedUrl).hostname,
-                                                commentsCount: 0,
-                                                createdAt: canvas.createdAt ?? '',
-                                            };
-                                            return (
-                                                <CanvasCard
-                                                    key={canvas.id}
-                                                    canvas={augmentedCanvas as any}
-                                                    onOpen={(c) => router.visit(route('canvases.review', c.id))}
-                                                    onMove={(c) => setSelectedCanvasForMove(c)}
-                                                    onArchive={(c) => router.post(route('canvases.archive', c.id))}
-                                                    onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
-                                                    onDelete={(c) => router.delete(route('canvases.destroy', c.id))}
-                                                />
-                                            );
-                                        })}
-                                    </div>
+                                        <div
+                                            className="grid gap-x-4 gap-y-6"
+                                            style={{
+                                                gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
+                                            }}
+                                        >
+                                            {unassignedCanvases.map((canvas) => {
+                                                const augmentedCanvas = {
+                                                    ...canvas,
+                                                    projectId: undefined,
+                                                    projectName: undefined,
+                                                    projectColor: undefined,
+                                                    source_url: canvas.normalizedUrl,
+                                                    thumbnailUrl: canvas.thumbnailUrl ?? undefined,
+                                                    domain: new URL(canvas.normalizedUrl).hostname,
+                                                    commentsCount: 0,
+                                                    createdAt: canvas.createdAt ?? '',
+                                                };
+                                                return (
+                                                    <CanvasCard
+                                                        key={canvas.id}
+                                                        canvas={augmentedCanvas as any}
+                                                        onOpen={(c) => router.visit(route('canvases.review', c.id))}
+                                                        onMove={(c) => setSelectedCanvasForMove(c)}
+                                                        onArchive={(c) => router.post(route('canvases.archive', c.id))}
+                                                        onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
+                                                        onDelete={(c) => router.delete(route('canvases.destroy', c.id))}
+                                                    />
+                                                );
+                                            })}
+                                        </div>
                                     )}
                                 </div>
                             </div>

@@ -886,17 +886,19 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             </div>
                         ) : (
                             <div className="space-y-3 pt-2">
-                                {(Object.values(
-                                    reminders.reduce(
-                                        (acc, rem) => {
-                                            const timeKey = new Date(rem.send_at).getTime().toString();
-                                            if (!acc[timeKey]) acc[timeKey] = [];
-                                            acc[timeKey].push(rem);
-                                            return acc;
-                                        },
-                                        {} as Record<string, typeof reminders>,
-                                    ),
-                                ) as any[][]).map((group) => {
+                                {(
+                                    Object.values(
+                                        reminders.reduce(
+                                            (acc, rem) => {
+                                                const timeKey = new Date(rem.send_at).getTime().toString();
+                                                if (!acc[timeKey]) acc[timeKey] = [];
+                                                acc[timeKey].push(rem);
+                                                return acc;
+                                            },
+                                            {} as Record<string, typeof reminders>,
+                                        ),
+                                    ) as any[][]
+                                ).map((group) => {
                                     const primaryRem = group[0];
                                     return (
                                         <div
