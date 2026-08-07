@@ -123,7 +123,13 @@ export default function Dashboard() {
     // Inertia navigation loading state
     const [isLoading, setIsLoading] = useState(false);
     useEffect(() => {
-        const startHandler = router.on('start', () => setIsLoading(true));
+        const startHandler = router.on('start', (event) => {
+            // Ignore background reloads or partial updates (like thumbnail updates)
+            if (event.detail.visit.only && event.detail.visit.only.length > 0) {
+                return;
+            }
+            setIsLoading(true);
+        });
         const finishHandler = router.on('finish', () => setIsLoading(false));
         return () => {
             startHandler();
