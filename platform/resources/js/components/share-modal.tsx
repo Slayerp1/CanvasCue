@@ -84,7 +84,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     };
 
     const updateSettings = (overrideData: any = {}) => {
-        router.post(route('canvases.share.settings', canvas.id), { ...settingsData, ...overrideData }, {
+        router.post(route('canvases.settings.update', canvas.id), { ...settingsData, ...overrideData }, {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
@@ -96,12 +96,14 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     const handleUpdateDeadline = () => {
         if (!deadlineDate || !deadlineTime) return;
         try {
-            const isoString = new Date(`${deadlineDate}T${deadlineTime}`).toISOString();
+            // Ensure time has seconds for stricter browsers
+            const timeString = deadlineTime.length === 5 ? `${deadlineTime}:00` : deadlineTime;
+            const isoString = new Date(`${deadlineDate}T${timeString}`).toISOString();
             setSettingsData('feedback_deadline_at', isoString);
             updateSettings({ feedback_deadline_at: isoString });
             setView('main');
         } catch (e) {
-            console.error('Invalid date/time');
+            console.error('Invalid date/time format:', { deadlineDate, deadlineTime, error: e });
         }
     };
 
