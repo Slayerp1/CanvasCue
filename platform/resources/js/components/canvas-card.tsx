@@ -58,6 +58,10 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [initialOwnerId, setInitialOwnerId] = useState('');
     const [initialNotificationPreference, setInitialNotificationPreference] = useState('all');
 
+    // locally displayed state to prevent page reloads from unmounting the dialog
+    const [displayedTitle, setDisplayedTitle] = useState(canvas.title);
+    const [displayedDomain, setDisplayedDomain] = useState((canvas as any).domain || '');
+
     const [members, setMembers] = useState<Array<{ id: string; name: string; email: string; role: string; avatar?: string }>>([]);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -137,7 +141,12 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 setInitialSourceUrl(sourceUrl);
                 setInitialOwnerId(ownerId);
                 setInitialNotificationPreference(notificationPreference);
-                router.visit(window.location.href, { only: ['projects'], preserveState: true, replace: true });
+                setDisplayedTitle(title);
+                try {
+                    setDisplayedDomain(new URL(sourceUrl).hostname);
+                } catch {
+                    setDisplayedDomain(sourceUrl);
+                }
             } else {
                 setErrorMsg(data.message || 'Failed to save settings.');
             }
@@ -319,7 +328,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         </div>
 
                         {/* URL bottom center */}
-                        <span className="absolute right-0 bottom-4 left-0 mx-auto text-[13px] font-medium text-white">{canvas.domain}</span>
+                        <span className="absolute right-0 bottom-4 left-0 mx-auto text-[13px] font-medium text-white">{displayedDomain}</span>
                     </div>
                 </div>
             </div>
@@ -331,11 +340,11 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <h3 className="text-left text-sm font-medium text-gray-800">
                             <button
                                 type="button"
-                                className="max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out hover:bg-gray-100 focus:bg-gray-100 focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:bg-gray-100"
+                                className="max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out hover:bg-gray-150 focus:bg-gray-150 focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2 active:bg-gray-150"
                                 onClick={() => onOpen?.(canvas)}
-                                title={canvas.title}
+                                title={displayedTitle}
                             >
-                                {canvas.title}
+                                {displayedTitle}
                             </button>
                         </h3>
                     </div>
