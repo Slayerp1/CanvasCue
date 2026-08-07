@@ -145,6 +145,7 @@ class DashboardController extends Controller
     private function unassignedCanvases(Workspace $workspace, string $canvasFilter): array
     {
         $user = request()->user();
+
         return $workspace->canvases()
             ->whereNull('project_id')
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
@@ -154,7 +155,7 @@ class DashboardController extends Controller
             ->latest()
             ->limit(10)
             ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id'])
-            ->map(function (Canvas $canvas) use ($user, $workspace): array {
+            ->map(function (Canvas $canvas) use ($user): array {
                 $viewers = [];
 
                 return [

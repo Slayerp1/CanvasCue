@@ -53,7 +53,7 @@ class ProjectController extends Controller
             ->with(['thumbnailAsset', 'invitations'])
             ->latest()
             ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id', 'guest_access_mode', 'guest_commenting_enabled', 'feedback_deadline_at'])
-            ->map(function (Canvas $canvas) use ($user, $project): array {
+            ->map(function (Canvas $canvas) use ($user): array {
                 $viewers = [];
 
                 return [
