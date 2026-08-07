@@ -122,7 +122,6 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             const data = await response.json();
             if (response.ok && data.success) {
-                setIsSettingsOpen(false);
                 router.reload({ only: ['projects'] });
             } else {
                 setErrorMsg(data.message || 'Failed to save settings.');
