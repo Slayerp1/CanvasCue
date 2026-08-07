@@ -278,7 +278,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
             .map((e) => e.trim())
             .filter((e) => e);
 
-        postInvite(route('canvases.share.invite', canvas.id), {
+        postInvite(route('canvases.invitations.store', canvas.id), {
             preserveScroll: true,
             preserveState: true,
             onSuccess: () => {
