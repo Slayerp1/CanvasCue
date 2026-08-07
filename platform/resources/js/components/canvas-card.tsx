@@ -147,12 +147,15 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 } catch {
                     setDisplayedDomain(sourceUrl);
                 }
+                setTimeout(() => {
+                    setIsSaving(false);
+                }, 1000);
             } else {
                 setErrorMsg(data.message || 'Failed to save settings.');
+                setIsSaving(false);
             }
         } catch {
             setErrorMsg('An error occurred while saving.');
-        } finally {
             setIsSaving(false);
         }
     };
