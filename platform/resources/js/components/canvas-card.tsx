@@ -559,7 +559,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         </div>
                                     </div>
 
-                                    <div className="space-y-3 pt-2">
+                                    <div className="space-y-4 pt-2">
                                         <Label className="text-[13px] font-medium text-gray-700">Show in-app notifications for</Label>
                                         <div className="space-y-2.5">
                                             <label className="flex cursor-pointer items-center gap-3">
