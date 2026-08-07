@@ -21,6 +21,20 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     const [showPersonalMessage, setShowPersonalMessage] = useState(false);
     const [isLinkCopied, setIsLinkCopied] = useState(false);
     const [showPauseConfirm, setShowPauseConfirm] = useState(false);
+    
+    const [deadlineDate, setDeadlineDate] = useState(() => {
+        if (!canvas.feedbackDeadlineAt) return '';
+        const d = new Date(canvas.feedbackDeadlineAt);
+        if (isNaN(d.getTime())) return '';
+        return d.toISOString().split('T')[0];
+    });
+
+    const [deadlineTime, setDeadlineTime] = useState(() => {
+        if (!canvas.feedbackDeadlineAt) return '';
+        const d = new Date(canvas.feedbackDeadlineAt);
+        if (isNaN(d.getTime())) return '';
+        return d.toISOString().split('T')[1].substring(0, 5);
+    });
 
     // Use actual viewers if available, otherwise fallback to mock
     const viewers = canvas.viewers || [];
@@ -77,6 +91,26 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 // Settings updated
             }
         });
+    };
+
+    const handleUpdateDeadline = () => {
+        if (!deadlineDate || !deadlineTime) return;
+        try {
+            const isoString = new Date(`${deadlineDate}T${deadlineTime}`).toISOString();
+            setSettingsData('feedback_deadline_at', isoString);
+            updateSettings({ feedback_deadline_at: isoString });
+            setView('main');
+        } catch (e) {
+            console.error('Invalid date/time');
+        }
+    };
+
+    const handleDeleteDeadline = () => {
+        setDeadlineDate('');
+        setDeadlineTime('');
+        setSettingsData('feedback_deadline_at', '');
+        updateSettings({ feedback_deadline_at: '' });
+        setView('main');
     };
 
     const sendInvites = () => {
@@ -296,24 +330,42 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
 
                 <div className="mb-4 flex gap-4">
                     <div className="relative flex-1">
-                        <Input defaultValue="August 6th 2026" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
-                        <CalendarIcon className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input 
+                            type="date" 
+                            value={deadlineDate} 
+                            onChange={(e) => setDeadlineDate(e.target.value)} 
+                            className="pr-10 text-[14px] focus-visible:ring-blue-500" 
+                        />
                     </div>
                     <div className="relative flex-1">
-                        <Input defaultValue="10:57 pm" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
-                        <Clock className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                        <Input 
+                            type="time" 
+                            value={deadlineTime} 
+                            onChange={(e) => setDeadlineTime(e.target.value)} 
+                            className="pr-10 text-[14px] focus-visible:ring-blue-500" 
+                        />
                     </div>
                 </div>
 
-                <p className="mb-6 text-[13px] leading-relaxed text-gray-500 italic">
-                    Commenting has been set to pause on August 6th 2026 at 10:57pm, India Standard Time
-                </p>
+                {deadlineDate && deadlineTime && (
+                    <p className="mb-6 text-[13px] leading-relaxed text-gray-500 italic">
+                        Commenting has been set to pause on {new Date(`${deadlineDate}T${deadlineTime}`).toLocaleString(undefined, {
+                            dateStyle: 'long',
+                            timeStyle: 'short',
+                        })}
+                    </p>
+                )}
 
                 <div className="flex gap-3">
-                    <Button className="h-10 rounded-md bg-[#4176FA] px-4 text-[14px] font-medium text-white hover:bg-blue-600">
+                    <Button 
+                        onClick={handleUpdateDeadline}
+                        disabled={!deadlineDate || !deadlineTime}
+                        className="h-10 rounded-md bg-[#4176FA] px-4 text-[14px] font-medium text-white hover:bg-blue-600"
+                    >
                         Update deadline
                     </Button>
                     <Button
+                        onClick={handleDeleteDeadline}
                         variant="outline"
                         className="h-10 rounded-md border-gray-300 px-4 text-[14px] font-medium text-[#1a1a1a] shadow-sm hover:bg-gray-50"
                     >
