@@ -137,7 +137,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 setInitialSourceUrl(sourceUrl);
                 setInitialOwnerId(ownerId);
                 setInitialNotificationPreference(notificationPreference);
-                router.reload({ only: ['projects'] });
+                router.visit(window.location.href, { only: ['projects'], preserveState: true, replace: true });
             } else {
                 setErrorMsg(data.message || 'Failed to save settings.');
             }
