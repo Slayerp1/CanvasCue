@@ -153,6 +153,9 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 setTimeout(() => {
                     setIsSaving(false);
                 }, 1000);
+                setTimeout(() => {
+                    setSuccessMsg('');
+                }, 4000);
             } else {
                 setErrorMsg(data.message || 'Failed to save settings.');
                 setIsSaving(false);
@@ -621,11 +624,6 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 </TabsContent>
 
                                 {errorMsg && <p className="mt-3 text-[12px] font-medium text-red-600">{errorMsg}</p>}
-                                {successMsg && (
-                                    <div className="mt-3 rounded-lg border border-[#03b875]/20 bg-[#03b875]/10 px-3 py-2.5 text-left text-[12px] font-medium text-[#03b875] animate-in fade-in slide-in-from-top-1">
-                                        {successMsg}
-                                    </div>
-                                )}
 
                                 <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-4">
                                     <Button type="button" variant="outline" onClick={() => setIsSettingsOpen(false)} className="h-9 px-4 text-[13px]">
@@ -669,6 +667,13 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     onArchive?.(canvas);
                 }}
             />
+
+            {/* Floating Bottom Center Toast for Settings Save Success */}
+            {successMsg && (
+                <div className="animate-in fade-in slide-in-from-bottom-4 fixed bottom-4 left-1/2 z-[200] -translate-x-1/2 rounded-full bg-gray-900 px-6 py-2.5 text-[14px] font-medium text-white shadow-lg">
+                    {successMsg}
+                </div>
+            )}
         </article>
     );
 }
