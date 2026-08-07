@@ -467,8 +467,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             <Label className="mb-1.5 block text-left text-[13px] font-medium text-gray-900">Canvas website URL</Label>
                                             <Input
                                                 value={sourceUrl}
-                                                onChange={(e) => setSourceUrl(e.target.value)}
-                                                className="h-10 text-[13px] focus-visible:ring-[#2563ff]"
+                                                disabled
+                                                className="h-10 text-[13px] bg-gray-50 text-gray-500 cursor-not-allowed focus-visible:ring-0"
                                             />
                                             <p className="mt-1.5 text-left text-[11px] text-gray-400">
                                                 Edit this field to change the canvas' website URL. This will also move all comments associated with
