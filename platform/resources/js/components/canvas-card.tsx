@@ -66,6 +66,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
+    const [successMsg, setSuccessMsg] = useState('');
     const [isImageLoaded, setIsImageLoaded] = useState(false);
 
     const isArchived = canvas.archivedAt !== null;
@@ -94,11 +95,11 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         setTimeout(() => setIsCopied(false), 2000);
     };
 
-    // Load settings from backend
     useEffect(() => {
         if (isSettingsOpen) {
             setIsLoadingDetails(true);
             setErrorMsg('');
+            setSuccessMsg('');
             fetch(route('canvases.settings-details.get', canvas.id))
                 .then((res) => res.json())
                 .then((data) => {
@@ -119,6 +120,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         e.preventDefault();
         setIsSaving(true);
         setErrorMsg('');
+        setSuccessMsg('');
 
         try {
             const response = await fetch(route('canvases.settings-details.update', canvas.id), {
@@ -147,6 +149,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 } catch {
                     setDisplayedDomain(sourceUrl);
                 }
+                setSuccessMsg('Canvas settings saved successfully!');
                 setTimeout(() => {
                     setIsSaving(false);
                 }, 1000);
@@ -618,6 +621,11 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 </TabsContent>
 
                                 {errorMsg && <p className="mt-3 text-[12px] font-medium text-red-600">{errorMsg}</p>}
+                                {successMsg && (
+                                    <div className="mt-3 rounded-lg border border-[#03b875]/20 bg-[#03b875]/10 px-3 py-2.5 text-left text-[12px] font-medium text-[#03b875] animate-in fade-in slide-in-from-top-1">
+                                        {successMsg}
+                                    </div>
+                                )}
 
                                 <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-4">
                                     <Button type="button" variant="outline" onClick={() => setIsSettingsOpen(false)} className="h-9 px-4 text-[13px]">
