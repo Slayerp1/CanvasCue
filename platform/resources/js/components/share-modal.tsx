@@ -300,7 +300,6 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 {showPauseConfirm && (
                     <div className="absolute inset-0 z-20 flex items-center justify-center rounded-b-xl bg-[#3a3736]/40 backdrop-blur-[1px]">
                         <div className="w-[85%] rounded-[16px] border border-gray-800 bg-[#1a1a1a] p-5 shadow-2xl">
-                            <h4 className="mb-3 text-[15px] font-medium text-white">usepastel.com says</h4>
                             <p className="mb-6 text-[14px] leading-relaxed text-[#a1a1aa]">
                                 Pausing comments now will delete your existing feedback deadline. Your canvas will be in read-only mode, effective
                                 immediately.
@@ -393,7 +392,6 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 {showDeleteConfirm && (
                     <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#fdfdfd]/70 backdrop-blur-[1px]">
                         <div className="w-[85%] rounded-[16px] border border-gray-800 bg-[#1a1a1a] p-5 shadow-2xl">
-                            <h4 className="mb-3 text-[15px] font-medium text-white">usepastel.com says</h4>
                             <p className="mb-6 text-[14px] leading-relaxed text-[#a1a1aa]">
                                 Are you sure you want to delete this future feedback deadline?
                             </p>
@@ -464,12 +462,18 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         <label className="mb-2 block text-[13px] font-medium text-[#1a1a1a]">Select day and time:</label>
                         <div className="space-y-3">
                             <div className="relative">
-                                <Input placeholder="Select day" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
-                                <CalendarIcon className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                <Input 
+                                    type="date"
+                                    className="pr-10 text-[14px] focus-visible:ring-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" 
+                                />
+                                <CalendarIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                             </div>
                             <div className="relative">
-                                <Input placeholder="Select time" className="pr-10 text-[14px] focus-visible:ring-blue-500" />
-                                <Clock className="absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                                <Input 
+                                    type="time"
+                                    className="pr-10 text-[14px] focus-visible:ring-blue-500 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:right-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-10 [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0" 
+                                />
+                                <Clock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                             </div>
                             <p className="mt-1 text-right text-[12px] text-gray-500">India Standard Time</p>
                         </div>
