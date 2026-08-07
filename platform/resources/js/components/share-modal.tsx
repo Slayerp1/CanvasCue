@@ -101,7 +101,6 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
             const isoString = new Date(`${deadlineDate}T${timeString}`).toISOString();
             setSettingsData('feedback_deadline_at', isoString);
             updateSettings({ feedback_deadline_at: isoString });
-            setView('main');
         } catch (e) {
             console.error('Invalid date/time format:', { deadlineDate, deadlineTime, error: e });
         }
