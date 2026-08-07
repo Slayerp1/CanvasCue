@@ -454,7 +454,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 </TabsList>
 
                                 {/* Edit Canvas Tab */}
-                                <TabsContent value="edit" className="min-h-[460px] space-y-4 pt-4 text-left">
+                                <TabsContent value="edit" className="min-h-[320px] space-y-4 pt-4 text-left">
                                     {previewUrl && (
                                         <div className="relative mb-5 h-[242px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
                                             <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
@@ -485,7 +485,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 </TabsContent>
 
                                 {/* Ownership Tab */}
-                                <TabsContent value="ownership" className="min-h-[460px] pt-4 text-left">
+                                <TabsContent value="ownership" className="min-h-[320px] pt-4 text-left">
                                     <p className="text-sm leading-relaxed text-[#4a4a4a]">
                                         Transfer canvas ownership of <strong className="font-semibold text-gray-900">{title}</strong> to another
                                         member of your team.
@@ -564,7 +564,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 </TabsContent>
 
                                 {/* Notifications Tab */}
-                                <TabsContent value="notifications" className="min-h-[460px] space-y-5 pt-4 text-left">
+                                <TabsContent value="notifications" className="min-h-[320px] space-y-5 pt-4 text-left">
                                     <p className="text-sm text-gray-600">
                                         Adjust canvas notifications for <strong className="font-semibold text-gray-900">{canvas.title}</strong>.
                                     </p>
