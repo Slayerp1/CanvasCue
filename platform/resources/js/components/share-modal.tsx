@@ -99,8 +99,17 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
             // Ensure time has seconds for stricter browsers
             const timeString = deadlineTime.length === 5 ? `${deadlineTime}:00` : deadlineTime;
             const isoString = new Date(`${deadlineDate}T${timeString}`).toISOString();
+            
+            const tzIdentifier = Intl.DateTimeFormat().resolvedOptions().timeZone;
+            // Best effort for a friendly timezone name (e.g., India Standard Time)
+            const tzName = new Date().toLocaleTimeString(undefined, { timeZoneName: 'long' }).split(' ').slice(2).join(' ') || tzIdentifier;
+
             setSettingsData('feedback_deadline_at', isoString);
-            updateSettings({ feedback_deadline_at: isoString });
+            updateSettings({ 
+                feedback_deadline_at: isoString,
+                timezone_identifier: tzIdentifier,
+                timezone_name: tzName
+            });
         } catch (e) {
             console.error('Invalid date/time format:', { deadlineDate, deadlineTime, error: e });
         }
