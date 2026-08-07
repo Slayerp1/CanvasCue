@@ -209,7 +209,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     onClick={() => setCommandPaletteOpen(true)}
                     className="hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words text-gray-700 transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-1 active:bg-gray-200"
                     title={!isSidebarOpen ? 'Search (⌘K)' : undefined}
-                    aria-label="Open search"
+                    aria-label="Search (⌘K)"
                 >
                     <Search className="mr-3 size-[18px] shrink-0 text-gray-500" />
                     {isSidebarOpen && (
@@ -736,6 +736,7 @@ function SidebarNavItem({
     return (
         <Link
             href={href}
+            aria-label={label}
             className={`hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-1 active:bg-gray-200 ${
                 active ? 'bg-gray-200 font-semibold text-gray-800' : 'text-gray-700'
             }`}

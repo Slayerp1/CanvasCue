@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/empty-state';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
+import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -119,11 +120,22 @@ export default function Dashboard() {
         return () => clearInterval(interval);
     }, [allCanvases]);
 
+    // Inertia navigation loading state
+    const [isLoading, setIsLoading] = useState(false);
+    useEffect(() => {
+        const startHandler = router.on('start', () => setIsLoading(true));
+        const finishHandler = router.on('finish', () => setIsLoading(false));
+        return () => {
+            startHandler();
+            finishHandler();
+        };
+    }, []);
+
     return (
         <AppSidebarShell activePage={canvasFilter === 'archived' ? 'archive' : 'home'} projects={projects}>
             <Head title={canvasFilter === 'archived' ? 'Archive' : 'Home'} />
 
-            <div className="px-6 py-5 md:py-8 lg:px-12">
+            <div className="px-6 py-5 md:py-8 lg:px-12" role="main">
                 {/* Page header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <h1 className="text-grey text-base font-medium tracking-tight">{canvasFilter === 'archived' ? 'Archive' : 'Home'}</h1>
@@ -265,6 +277,9 @@ export default function Dashboard() {
                         {isUnassignedCanvasesExpanded && (
                             <div className="mt-6 flex flex-col gap-10">
                                 <div>
+                                    {isLoading ? (
+                                        <SkeletonCardGrid count={unassignedCanvases.length || 3} />
+                                    ) : (
                                     <div
                                         className="grid gap-x-4 gap-y-6"
                                         style={{
@@ -296,6 +311,7 @@ export default function Dashboard() {
                                             );
                                         })}
                                     </div>
+                                    )}
                                 </div>
                             </div>
                         )}
