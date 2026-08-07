@@ -113,7 +113,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 .catch(() => setErrorMsg('Failed to load canvas details.'))
                 .finally(() => setIsLoadingDetails(false));
         }
-    }, [isSettingsOpen, canvas.id, canvas.title, canvas.normalizedUrl, canvas.source_url]);
+    }, [isSettingsOpen, canvas.id]);
 
     const handleSaveSettings = async (e: React.FormEvent) => {
         e.preventDefault();
