@@ -52,6 +52,12 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [ownerId, setOwnerId] = useState('');
     const [notificationPreference, setNotificationPreference] = useState('all');
 
+    // initial settings state tracking for change detection
+    const [initialTitle, setInitialTitle] = useState(canvas.title);
+    const [initialSourceUrl, setInitialSourceUrl] = useState(canvas.normalizedUrl || canvas.source_url || '');
+    const [initialOwnerId, setInitialOwnerId] = useState('');
+    const [initialNotificationPreference, setInitialNotificationPreference] = useState('all');
+
     const [members, setMembers] = useState<Array<{ id: string; name: string; email: string; role: string; avatar?: string }>>([]);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
@@ -95,11 +101,15 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     setMembers(data.members || []);
                     setOwnerId(data.owner_id || '');
                     setNotificationPreference(data.notification_preference || 'all');
+                    setInitialOwnerId(data.owner_id || '');
+                    setInitialNotificationPreference(data.notification_preference || 'all');
+                    setInitialTitle(canvas.title);
+                    setInitialSourceUrl(canvas.normalizedUrl || canvas.source_url || '');
                 })
                 .catch(() => setErrorMsg('Failed to load canvas details.'))
                 .finally(() => setIsLoadingDetails(false));
         }
-    }, [isSettingsOpen, canvas.id]);
+    }, [isSettingsOpen, canvas.id, canvas.title, canvas.normalizedUrl, canvas.source_url]);
 
     const handleSaveSettings = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -123,6 +133,10 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
             const data = await response.json();
             if (response.ok && data.success) {
+                setInitialTitle(title);
+                setInitialSourceUrl(sourceUrl);
+                setInitialOwnerId(ownerId);
+                setInitialNotificationPreference(notificationPreference);
                 router.reload({ only: ['projects'] });
             } else {
                 setErrorMsg(data.message || 'Failed to save settings.');
@@ -596,8 +610,14 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     </Button>
                                     <Button
                                         onClick={handleSaveSettings}
-                                        disabled={isSaving}
-                                        className="h-9 bg-[#2563ff] px-4 text-[13px] text-white hover:bg-[#164ff0]"
+                                        disabled={
+                                            isSaving ||
+                                            (title === initialTitle &&
+                                                sourceUrl === initialSourceUrl &&
+                                                ownerId === initialOwnerId &&
+                                                notificationPreference === initialNotificationPreference)
+                                        }
+                                        className="h-9 bg-[#2563ff] px-4 text-[13px] text-white hover:bg-[#164ff0] transition-colors disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                                     >
                                         {isSaving ? 'Saving...' : 'Save changes'}
                                     </Button>
