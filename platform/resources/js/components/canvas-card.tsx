@@ -456,7 +456,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 {/* Edit Canvas Tab */}
                                 <TabsContent value="edit" className="min-h-[320px] space-y-4 pt-4 text-left">
                                     {previewUrl && (
-                                        <div className="relative mb-5 h-[242px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
+                                        <div className="relative mb-5 h-[140px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
                                             <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
                                         </div>
                                     )}
