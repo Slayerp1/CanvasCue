@@ -263,6 +263,8 @@ export interface ReviewThread {
     number?: number | null;
     updatedAt?: string | null;
     replyCount: number;
+    /** True when someone else commented after the viewer last opened this thread (members only). */
+    unread?: boolean;
     title: string | null;
     status: ReviewThreadStatus;
     visibility: ReviewVisibility;

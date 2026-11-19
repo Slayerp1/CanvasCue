@@ -9,11 +9,13 @@ use App\Models\CanvasReviewDecision;
 use App\Models\CanvasVersion;
 use App\Models\Comment;
 use App\Models\CommentThread;
+use App\Models\CommentThreadRead;
 use App\Models\GuestIdentity;
 use App\Models\RenderJob;
 use App\Models\User;
 use App\Models\WorkspaceLabel;
 use App\Models\WorkspaceMember;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class BuildReviewSurfaceState
@@ -144,7 +146,7 @@ class BuildReviewSurfaceState
             ->flip()
             ->map(fn (int $index): int => $index + 1);
 
-        return $canvas->commentThreads()
+        $threads = $canvas->commentThreads()
             ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
             ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
             ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
@@ -166,9 +168,27 @@ class BuildReviewSurfaceState
                     ->with(['author:id,name', 'guestIdentity:id,display_name']),
             ])
             ->limit(500)
-            ->get()
-            ->map(function (CommentThread $thread) use ($viewer, $audience, $numbers): array {
-                return $this->threadPayload($thread, $viewer, $audience, $numbers->get($thread->id));
+            ->get();
+
+        // Per-viewer read state, loaded once for the whole list.
+        $lastReads = $viewer instanceof User
+            ? CommentThreadRead::query()
+                ->where('user_id', $viewer->id)
+                ->whereIn('comment_thread_id', $threads->pluck('id'))
+                ->pluck('last_read_at', 'comment_thread_id')
+            : collect();
+
+        return $threads
+            ->map(function (CommentThread $thread) use ($viewer, $audience, $numbers, $lastReads): array {
+                $lastRead = $lastReads->get($thread->id);
+
+                return $this->threadPayload(
+                    $thread,
+                    $viewer,
+                    $audience,
+                    $numbers->get($thread->id),
+                    $this->isUnread($thread, $viewer, $lastRead ? Carbon::parse($lastRead) : null),
+                );
             })
             ->all();
     }
@@ -178,6 +198,7 @@ class BuildReviewSurfaceState
         User|GuestIdentity|null $viewer,
         ReviewAudience $audience = ReviewAudience::Team,
         ?int $number = null,
+        ?bool $unread = null,
     ): array {
         $comments = $thread->relationLoaded('comments')
             ? $thread->comments
@@ -194,6 +215,7 @@ class BuildReviewSurfaceState
             'id' => $thread->public_id,
             // Lists pass a precomputed number; single-thread payloads (realtime broadcasts) compute it.
             'number' => $number ?? $this->threadNumber($thread, $audience),
+            'unread' => $unread ?? false,
             'title' => $thread->title,
             'status' => $thread->status,
             'visibility' => $thread->visibility ?? CommentThread::VISIBILITY_PUBLIC,
@@ -282,6 +304,23 @@ class BuildReviewSurfaceState
         }
 
         return $viewer !== null && $viewer->can($ability, $comment);
+    }
+
+    /**
+     * A thread is unread for a member when someone else commented after the member last opened it.
+     * Guests have no account and no read state.
+     */
+    public function isUnread(CommentThread $thread, User|GuestIdentity|null $viewer, ?Carbon $lastReadAt): bool
+    {
+        if (! $viewer instanceof User) {
+            return false;
+        }
+
+        $latestFromOthers = $thread->comments
+            ->filter(fn (Comment $comment): bool => $comment->deleted_at === null && $comment->author_user_id !== $viewer->id)
+            ->max('created_at');
+
+        return $latestFromOthers !== null && ($lastReadAt === null || $latestFromOthers->gt($lastReadAt));
     }
 
     /**

@@ -1,3 +1,4 @@
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import {
     appendMention,
     isThreadOnPage,
@@ -26,6 +27,8 @@ import { type ReviewAssignee, type ReviewMentionSuggestion, type ReviewThread, t
 import { useForm } from '@inertiajs/react';
 import {
     ArrowDownUp,
+    Bell,
+    CheckCheck,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
@@ -70,7 +73,28 @@ type ReviewSidebarProps = {
     assignees: ReviewAssignee[];
     availableLabels: Array<{ id: string; name: string; color: string | null }>;
     mentionSuggestions: ReviewMentionSuggestion[];
+    /** Canvas public id, for "Mark all as read". */
+    canvasId: string;
+    /** Called after threads were marked read on the server ('all' = every thread on the canvas). */
+    onThreadsRead: (threadIds: string[] | 'all') => void;
 };
+
+/** POST with the page's CSRF token; read-state updates are fire-and-forget. */
+async function postJson(url: string): Promise<boolean> {
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+            },
+        });
+        return response.ok;
+    } catch {
+        return false;
+    }
+}
 
 export function ReviewSidebar(props: ReviewSidebarProps) {
     const { threads, statusFilter, onStatusFilterChange, currentPath, activeThreadId, onSelectThread, onClose } = props;
@@ -79,6 +103,26 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const [currentPageOnly, setCurrentPageOnly] = useState(false);
     const [authorFilter, setAuthorFilter] = useState<string[]>([]);
     const [labelFilter, setLabelFilter] = useState<string[]>([]);
+    const [readFilter, setReadFilter] = useState<Array<'unread' | 'read'>>([]);
+    const [tab, setTab] = useState<'comments' | 'activity'>('comments');
+    const [confirmReadAll, setConfirmReadAll] = useState(false);
+    const tracksReads = !props.isGuest;
+    const unreadThreads = useMemo(
+        () => threads.filter((thread) => thread.unread).sort((a, b) => latestActivity(b).localeCompare(latestActivity(a))),
+        [threads],
+    );
+    const unreadByStatus = useMemo(() => {
+        const result: Record<ReviewThreadStatus, number> = { open: 0, in_progress: 0, in_review: 0, resolved: 0 };
+        unreadThreads.forEach((thread) => {
+            result[thread.status] += 1;
+        });
+        return result;
+    }, [unreadThreads]);
+
+    async function markAllRead() {
+        if (await postJson(route('canvases.review.read-all', props.canvasId))) props.onThreadsRead('all');
+        setConfirmReadAll(false);
+    }
 
     const counts = useMemo(() => {
         const result: Record<ReviewThreadStatus, number> = { open: 0, in_progress: 0, in_review: 0, resolved: 0 };
@@ -98,6 +142,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
             if (currentPageOnly && !isThreadOnPage(thread.anchor.route.path, currentPath)) return false;
             if (authorFilter.length > 0 && !authorFilter.includes(thread.creator.name)) return false;
             if (labelFilter.length > 0 && !thread.labels.some((label) => labelFilter.includes(label))) return false;
+            if (readFilter.length === 1 && (readFilter[0] === 'unread') !== Boolean(thread.unread)) return false;
             if (term === '') return true;
             return (
                 thread.creator.name.toLowerCase().includes(term) ||
@@ -107,10 +152,10 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         });
         const byDate = (a: ReviewThread, b: ReviewThread) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
         return sort === 'oldest' ? filtered.sort(byDate) : filtered.sort((a, b) => byDate(b, a));
-    }, [threads, statusFilter, currentPageOnly, currentPath, authorFilter, labelFilter, search, sort]);
+    }, [threads, statusFilter, currentPageOnly, currentPath, authorFilter, labelFilter, readFilter, search, sort]);
 
     const activeThread = activeThreadId ? (threads.find((thread) => thread.id === activeThreadId) ?? null) : null;
-    const filtersActive = search !== '' || currentPageOnly || authorFilter.length > 0 || labelFilter.length > 0;
+    const filtersActive = search !== '' || currentPageOnly || authorFilter.length > 0 || labelFilter.length > 0 || readFilter.length > 0;
 
     function toggleStatus(status: ReviewThreadStatus) {
         onStatusFilterChange(statusFilter.includes(status) ? statusFilter.filter((s) => s !== status) : [...statusFilter, status]);
@@ -121,6 +166,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         setCurrentPageOnly(false);
         setAuthorFilter([]);
         setLabelFilter([]);
+        setReadFilter([]);
         onStatusFilterChange(STATUS_ORDER);
     }
 
@@ -145,171 +191,282 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                 />
             ) : (
                 <>
-                    <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-3 py-2.5">
-                        <h2 className="flex items-center gap-2 text-sm font-semibold text-[#242424]">
-                            <MessageSquare className="size-4" aria-hidden="true" />
-                            {threads.length} {threads.length === 1 ? 'Comment' : 'Comments'}
-                        </h2>
+                    <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-2 py-1.5">
+                        <div role="tablist" aria-label="Comment views" className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={tab === 'comments'}
+                                onClick={() => setTab('comments')}
+                                className={cn(
+                                    'flex h-8 items-center gap-1.5 rounded-md px-2 text-sm font-semibold whitespace-nowrap',
+                                    tab === 'comments' ? 'bg-[#f1f0ee] text-[#242424]' : 'text-[#6b6661] hover:text-[#242424]',
+                                )}
+                            >
+                                <MessageSquare className="size-4" aria-hidden="true" />
+                                <h2>
+                                    {threads.length} {threads.length === 1 ? 'Comment' : 'Comments'}
+                                </h2>
+                            </button>
+                            {tracksReads && (
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === 'activity'}
+                                    aria-label={unreadThreads.length > 0 ? `New activity, ${unreadThreads.length} unread` : 'New activity'}
+                                    title="New activity"
+                                    onClick={() => setTab('activity')}
+                                    className={cn(
+                                        'relative flex h-8 items-center gap-1 rounded-md px-2 text-sm whitespace-nowrap',
+                                        tab === 'activity' ? 'bg-[#f1f0ee] font-semibold text-[#242424]' : 'text-[#6b6661] hover:text-[#242424]',
+                                    )}
+                                >
+                                    <Bell className="size-4" aria-hidden="true" />
+                                    {unreadThreads.length > 0 && (
+                                        <span className="ml-0.5 rounded-full bg-[#ef4444] px-1.5 text-[11px] leading-4 font-semibold text-white">
+                                            {unreadThreads.length}
+                                        </span>
+                                    )}
+                                </button>
+                            )}
+                        </div>
                         <Button type="button" size="icon" variant="ghost" className="size-7" onClick={onClose} aria-label="Close comments">
                             <X className="size-4" />
                         </Button>
                     </div>
 
-                    <div className="grid gap-3 border-b border-[#e7e5e2] bg-white px-3 py-3">
-                        <label className="relative block">
-                            <span className="sr-only">Search comments</span>
-                            <Search
-                                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[#9ca3af]"
-                                aria-hidden="true"
-                            />
-                            <input
-                                type="search"
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder={`Search ${threads.length} comments…`}
-                                className="h-9 w-full rounded-md border border-[#e2e0dd] bg-white pr-2 pl-8 text-sm outline-none placeholder:text-[#9ca3af] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
-                            />
-                        </label>
-
-                        <div>
-                            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-[#6b6661] uppercase">
-                                <span>Status</span>
-                                <button
+                    {tab === 'activity' && tracksReads ? (
+                        <div className="flex min-h-0 flex-1 flex-col">
+                            <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#6b6661]">
+                                <span>
+                                    {unreadThreads.length} unread {unreadThreads.length === 1 ? 'thread' : 'threads'}
+                                </span>
+                                <Button
                                     type="button"
-                                    className="text-[#2563ff] hover:underline"
-                                    onClick={() => onStatusFilterChange(statusFilter.length === STATUS_ORDER.length ? [] : STATUS_ORDER)}
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2 text-[13px]"
+                                    disabled={unreadThreads.length === 0}
+                                    onClick={() => setConfirmReadAll(true)}
                                 >
-                                    {statusFilter.length === STATUS_ORDER.length ? 'Clear' : 'Select all'}
-                                </button>
+                                    <CheckCheck className="size-3.5" /> Mark all as read
+                                </Button>
                             </div>
-                            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Filter by status">
-                                {STATUS_ORDER.map((status) => {
-                                    const selected = statusFilter.includes(status);
-                                    return (
-                                        <button
-                                            key={status}
-                                            type="button"
-                                            aria-pressed={selected}
-                                            onClick={() => toggleStatus(status)}
-                                            className={cn(
-                                                'flex h-8 items-center gap-1.5 rounded-md border px-2 text-[13px] transition-colors',
-                                                selected ? 'bg-white shadow-xs' : 'border-transparent bg-[#f1f0ee] text-[#8a847e]',
-                                            )}
-                                            style={selected ? { borderColor: STATUS_META[status].color } : undefined}
-                                        >
-                                            <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_META[status].color }} />
-                                            <span className="truncate">{STATUS_META[status].label}</span>
-                                            <span className="ml-auto text-[12px] text-[#8a847e]">{counts[status]}</span>
-                                        </button>
-                                    );
-                                })}
+                            <div className="min-w-0 flex-1 overflow-y-auto px-2 py-2">
+                                {unreadThreads.length === 0 ? (
+                                    <EmptyState title="You're all caught up" body="New comments and replies from others will appear here." />
+                                ) : (
+                                    <ul className="grid min-w-0 gap-1.5">
+                                        {unreadThreads.map((thread) => (
+                                            <li key={thread.id}>
+                                                <ThreadCard thread={thread} onSelect={onSelectThread} />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
                             </div>
+                            <ConfirmationDialog
+                                open={confirmReadAll}
+                                onOpenChange={setConfirmReadAll}
+                                title="Mark all as read?"
+                                description="Every comment on this canvas will be marked as read for you."
+                                confirmLabel="Mark all as read"
+                                variant="warning"
+                                onConfirm={markAllRead}
+                            />
                         </div>
+                    ) : (
+                        <>
+                            <div className="grid gap-3 border-b border-[#e7e5e2] bg-white px-3 py-3">
+                                <label className="relative block">
+                                    <span className="sr-only">Search comments</span>
+                                    <Search
+                                        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[#9ca3af]"
+                                        aria-hidden="true"
+                                    />
+                                    <input
+                                        type="search"
+                                        value={search}
+                                        onChange={(event) => setSearch(event.target.value)}
+                                        placeholder={`Search ${threads.length} comments…`}
+                                        className="h-9 w-full rounded-md border border-[#e2e0dd] bg-white pr-2 pl-8 text-sm outline-none placeholder:text-[#9ca3af] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
+                                    />
+                                </label>
 
-                        <div className="flex items-center gap-1">
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-[13px]">
-                                        <ArrowDownUp className="size-3.5" /> Sort
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="w-44">
-                                    <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortMode)}>
-                                        <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
-                                        <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
-                                        <DropdownMenuRadioItem value="page">By page</DropdownMenuRadioItem>
-                                    </DropdownMenuRadioGroup>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className={cn(
-                                            'h-7 gap-1.5 px-2 text-[13px]',
-                                            (authorFilter.length > 0 || labelFilter.length > 0) && 'text-[#2563ff]',
-                                        )}
-                                    >
-                                        <Filter className="size-3.5" /> Filter
-                                        {authorFilter.length + labelFilter.length > 0 && <span>({authorFilter.length + labelFilter.length})</span>}
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
-                                    <DropdownMenuLabel>Comments by</DropdownMenuLabel>
-                                    {authors.map((author) => (
-                                        <DropdownMenuCheckboxItem
-                                            key={author}
-                                            checked={authorFilter.includes(author)}
-                                            onSelect={(event) => event.preventDefault()}
-                                            onCheckedChange={(checked) =>
-                                                setAuthorFilter((current) => (checked ? [...current, author] : current.filter((a) => a !== author)))
-                                            }
+                                <div>
+                                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-[#6b6661] uppercase">
+                                        <span>Status</span>
+                                        <button
+                                            type="button"
+                                            className="text-[#2563ff] hover:underline"
+                                            onClick={() => onStatusFilterChange(statusFilter.length === STATUS_ORDER.length ? [] : STATUS_ORDER)}
                                         >
-                                            {author}
-                                        </DropdownMenuCheckboxItem>
-                                    ))}
-                                    {labels.length > 0 && (
-                                        <>
-                                            <DropdownMenuSeparator />
-                                            <DropdownMenuLabel>Labels</DropdownMenuLabel>
-                                            {labels.map((label) => (
+                                            {statusFilter.length === STATUS_ORDER.length ? 'Clear' : 'Select all'}
+                                        </button>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Filter by status">
+                                        {STATUS_ORDER.map((status) => {
+                                            const selected = statusFilter.includes(status);
+                                            return (
+                                                <button
+                                                    key={status}
+                                                    type="button"
+                                                    aria-pressed={selected}
+                                                    onClick={() => toggleStatus(status)}
+                                                    className={cn(
+                                                        'flex h-8 items-center gap-1.5 rounded-md border px-2 text-[13px] transition-colors',
+                                                        selected ? 'bg-white shadow-xs' : 'border-transparent bg-[#f1f0ee] text-[#8a847e]',
+                                                    )}
+                                                    style={selected ? { borderColor: STATUS_META[status].color } : undefined}
+                                                >
+                                                    <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_META[status].color }} />
+                                                    <span className="truncate">{STATUS_META[status].label}</span>
+                                                    <span className="ml-auto text-[12px] text-[#8a847e]">{counts[status]}</span>
+                                                    {tracksReads && unreadByStatus[status] > 0 && (
+                                                        <span
+                                                            className="size-1.5 rounded-full bg-[#ef4444]"
+                                                            aria-label={`${unreadByStatus[status]} unread`}
+                                                        />
+                                                    )}
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center gap-1">
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-[13px]">
+                                                <ArrowDownUp className="size-3.5" /> Sort
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="w-44">
+                                            <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortMode)}>
+                                                <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="page">By page</DropdownMenuRadioItem>
+                                            </DropdownMenuRadioGroup>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="sm"
+                                                className={cn(
+                                                    'h-7 gap-1.5 px-2 text-[13px]',
+                                                    (authorFilter.length > 0 || labelFilter.length > 0 || readFilter.length > 0) && 'text-[#2563ff]',
+                                                )}
+                                            >
+                                                <Filter className="size-3.5" /> Filter
+                                                {authorFilter.length + labelFilter.length + readFilter.length > 0 && (
+                                                    <span>({authorFilter.length + labelFilter.length + readFilter.length})</span>
+                                                )}
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
+                                            {tracksReads && (
+                                                <>
+                                                    <DropdownMenuLabel>Marked as</DropdownMenuLabel>
+                                                    {(['unread', 'read'] as const).map((state) => (
+                                                        <DropdownMenuCheckboxItem
+                                                            key={state}
+                                                            checked={readFilter.includes(state)}
+                                                            onSelect={(event) => event.preventDefault()}
+                                                            onCheckedChange={(checked) =>
+                                                                setReadFilter((current) =>
+                                                                    checked ? [...current, state] : current.filter((s) => s !== state),
+                                                                )
+                                                            }
+                                                        >
+                                                            {state === 'unread' ? 'Unread' : 'Read'}
+                                                        </DropdownMenuCheckboxItem>
+                                                    ))}
+                                                    <DropdownMenuSeparator />
+                                                </>
+                                            )}
+                                            <DropdownMenuLabel>Comments by</DropdownMenuLabel>
+                                            {authors.map((author) => (
                                                 <DropdownMenuCheckboxItem
-                                                    key={label}
-                                                    checked={labelFilter.includes(label)}
+                                                    key={author}
+                                                    checked={authorFilter.includes(author)}
                                                     onSelect={(event) => event.preventDefault()}
                                                     onCheckedChange={(checked) =>
-                                                        setLabelFilter((current) =>
-                                                            checked ? [...current, label] : current.filter((l) => l !== label),
+                                                        setAuthorFilter((current) =>
+                                                            checked ? [...current, author] : current.filter((a) => a !== author),
                                                         )
                                                     }
                                                 >
-                                                    {label}
+                                                    {author}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
-                                        </>
-                                    )}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
-                    </div>
+                                            {labels.length > 0 && (
+                                                <>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuLabel>Labels</DropdownMenuLabel>
+                                                    {labels.map((label) => (
+                                                        <DropdownMenuCheckboxItem
+                                                            key={label}
+                                                            checked={labelFilter.includes(label)}
+                                                            onSelect={(event) => event.preventDefault()}
+                                                            onCheckedChange={(checked) =>
+                                                                setLabelFilter((current) =>
+                                                                    checked ? [...current, label] : current.filter((l) => l !== label),
+                                                                )
+                                                            }
+                                                        >
+                                                            {label}
+                                                        </DropdownMenuCheckboxItem>
+                                                    ))}
+                                                </>
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
+                            </div>
 
-                    <label className="flex items-center gap-2 border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#4b4642]">
-                        <input
-                            type="checkbox"
-                            checked={currentPageOnly}
-                            onChange={(event) => setCurrentPageOnly(event.target.checked)}
-                            className="size-4 accent-[#2563ff]"
-                        />
-                        Show comments on current page only
-                    </label>
+                            <label className="flex items-center gap-2 border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#4b4642]">
+                                <input
+                                    type="checkbox"
+                                    checked={currentPageOnly}
+                                    onChange={(event) => setCurrentPageOnly(event.target.checked)}
+                                    className="size-4 accent-[#2563ff]"
+                                />
+                                Show comments on current page only
+                            </label>
 
-                    <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-2">
-                        {threads.length === 0 ? (
-                            <EmptyState title="No comments yet" body="Switch to Comment mode and click anywhere on the page to leave feedback." />
-                        ) : visible.length === 0 ? (
-                            <EmptyState
-                                title="No comments match"
-                                body="Try other statuses or clear the filters."
-                                action={
-                                    <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-                                        Clear filters
-                                    </Button>
-                                }
-                            />
-                        ) : sort === 'page' ? (
-                            <PageGroups threads={visible} currentPath={currentPath} onSelect={onSelectThread} filtersActive={filtersActive} />
-                        ) : (
-                            <ul className="grid min-w-0 gap-1.5">
-                                {visible.map((thread) => (
-                                    <li key={thread.id}>
-                                        <ThreadCard thread={thread} onSelect={onSelectThread} />
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
+                            <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-2">
+                                {threads.length === 0 ? (
+                                    <EmptyState
+                                        title="No comments yet"
+                                        body="Switch to Comment mode and click anywhere on the page to leave feedback."
+                                    />
+                                ) : visible.length === 0 ? (
+                                    <EmptyState
+                                        title="No comments match"
+                                        body="Try other statuses or clear the filters."
+                                        action={
+                                            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                                                Clear filters
+                                            </Button>
+                                        }
+                                    />
+                                ) : sort === 'page' ? (
+                                    <PageGroups threads={visible} currentPath={currentPath} onSelect={onSelectThread} filtersActive={filtersActive} />
+                                ) : (
+                                    <ul className="grid min-w-0 gap-1.5">
+                                        {visible.map((thread) => (
+                                            <li key={thread.id}>
+                                                <ThreadCard thread={thread} onSelect={onSelectThread} />
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        </>
+                    )}
                 </>
             )}
         </aside>
@@ -384,12 +541,18 @@ function ThreadCard({ thread, onSelect }: { thread: ReviewThread; onSelect: (id:
             <NumberBadge thread={thread} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 text-[13px]">
+                    {thread.unread && <span className="size-2 shrink-0 rounded-full bg-[#ef4444]" aria-label="Unread" />}
                     <span className="truncate font-semibold text-[#242424]">{thread.creator.name}</span>
                     <span className="shrink-0 text-[#8a847e]">{shortDate(thread.createdAt)}</span>
                     {thread.visibility === 'team' && <TeamOnlyBadge />}
                     <DeviceIcon className="ml-auto size-3.5 shrink-0 text-[#a8a29e]" aria-label={deviceLabel(thread)} />
                 </span>
-                <span className="mt-0.5 line-clamp-3 text-[13px] leading-snug whitespace-pre-line text-[#3f3b37]">
+                <span
+                    className={cn(
+                        'mt-0.5 line-clamp-3 text-[13px] leading-snug whitespace-pre-line',
+                        thread.unread ? 'font-medium text-[#1f1d1b]' : 'text-[#3f3b37]',
+                    )}
+                >
                     {thread.firstComment?.body || thread.title || 'No comment text'}
                 </span>
                 {thread.replyCount > 0 && (
@@ -413,6 +576,7 @@ function ThreadDetail({
     assignees,
     availableLabels,
     mentionSuggestions,
+    ...rest
 }: ReviewSidebarProps & {
     thread: ReviewThread;
     position: number;
@@ -432,6 +596,15 @@ function ThreadDetail({
     const statusOptions = [thread.status, ...nextThreadStatuses(thread.status)];
     const DeviceIcon = deviceIcon(thread);
     const client = thread.anchor.client;
+
+    // Opening a thread marks it read for members.
+    const { onThreadsRead } = rest;
+    useEffect(() => {
+        if (isGuest || !thread.unread) return;
+        void postJson(route('review.comment-threads.read', thread.id)).then((ok) => {
+            if (ok) onThreadsRead([thread.id]);
+        });
+    }, [thread.id, thread.unread, isGuest, onThreadsRead]);
 
     useEffect(() => {
         function onKey(event: KeyboardEvent) {
@@ -714,6 +887,11 @@ function deviceLabel(thread: ReviewThread) {
     const device =
         thread.anchor.client?.device ?? (thread.anchor.viewport.width < 600 ? 'mobile' : thread.anchor.viewport.width < 1024 ? 'tablet' : 'desktop');
     return device.charAt(0).toUpperCase() + device.slice(1);
+}
+
+function latestActivity(thread: ReviewThread): string {
+    const last = thread.comments[thread.comments.length - 1];
+    return last?.createdAt ?? thread.updatedAt ?? thread.createdAt ?? '';
 }
 
 function shortDate(iso: string | null) {

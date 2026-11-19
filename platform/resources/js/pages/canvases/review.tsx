@@ -36,7 +36,7 @@ import {
     Tag,
     Type,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 interface CanvasReviewProps {
     canvas: CanvasReview;
@@ -120,6 +120,12 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const [liveStatus, setLiveStatus] = useState<string>(canvas.status);
     useEffect(() => setLiveThreads(canvas.review.threads), [canvas.review.threads]);
     useEffect(() => setLiveStatus(canvas.status), [canvas.status]);
+    const markThreadsReadLocally = useCallback((threadIds: string[] | 'all') => {
+        setLiveThreads((current) =>
+            current.map((thread) => (threadIds === 'all' || threadIds.includes(thread.id) ? { ...thread, unread: false } : thread)),
+        );
+    }, []);
+    const unreadCount = liveThreads.filter((thread) => thread.unread).length;
     const isFinished = liveStatus === 'review_finished';
     // The dialog unmounts when the review finishes (before its own close callback runs), so make sure it
     // is closed whenever the review is finished; otherwise it would pop open again after Reopen.
@@ -758,6 +764,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         assignees={canvas.review.assignees}
                         availableLabels={canvas.review.availableLabels}
                         mentionSuggestions={canvas.review.mentionSuggestions}
+                        canvasId={canvas.id}
+                        onThreadsRead={markThreadsReadLocally}
                     />
                 )}
                 <section className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white">
@@ -1077,6 +1085,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     >
                         <MessageSquare className="mr-2 size-4" />
                         {liveThreads.length} comments
+                        {unreadCount > 0 && <span className="ml-1.5 size-2 rounded-full bg-[#ef4444]" aria-label={`${unreadCount} unread`} />}
                     </Button>
                     <Button
                         type="button"

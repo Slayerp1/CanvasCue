@@ -21,6 +21,7 @@ use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Comments\Actions\DeleteComment;
+use App\Domain\Comments\Actions\MarkCommentThreadsRead;
 use App\Domain\Comments\Actions\UpdateComment;
 use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
@@ -35,12 +36,14 @@ use App\Http\Requests\Comments\UpdateCommentThreadTriageRequest;
 use App\Models\Canvas;
 use App\Models\Comment;
 use App\Models\CommentThread;
+use App\Models\CommentThreadRead;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -449,9 +452,41 @@ HTML;
             'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name']),
         ]);
 
+        $lastRead = CommentThreadRead::query()
+            ->where('user_id', $request->user()->id)
+            ->where('comment_thread_id', $commentThread->id)
+            ->value('last_read_at');
+
         return response()->json([
-            'thread' => $buildReviewSurfaceState->threadPayload($commentThread, $request->user(), ReviewAudience::Team),
+            'thread' => $buildReviewSurfaceState->threadPayload(
+                $commentThread,
+                $request->user(),
+                ReviewAudience::Team,
+                unread: $buildReviewSurfaceState->isUnread($commentThread, $request->user(), $lastRead ? Carbon::parse($lastRead) : null),
+            ),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Mark one thread as read for the current member (opening it in the sidebar).
+     */
+    public function markCommentThreadRead(Request $request, CommentThread $commentThread, MarkCommentThreadsRead $markRead): JsonResponse
+    {
+        Gate::authorize('view', $commentThread);
+        $markRead->handle($request->user(), [$commentThread->id]);
+
+        return response()->json(['read' => true]);
+    }
+
+    /**
+     * "Mark all as read" for every thread on a canvas the current member can view.
+     */
+    public function markCanvasThreadsRead(Request $request, Canvas $canvas, MarkCommentThreadsRead $markRead): JsonResponse
+    {
+        Gate::authorize('view', $canvas);
+        $markRead->handle($request->user(), $canvas->commentThreads()->pluck('id')->all());
+
+        return response()->json(['read' => true]);
     }
 
     public function storeCommentReply(

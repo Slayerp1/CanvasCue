@@ -66,6 +66,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('review/comment-threads/{commentThread:public_id}', [CanvasController::class, 'showCommentThread'])
             ->middleware('throttle:240,1')
             ->name('review.comment-threads.show');
+        Route::post('review/comment-threads/{commentThread:public_id}/read', [CanvasController::class, 'markCommentThreadRead'])
+            ->middleware('throttle:240,1')
+            ->name('review.comment-threads.read');
+        Route::post('canvases/{canvas:public_id}/review/read-all', [CanvasController::class, 'markCanvasThreadsRead'])
+            ->middleware('throttle:60,1')
+            ->name('canvases.review.read-all');
         Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
             ->name('review.comment-threads.comments.store');
         Route::patch('review/comments/{comment:public_id}', [CanvasController::class, 'updateComment'])
