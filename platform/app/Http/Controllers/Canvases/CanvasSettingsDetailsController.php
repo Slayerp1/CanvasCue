@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Canvases;
 
+use App\Domain\Canvases\Actions\UpdateCanvasDetails;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Http\Controllers\Controller;
@@ -40,8 +41,12 @@ class CanvasSettingsDetailsController extends Controller
         ]);
     }
 
-    public function update(Request $request, Canvas $canvas, WebsiteUrlSafety $websiteUrlSafety): JsonResponse
-    {
+    public function update(
+        Request $request,
+        Canvas $canvas,
+        WebsiteUrlSafety $websiteUrlSafety,
+        UpdateCanvasDetails $updateCanvasDetails,
+    ): JsonResponse {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
         $validated = $request->validate([
@@ -70,18 +75,13 @@ class CanvasSettingsDetailsController extends Controller
             ]);
         }
 
-        // Update Canvas Details
-        $canvas->update([
-            'title' => $validated['title'],
-            'source_url' => $safeUrl->original,
-            'normalized_url' => $safeUrl->normalized,
-            'created_by_user_id' => $owner->id,
-        ]);
-
-        // Update User Notification settings for the acting user on this canvas
-        CanvasUserNotification::updateOrCreate(
-            ['canvas_id' => $canvas->id, 'user_id' => $request->user()->id],
-            ['notification_preference' => $validated['notification_preference']]
+        $updateCanvasDetails->handle(
+            $canvas,
+            $request->user(),
+            $owner,
+            $validated['title'],
+            $safeUrl,
+            $validated['notification_preference'],
         );
 
         return response()->json([

@@ -1,4 +1,7 @@
 import AppLogoIcon from '@/components/app-logo-icon';
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { FinishReviewDialog } from '@/components/finish-review-dialog';
+import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -14,31 +17,37 @@ import {
     type ReviewThreadPriority,
     type ReviewThreadSort,
     type ReviewThreadStatus,
+    type ReviewVisibility,
     type ViewportPreset,
 } from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     CheckCircle2,
     ChevronDown,
     Download,
     Eye,
+    EyeOff,
     FilePlus2,
     LoaderCircle,
+    Lock,
     MessageSquare,
     MousePointer2,
     Paperclip,
     RefreshCw,
+    RotateCcw,
     Send,
     Smartphone,
     Smile,
     Tag,
     Type,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 interface CanvasReviewProps {
     canvas: CanvasReview;
+    isGuest?: boolean;
+    guestToken?: string | null;
 }
 
 type ReviewMode = 'browse' | 'comment';
@@ -51,10 +60,12 @@ type CommentThreadForm = {
     title: string;
     anchor: FormDataConvertible;
     canvas_version_id: string;
+    visibility: ReviewVisibility;
 };
 type ReplyForm = {
     [key: string]: FormDataConvertible;
     body: string;
+    visibility: ReviewVisibility;
 };
 type CommentEditForm = {
     [key: string]: FormDataConvertible;
@@ -82,6 +93,7 @@ type BridgePayload = {
     title?: unknown;
     viewport?: unknown;
     scroll?: unknown;
+    appliedWheel?: unknown;
     selection?: {
         rect: { x: number; y: number; width: number; height: number };
         text: string | null;
@@ -90,7 +102,7 @@ type BridgePayload = {
 };
 type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click';
 
-export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
+export default function CanvasReviewPage({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [viewport, setViewport] = useState<ViewportPreset>(
@@ -103,10 +115,24 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         title: '',
         anchor: null,
         canvas_version_id: canvas.currentVersion.id,
+        visibility: 'public',
     });
-    const finishForm = useForm();
+    const [finishDialogOpen, setFinishDialogOpen] = useState(false);
     const reopenForm = useForm();
-    const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() => initialBridgeState(canvas.review.target.iframe.src));
+    const { auth } = usePage<{ auth: { user: { public_id?: string; name?: string } | null } }>().props;
+    const currentUserId = auth.user?.public_id ?? null;
+    const [presentMembers, setPresentMembers] = useState<PresenceMember[]>([]);
+    const otherPresentMembers = useMemo(() => otherViewers(presentMembers, currentUserId), [presentMembers, currentUserId]);
+    const latestDecision = canvas.review.decisions[0] ?? null;
+    // Token guests cannot use member routes; public-project viewers without a token use the normal review URL.
+    const reviewUrl = isGuest && guestToken ? route('guest.canvases.show', { token: guestToken }) : route('canvases.review', canvas.id);
+    const [bridgeState, setBridgeState] = useState<ReviewTargetBridgeState>(() =>
+        canvas.review.target.proxy.preferred && canvas.review.target.proxy.src
+            ? { ...initialBridgeState(null), status: 'waiting', message: 'Waiting for the review proxy bridge.' }
+            : initialBridgeState(canvas.review.target.iframe.src),
+    );
+    const targetFrameRef = useRef<HTMLIFrameElement | null>(null);
+    const pendingWheelDelta = useRef({ x: 0, y: 0 });
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
     const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
     const isFinished = canvas.status === 'review_finished';
@@ -120,17 +146,46 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         [viewport],
     );
     const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
-    const frameSrc = canvas.review.target.iframe.src ?? canvas.review.target.proxy.src;
-    const frameSandbox = canvas.review.target.iframe.src ? canvas.review.target.iframe.sandbox : canvas.review.target.proxy.sandbox;
+    // ADR-007: the separate-origin proxy is "preferred" and serves both Browse and Comment mode
+    // (guests included). The legacy same-origin proxy is member-only and Comment-mode only.
+    const proxyPreferred = canvas.review.target.proxy.preferred === true;
+    const proxyOrigin = canvas.review.target.proxy.origin ?? null;
+    const proxyFrameSrc = isGuest && !proxyPreferred ? null : canvas.review.target.proxy.src;
+    const useProxyFrame = proxyFrameSrc !== null && (mode === 'comment' || proxyPreferred);
+    // Exact origin for postMessage in both directions; the legacy sandboxed proxy has an opaque ("null") origin.
+    const proxyMessageOrigin = proxyOrigin ?? 'null';
+    const proxyTargetOrigin = proxyOrigin ?? '*';
+    const frameSrc = useProxyFrame ? proxyFrameSrc : (canvas.review.target.iframe.src ?? proxyFrameSrc);
+    const frameUsesProxy = proxyFrameSrc !== null && frameSrc === proxyFrameSrc;
+    const frameSandbox = frameUsesProxy ? canvas.review.target.proxy.sandbox : canvas.review.target.iframe.sandbox;
     const canRenderTargetFrame = frameSrc !== null;
 
+    function toggleReviewMode() {
+        pendingWheelDelta.current = { x: 0, y: 0 };
+        setBridgeState({
+            status: 'waiting',
+            type: null,
+            path: null,
+            title: null,
+            viewport: null,
+            scroll: null,
+            message: 'Waiting for the target bridge.',
+        });
+        setMode(mode === 'browse' ? 'comment' : 'browse');
+    }
+
     useEffect(() => {
-        if (typeof window === 'undefined') return;
+        if (typeof window === 'undefined' || isGuest) return;
 
         const echo = window.Echo;
         if (!echo) return;
 
-        const channel = echo.private(`canvas.${canvas.id}`);
+        const channel = echo.join(`canvas.${canvas.id}`);
+
+        channel
+            .here((members: PresenceMember[]) => setPresentMembers(members))
+            .joining((member: PresenceMember) => setPresentMembers((current) => [...current.filter((m) => m.id !== member.id), member]))
+            .leaving((member: PresenceMember) => setPresentMembers((current) => current.filter((m) => m.id !== member.id)));
 
         const reloadData = () => {
             router.reload({ only: ['canvas'] });
@@ -143,12 +198,44 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             .listen('CommentThreadTriageUpdated', reloadData)
             .listen('CommentCreated', reloadData)
             .listen('CommentUpdated', reloadData)
-            .listen('CommentDeleted', reloadData);
+            .listen('CommentDeleted', reloadData)
+            .listen('ReviewFinished', reloadData)
+            .listen('ReviewReopened', reloadData);
+
+        let hasSubscribed = false;
+        let needsResync = false;
+        const markDisconnected = () => {
+            needsResync = true;
+        };
+        const resyncIfNeeded = () => {
+            if (!needsResync) return;
+
+            needsResync = false;
+            reloadData();
+        };
+
+        channel.subscribed(() => {
+            if (hasSubscribed) {
+                needsResync = true;
+                resyncIfNeeded();
+            }
+
+            hasSubscribed = true;
+        });
+        const clearPresenceOnDisconnect = () => {
+            markDisconnected();
+            setPresentMembers([]);
+        };
+        window.addEventListener('offline', clearPresenceOnDisconnect);
+        window.addEventListener('online', resyncIfNeeded);
 
         return () => {
+            window.removeEventListener('offline', clearPresenceOnDisconnect);
+            setPresentMembers([]);
+            window.removeEventListener('online', resyncIfNeeded);
             echo.leave(`canvas.${canvas.id}`);
         };
-    }, [canvas.id]);
+    }, [canvas.id, isGuest]);
 
     useEffect(() => {
         if (canvas.review.highlightedThreadId) {
@@ -158,7 +245,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
     }, [canvas.review.highlightedThreadId]);
 
     useEffect(() => {
-        const expectedOrigin = expectedBridgeOrigin(frameSrc);
+        const expectedOrigin = frameUsesProxy ? proxyMessageOrigin : expectedBridgeOrigin(frameSrc);
 
         if (!expectedOrigin) {
             setBridgeState(initialBridgeState(frameSrc));
@@ -220,8 +307,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 
                 // If we didn't get a valid rect from bridge (fallback), use raw coords roughly, or just center of iframe
                 const rect = selection.rect;
-                let x = rect.width ? (rect.x + rect.width / 2) / iframeRect.width : 0.5;
-                let y = rect.height ? (rect.y + rect.height / 2) / iframeRect.height : 0.5;
+                const selectionScroll = parsed.scroll ?? bridgeState.scroll ?? { x: 0, y: 0 };
+                const x = rect.width ? (rect.x - selectionScroll.x + rect.width / 2) / iframeRect.width : 0.5;
+                const y = rect.height ? (rect.y - selectionScroll.y + rect.height / 2) / iframeRect.height : 0.5;
 
                 const nextDraftAnchor = {
                     normalized: { x: clamp(x, 0, 1), y: clamp(y, 0, 1) },
@@ -243,6 +331,36 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 setActiveThreadId(canvas.review.highlightedThreadId);
                 commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
                 return; // don't update general bridge state for a click
+            }
+
+            if (parsed.type === 'target:scroll' && parsed.appliedWheel) {
+                pendingWheelDelta.current = { x: 0, y: 0 };
+            }
+
+            if (parsed.type === 'target:ready' && iframe.contentWindow) {
+                iframe.contentWindow.postMessage(
+                    {
+                        channel: 'canvascue.parent',
+                        version: 1,
+                        type: 'mode:change',
+                        payload: { mode },
+                    },
+                    frameUsesProxy ? proxyTargetOrigin : expectedOrigin,
+                );
+
+                const pendingWheel = pendingWheelDelta.current;
+                if (pendingWheel.x !== 0 || pendingWheel.y !== 0) {
+                    pendingWheelDelta.current = { x: 0, y: 0 };
+                    iframe.contentWindow.postMessage(
+                        {
+                            channel: 'canvascue.parent',
+                            version: 1,
+                            type: 'scroll:by',
+                            payload: pendingWheel,
+                        },
+                        frameUsesProxy ? proxyTargetOrigin : expectedOrigin,
+                    );
+                }
             }
 
             setBridgeState((current) => {
@@ -272,7 +390,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         window.addEventListener('message', handleMessage);
 
         return () => window.removeEventListener('message', handleMessage);
-    }, [frameSrc, mode, canRenderTargetFrame]);
+    }, [frameSrc, mode, canRenderTargetFrame, frameUsesProxy]);
 
     // Sync mode with iframe
     useEffect(() => {
@@ -284,10 +402,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     type: 'mode:change',
                     payload: { mode },
                 },
-                '*',
+                frameUsesProxy ? proxyTargetOrigin : '*',
             );
         }
-    }, [mode]);
+    }, [mode, frameUsesProxy, proxyTargetOrigin]);
 
     function captureDraftAnchor(event: React.MouseEvent<HTMLDivElement>) {
         if (mode !== 'comment' || !canRenderTargetFrame) {
@@ -326,28 +444,60 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             return;
         }
 
-        const iframe = event.currentTarget.parentElement?.querySelector('iframe');
-        const targetOrigin = expectedBridgeOrigin(frameSrc);
+        const iframe = targetFrameRef.current;
+        const targetOrigin = frameUsesProxy ? proxyTargetOrigin : expectedBridgeOrigin(frameSrc);
 
-        if (!(iframe instanceof HTMLIFrameElement) || !iframe.contentWindow || !targetOrigin) {
+        if (!(iframe instanceof HTMLIFrameElement) || !iframe.contentWindow) {
             return;
         }
 
-        event.preventDefault();
-        iframe.contentWindow.postMessage(
-            {
-                channel: 'canvascue.parent',
-                version: 1,
-                type: 'scroll:by',
-                payload: { x: event.deltaX, y: event.deltaY },
-            },
-            targetOrigin,
-        );
+        if (frameUsesProxy && bridgeState.status !== 'connected') {
+            event.preventDefault();
+            pendingWheelDelta.current = {
+                x: clamp(pendingWheelDelta.current.x + event.deltaX, -4000, 4000),
+                y: clamp(pendingWheelDelta.current.y + event.deltaY, -4000, 4000),
+            };
+            iframe.contentWindow.postMessage(
+                {
+                    channel: 'canvascue.parent',
+                    version: 1,
+                    type: 'scroll:by',
+                    payload: pendingWheelDelta.current,
+                },
+                frameUsesProxy ? proxyTargetOrigin : '*',
+            );
+            return;
+        }
+
+        if (targetOrigin && bridgeState.status === 'connected') {
+            event.preventDefault();
+            iframe.contentWindow.postMessage(
+                {
+                    channel: 'canvascue.parent',
+                    version: 1,
+                    type: 'scroll:by',
+                    payload: { x: event.deltaX, y: event.deltaY },
+                },
+                targetOrigin,
+            );
+            return;
+        }
+
+        // A cross-origin iframe cannot be scrolled programmatically unless it
+        // implements the target bridge. Briefly expose the native iframe so
+        // the remaining wheel/trackpad gesture reaches its own scroll area.
+        const overlay = event.currentTarget;
+        overlay.style.pointerEvents = 'none';
+        window.setTimeout(() => {
+            if (overlay.isConnected) {
+                overlay.style.pointerEvents = 'auto';
+            }
+        }, 750);
     }
 
     function initializeTargetBridge(event: React.SyntheticEvent<HTMLIFrameElement>) {
         const iframe = event.currentTarget;
-        const targetOrigin = expectedBridgeOrigin(frameSrc);
+        const targetOrigin = frameUsesProxy ? proxyTargetOrigin : expectedBridgeOrigin(frameSrc);
 
         if (!targetOrigin || !iframe.contentWindow) {
             return;
@@ -362,6 +512,28 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             },
             targetOrigin,
         );
+        iframe.contentWindow.postMessage(
+            {
+                channel: 'canvascue.parent',
+                version: 1,
+                type: 'mode:change',
+                payload: { mode },
+            },
+            targetOrigin,
+        );
+
+        const pendingWheel = pendingWheelDelta.current;
+        if (pendingWheel.x !== 0 || pendingWheel.y !== 0) {
+            iframe.contentWindow.postMessage(
+                {
+                    channel: 'canvascue.parent',
+                    version: 1,
+                    type: 'scroll:by',
+                    payload: pendingWheel,
+                },
+                targetOrigin,
+            );
+        }
     }
 
     function submitCommentThread(event: React.FormEvent<HTMLFormElement>) {
@@ -373,7 +545,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
         }
 
         commentThreadForm.setData('anchor', draftAnchorToFormPayload(draftAnchor));
-        commentThreadForm.post(route('canvases.review.comment-threads.store', canvas.id), {
+        const storeThreadUrl =
+            isGuest && guestToken
+                ? route('guest.canvases.comment-threads.store', { token: guestToken })
+                : route('canvases.review.comment-threads.store', canvas.id);
+
+        commentThreadForm.post(storeThreadUrl, {
             preserveScroll: true,
             onSuccess: () => {
                 setDraftAnchor(null);
@@ -390,7 +567,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
             <header className="sr-only">
                 <div className="min-w-0">
                     <div className="text-muted-foreground truncate text-xs">
-                        {canvas.workspace.name} / {canvas.project.name}
+                        {canvas.workspace.name}
+                        {canvas.project ? ` / ${canvas.project.name}` : ''}
                     </div>
                     <h1 className="truncate text-base font-semibold">{canvas.title}</h1>
                 </div>
@@ -411,12 +589,16 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             Refresh fixture iframe
                         </Button>
                     )}
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={route('canvases.show', canvas.id)}>Canvas details</Link>
-                    </Button>
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={route('dashboard')}>Dashboard</Link>
-                    </Button>
+                    {!isGuest && (
+                        <>
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={route('canvases.show', canvas.id)}>Canvas details</Link>
+                            </Button>
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={route('dashboard')}>Dashboard</Link>
+                            </Button>
+                        </>
+                    )}
                 </div>
             </header>
 
@@ -461,6 +643,8 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                 <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
                                     {canRenderTargetFrame ? (
                                         <iframe
+                                            ref={targetFrameRef}
+                                            key={frameUsesProxy ? 'proxy-frame' : 'direct-frame'}
                                             data-testid="fixture-frame"
                                             title={`${canvas.title} review preview`}
                                             src={frameSrc ?? undefined}
@@ -546,11 +730,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                 <div
                                                     key={thread.id}
                                                     className="pointer-events-auto absolute"
+                                                    onWheel={forwardTargetWheel}
                                                     style={{
                                                         ...pinPosition(
                                                             thread,
-                                                            mode === 'comment' ? thread.anchor.scroll : bridgeState.scroll,
-                                                            viewport,
+                                                            mode === 'comment' ? bridgeState.scroll : thread.anchor.scroll,
+                                                            bridgeState.viewport ?? viewport,
                                                         ),
                                                     }}
                                                 >
@@ -583,7 +768,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                     availableLabels={canvas.review.availableLabels}
                                                                     currentPath={bridgeState.path}
                                                                     mentionSuggestions={canvas.review.mentionSuggestions}
-                                                                    canvasId={canvas.id}
+                                                                    reviewUrl={reviewUrl}
+                                                                    guestToken={isGuest ? guestToken : null}
+                                                                    isGuest={isGuest}
                                                                 />
                                                             </div>
                                                         </div>
@@ -601,8 +788,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             onWheel={forwardTargetWheel}
                                             style={{
                                                 cursor: 'auto',
-                                                // Native target scrolling must never be blocked by the comment layer.
-                                                pointerEvents: 'none',
+                                                pointerEvents: bridgeState.status === 'connected' ? 'none' : 'auto',
                                             }}
                                         >
                                             <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
@@ -610,7 +796,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             </div>
                                             {draftAnchor && (
                                                 <div
-                                                    className="absolute z-40"
+                                                    className="pointer-events-auto absolute z-40"
                                                     style={{
                                                         left: `${draftAnchor.normalized.x * 100}%`,
                                                         top: `${draftAnchor.normalized.y * 100}%`,
@@ -618,7 +804,15 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                     onClick={(e) => e.stopPropagation()}
                                                 >
                                                     <div className="bg-primary ring-background absolute size-5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4" />
-                                                    <div className="absolute top-[-20px] left-6 w-[340px] overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
+                                                    <div
+                                                        className="absolute w-[min(340px,calc(100vw-3rem))] overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)]"
+                                                        style={{
+                                                            left: draftAnchor.normalized.x > 0.72 ? 'auto' : '1.5rem',
+                                                            right: draftAnchor.normalized.x > 0.72 ? '1.5rem' : 'auto',
+                                                            top: draftAnchor.normalized.y > 0.65 ? 'auto' : '-20px',
+                                                            bottom: draftAnchor.normalized.y > 0.65 ? '1.5rem' : 'auto',
+                                                        }}
+                                                    >
                                                         <form data-testid="draft-anchor-form" onSubmit={submitCommentThread}>
                                                             <div className="border-b border-[#f1f1f1] bg-[#fdfdfd] p-1.5">
                                                                 <Button
@@ -659,7 +853,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                                                     <div className="flex gap-4 px-2">
                                                                         <Tag className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
                                                                         <Smile className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
-                                                                        <Eye className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
+                                                                        {!isGuest && (
+                                                                            <TeamOnlyToggle
+                                                                                value={commentThreadForm.data.visibility}
+                                                                                onChange={(next) => commentThreadForm.setData('visibility', next)}
+                                                                            />
+                                                                        )}
                                                                         <Paperclip className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
                                                                     </div>
                                                                     {commentThreadForm.data.body.trim().length > 0 && (
@@ -685,63 +884,6 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             )}
                                         </div>
                                     )}
-
-                                    {/* Thread Pins */}
-                                    {canRenderTargetFrame && (
-                                        <div
-                                            className="pointer-events-none absolute inset-0 z-20"
-                                            style={{ cursor: mode === 'comment' ? 'crosshair' : 'auto' }}
-                                        >
-                                            {canvas.review.threads.map((thread, i) => (
-                                                <div
-                                                    key={thread.id}
-                                                    className="pointer-events-auto absolute"
-                                                    style={{
-                                                        ...pinPosition(
-                                                            thread,
-                                                            mode === 'comment' ? thread.anchor.scroll : bridgeState.scroll,
-                                                            viewport,
-                                                        ),
-                                                    }}
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`View thread ${i + 1}`}
-                                                        aria-expanded={activeThreadId === thread.id}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
-                                                            setDraftAnchor(null);
-                                                        }}
-                                                        className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110 ${
-                                                            activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id
-                                                                ? 'bg-[#2563ff] ring-4 ring-white'
-                                                                : thread.status === 'resolved'
-                                                                  ? 'bg-[#10b981] opacity-80 ring-2 ring-white/50'
-                                                                  : 'bg-[#2563ff] ring-2 ring-white/80'
-                                                        }`}
-                                                    >
-                                                        {i + 1}
-                                                    </button>
-
-                                                    {activeThreadId === thread.id && (
-                                                        <div className="animate-in fade-in zoom-in-95 absolute top-[16px] left-[-170px] z-50 w-[340px] duration-100">
-                                                            <div className="overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white text-left shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
-                                                                <ReviewThreadCard
-                                                                    thread={thread}
-                                                                    assignees={canvas.review.assignees}
-                                                                    availableLabels={canvas.review.availableLabels}
-                                                                    currentPath={bridgeState.path}
-                                                                    mentionSuggestions={canvas.review.mentionSuggestions}
-                                                                    canvasId={canvas.id}
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
                                 </div>
                             </div>
                         </div>
@@ -749,7 +891,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </section>
 
                 <aside
-                    className={`absolute bottom-20 left-4 z-30 flex max-h-[400px] w-[320px] flex-col overflow-hidden rounded-xl border border-[#dedbd5] bg-white shadow-xl transition-all ${
+                    className={`absolute bottom-28 left-4 z-30 flex max-h-[400px] w-[calc(100vw-2rem)] max-w-[320px] flex-col overflow-hidden rounded-xl border border-[#dedbd5] bg-white shadow-xl transition-all sm:bottom-20 ${
                         commentsOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
                     }`}
                 >
@@ -762,7 +904,7 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             </Button>
                         </div>
                         <ThreadFilterBar
-                            canvasId={canvas.id}
+                            reviewUrl={reviewUrl}
                             activeFilter={canvas.review.threadFilter}
                             activeSort={canvas.review.threadSort}
                             counts={canvas.review.counts}
@@ -795,7 +937,10 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                                             {i + 1}
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                            <div className="truncate font-medium text-[#242424]">{thread.title || 'Untitled thread'}</div>
+                                            <div className="flex items-center gap-1.5 font-medium text-[#242424]">
+                                                <span className="truncate">{thread.title || 'Untitled thread'}</span>
+                                                {thread.visibility === 'team' && <TeamOnlyBadge />}
+                                            </div>
                                             <div className="text-muted-foreground mt-0.5 truncate text-xs">
                                                 {thread.firstComment?.body || 'No comments'}
                                             </div>
@@ -808,9 +953,9 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                 </aside>
             </main>
 
-            <footer className="fixed right-0 bottom-0 left-0 z-30 flex h-[60px] items-center justify-between border-t border-[#dfdcda] bg-white px-4 shadow-sm">
-                <div className="flex items-center gap-2">
-                    <span className="mr-1 grid size-8 place-items-center rounded-full">
+            <footer className="fixed right-0 bottom-0 left-0 z-30 grid min-h-[104px] grid-cols-2 items-center gap-2 border-t border-[#dfdcda] bg-white px-2 py-2 shadow-sm sm:flex sm:h-[60px] sm:min-h-0 sm:justify-between sm:px-4 sm:py-0">
+                <div className="flex min-w-0 items-center gap-2">
+                    <span className="mr-1 hidden size-8 place-items-center rounded-full sm:grid">
                         <AppLogoIcon className="size-6" />
                     </span>
                     <Button
@@ -825,61 +970,70 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                     <Button
                         type="button"
                         variant="outline"
-                        className="grid h-9 w-9 place-items-center rounded-md border-gray-200 bg-white p-0 text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                        className="hidden h-9 w-9 place-items-center rounded-md border-gray-200 bg-white p-0 text-gray-700 hover:bg-gray-50 hover:text-gray-900 sm:grid"
                         aria-label="Mobile preview"
                     >
                         <Smartphone className="size-4" />
                     </Button>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
-                            >
-                                Version {canvas.currentVersion.versionNumber}
-                                <ChevronDown className="ml-2 size-4" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-[200px]">
-                            {canvas.versions.map((v) => (
-                                <DropdownMenuItem asChild key={v.id}>
+                    {isGuest ? (
+                        <span className="hidden h-9 items-center rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-700 sm:inline-flex">
+                            Version {canvas.currentVersion.versionNumber}
+                        </span>
+                    ) : (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    className="hidden h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 sm:inline-flex"
+                                >
+                                    Version {canvas.currentVersion.versionNumber}
+                                    <ChevronDown className="ml-2 size-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start" className="w-[200px]">
+                                {canvas.versions.map((v) => (
+                                    <DropdownMenuItem asChild key={v.id}>
+                                        <Link
+                                            href={route('canvases.review', { canvas: canvas.id, version: v.versionNumber })}
+                                            className="flex w-full cursor-pointer items-center justify-between"
+                                        >
+                                            <span>Version {v.versionNumber}</span>
+                                            {v.id === canvas.currentVersion.id && <CheckCircle2 className="size-4 text-[#16b980]" />}
+                                        </Link>
+                                    </DropdownMenuItem>
+                                ))}
+                                <div className="my-1 h-px bg-gray-100" />
+                                <DropdownMenuItem asChild>
                                     <Link
-                                        href={route('canvases.review', { canvas: canvas.id, version_id: v.id })}
-                                        className="flex w-full cursor-pointer items-center justify-between"
+                                        href={route('canvases.compare', canvas.id)}
+                                        className="flex w-full cursor-pointer items-center text-[#2563ff]"
                                     >
-                                        <span>Version {v.versionNumber}</span>
-                                        {v.id === canvas.currentVersion.id && <CheckCircle2 className="size-4 text-[#16b980]" />}
+                                        <Eye className="mr-2 size-4" />
+                                        Compare versions
                                     </Link>
                                 </DropdownMenuItem>
-                            ))}
-                            <div className="my-1 h-px bg-gray-100" />
-                            <DropdownMenuItem asChild>
-                                <Link href={route('canvases.compare', canvas.id)} className="flex w-full cursor-pointer items-center text-[#2563ff]">
-                                    <Eye className="mr-2 size-4" />
-                                    Compare versions
-                                </Link>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                                <button
-                                    type="button"
-                                    className="flex w-full cursor-pointer items-center text-[#2563ff]"
-                                    onClick={() => router.post(route('canvases.versions.store', canvas.id))}
-                                >
-                                    <FilePlus2 className="mr-2 size-4" />
-                                    New version
-                                </button>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                <DropdownMenuItem asChild>
+                                    <button
+                                        type="button"
+                                        className="flex w-full cursor-pointer items-center text-[#2563ff]"
+                                        onClick={() => router.post(route('canvases.versions.store', canvas.id))}
+                                    >
+                                        <FilePlus2 className="mr-2 size-4" />
+                                        New version
+                                    </button>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
                 </div>
 
-                <div className="absolute left-1/2 flex -translate-x-1/2 items-center gap-3 text-sm font-semibold">
-                    <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#7b7671]'}>Browse</span>
+                <div className="order-first col-span-2 flex items-center justify-center gap-3 text-sm font-semibold sm:absolute sm:left-1/2 sm:order-none sm:-translate-x-1/2">
+                    <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#6f6964]'}>Browse</span>
                     <button
                         type="button"
-                        onClick={() => setMode(mode === 'browse' ? 'comment' : 'browse')}
-                        className="relative h-8 w-14 rounded-full bg-[#2563ff] p-1 transition"
+                        onClick={toggleReviewMode}
+                        className="relative h-8 w-14 rounded-full bg-[#2563ff] p-1 transition focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2 focus-visible:outline-none"
                         aria-label="Toggle browse and comment mode"
                     >
                         <span
@@ -888,15 +1042,15 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             }`}
                         />
                     </button>
-                    <span className={mode === 'comment' ? 'text-[#2563ff]' : 'text-[#7b7671]'}>Comment</span>
+                    <span className={mode === 'comment' ? 'text-[#2563ff]' : 'text-[#6f6964]'}>Comment</span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center justify-end gap-2">
                     {canvas.review.capabilities.refreshFixtureIframe && (
                         <Button
                             type="button"
                             variant="outline"
-                            className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
+                            className="hidden h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900 sm:inline-flex"
                             disabled={fixtureRefreshForm.processing}
                             onClick={() =>
                                 fixtureRefreshForm.post(route('canvases.review.fixture-iframe.refresh', canvas.id), {
@@ -912,82 +1066,105 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
                             Refresh fixture iframe
                         </Button>
                     )}
-                    {canvas.review.capabilities.refreshPublicIframe && (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            className="h-9 rounded-md border-gray-200 bg-white px-3 text-sm text-gray-700 hover:bg-gray-50 hover:text-gray-900"
-                            disabled={publicIframeRefreshForm.processing}
-                            onClick={() =>
-                                publicIframeRefreshForm.post(route('canvases.review.public-iframe.refresh', canvas.id), {
-                                    preserveScroll: true,
-                                })
+
+                    {isFinished && latestDecision && (
+                        <span
+                            className={
+                                latestDecision.outcome === 'approved'
+                                    ? 'hidden items-center gap-1.5 rounded-full bg-[#ecfdf5] px-2.5 py-1 text-sm font-medium whitespace-nowrap text-[#087f5b] xl:inline-flex'
+                                    : 'hidden items-center gap-1.5 rounded-full bg-[#fffbeb] px-2.5 py-1 text-sm font-medium whitespace-nowrap text-[#b45309] xl:inline-flex'
                             }
+                            title={`${latestDecision.outcome === 'approved' ? 'Approved' : 'Changes requested'} by ${latestDecision.actorName}${latestDecision.note ? `: ${latestDecision.note}` : ''}`}
                         >
-                            {publicIframeRefreshForm.processing ? (
-                                <LoaderCircle className="mr-2 size-4 animate-spin" />
-                            ) : (
-                                <RefreshCw className="mr-2 size-4" />
-                            )}
-                            Check preview
-                        </Button>
+                            {latestDecision.outcome === 'approved' ? <CheckCircle2 className="size-4" /> : <RotateCcw className="size-4" />}
+                            {latestDecision.outcome === 'approved' ? 'Approved' : 'Changes requested'}
+                        </span>
                     )}
+
                     {isFinished ? (
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                reopenForm.post(route('canvases.review.reopen', canvas.id));
-                            }}
-                        >
-                            <Button
-                                type="submit"
-                                className="h-9 rounded-md bg-[#2563ff] px-3 text-sm font-medium text-white hover:bg-[#1a4bce]"
-                                disabled={reopenForm.processing}
+                        isGuest ? (
+                            <span className="inline-flex h-9 items-center rounded-md border border-gray-200 bg-gray-50 px-3 text-sm text-[#64748b]">
+                                Review finished
+                            </span>
+                        ) : (
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+                                    reopenForm.post(route('canvases.review.reopen', canvas.id));
+                                }}
                             >
-                                Reopen review
-                            </Button>
-                        </form>
+                                <Button
+                                    type="submit"
+                                    className="h-9 rounded-md bg-[#2563ff] px-3 text-sm font-medium text-white hover:bg-[#1a4bce]"
+                                    disabled={reopenForm.processing}
+                                >
+                                    Reopen review
+                                </Button>
+                            </form>
+                        )
                     ) : (
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                finishForm.post(route('canvases.review.finish', canvas.id));
-                            }}
-                        >
+                        <>
                             <Button
-                                type="submit"
-                                className="h-9 rounded-md bg-[#16b980] px-3 text-sm font-medium text-white hover:bg-[#10a773]"
-                                disabled={finishForm.processing}
+                                type="button"
+                                onClick={() => setFinishDialogOpen(true)}
+                                disabled={canvas.status !== 'active'}
+                                title={canvas.status !== 'active' ? 'Only active canvases can be finished.' : undefined}
+                                className="h-9 rounded-md bg-[#087f5b] px-3 text-sm font-medium text-white hover:bg-[#066c4d]"
                             >
                                 <CheckCircle2 className="mr-2 size-4" />
                                 Finish review
                             </Button>
-                        </form>
+                            <FinishReviewDialog
+                                open={finishDialogOpen}
+                                onOpenChange={setFinishDialogOpen}
+                                finishUrl={
+                                    isGuest && guestToken
+                                        ? route('guest.canvases.finish-review', { token: guestToken })
+                                        : route('canvases.review.finish', canvas.id)
+                                }
+                                canvasVersionId={canvas.currentVersion.id}
+                                versionNumber={canvas.currentVersion.versionNumber}
+                            />
+                        </>
                     )}
 
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-9 w-9 text-[#64748b]">
-                                <Download className="size-5" />
-                                <span className="sr-only">Export</span>
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem asChild>
-                                <a href={route('canvases.export.csv', canvas.id)} className="w-full cursor-pointer">
-                                    Export to CSV
-                                </a>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem asChild>
-                                <a href={route('canvases.export.pdf', canvas.id)} className="w-full cursor-pointer">
-                                    Export to PDF
-                                </a>
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    {!isGuest && (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="hidden h-9 w-9 text-[#64748b] sm:inline-flex">
+                                    <Download className="size-5" />
+                                    <span className="sr-only">Export</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem asChild>
+                                    <a href={route('canvases.export.csv', canvas.id)} className="w-full cursor-pointer">
+                                        Export to CSV
+                                    </a>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                    <a href={route('canvases.export.pdf', canvas.id)} className="w-full cursor-pointer">
+                                        Export to PDF
+                                    </a>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    )}
 
-                    <ShareModal canvas={canvas} />
-                    <div className="ml-1 grid size-8 place-items-center rounded-full bg-[#4354c8] text-xs font-semibold text-white">CA</div>
+                    <PresenceAvatars members={otherPresentMembers} />
+                    {!isGuest && (
+                        <div className="hidden sm:block">
+                            <ShareModal canvas={canvas} />
+                        </div>
+                    )}
+                    {auth.user?.name && (
+                        <div
+                            className="ml-1 hidden size-8 place-items-center rounded-full bg-[#4354c8] text-xs font-semibold text-white sm:grid"
+                            title={`Signed in as ${auth.user.name}`}
+                        >
+                            {initials(auth.user.name)}
+                        </div>
+                    )}
                 </div>
             </footer>
         </div>
@@ -995,12 +1172,12 @@ export default function CanvasReviewPage({ canvas }: CanvasReviewProps) {
 }
 
 function ThreadFilterBar({
-    canvasId,
+    reviewUrl,
     activeFilter,
     activeSort,
     counts,
 }: {
-    canvasId: string;
+    reviewUrl: string;
     activeFilter: ReviewThreadFilter;
     activeSort: ReviewThreadSort;
     counts: CanvasReview['review']['counts'];
@@ -1024,7 +1201,7 @@ function ThreadFilterBar({
                 {filters.map((filter) => (
                     <Link
                         key={filter.id}
-                        href={route('canvases.review', canvasId)}
+                        href={reviewUrl}
                         data={{
                             ...(filter.id === 'all' ? {} : { thread_filter: filter.id }),
                             ...(activeSort === 'latest' ? {} : { thread_sort: activeSort }),
@@ -1045,7 +1222,7 @@ function ThreadFilterBar({
                 {sorts.map((sort) => (
                     <Link
                         key={sort.id}
-                        href={route('canvases.review', canvasId)}
+                        href={reviewUrl}
                         data={{
                             ...(activeFilter === 'all' ? {} : { thread_filter: activeFilter }),
                             ...(sort.id === 'latest' ? {} : { thread_sort: sort.id }),
@@ -1071,16 +1248,21 @@ function ReviewThreadCard({
     availableLabels,
     currentPath,
     mentionSuggestions,
-    canvasId,
+    reviewUrl,
+    guestToken,
+    isGuest,
 }: {
     thread: ReviewThread;
     assignees: ReviewAssignee[];
     availableLabels: Array<{ id: string; name: string; color: string | null }>;
     currentPath: string | null;
     mentionSuggestions: ReviewMentionSuggestion[];
-    canvasId: string;
+    reviewUrl: string;
+    guestToken: string | null;
+    isGuest: boolean;
 }) {
-    const replyForm = useForm<ReplyForm>({ body: '' });
+    const isTeamThread = thread.visibility === 'team';
+    const replyForm = useForm<ReplyForm>({ body: '', visibility: isTeamThread ? 'team' : 'public' });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
     const triageForm = useForm<ThreadTriageForm>({
         assigned_to_user_id: thread.assignee ? String(thread.assignee.id) : '',
@@ -1092,9 +1274,13 @@ function ReviewThreadCard({
     function submitReply(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        replyForm.post(route('review.comment-threads.comments.store', thread.id), {
+        const storeReplyUrl = guestToken
+            ? route('guest.canvases.comment-replies.store', { token: guestToken, thread: thread.id })
+            : route('review.comment-threads.comments.store', thread.id);
+
+        replyForm.post(storeReplyUrl, {
             preserveScroll: true,
-            onSuccess: () => replyForm.reset(),
+            onSuccess: () => replyForm.reset('body'),
         });
     }
 
@@ -1125,19 +1311,17 @@ function ReviewThreadCard({
         <article id={`thread-${thread.id}`} className="flex flex-col bg-white p-4">
             <div className="flex items-start justify-between gap-3">
                 <div>
-                    <h4 className="text-sm font-medium">{thread.title ?? 'Untitled thread'}</h4>
+                    <h4 className="flex items-center gap-1.5 text-sm font-medium">
+                        {thread.title ?? 'Untitled thread'}
+                        {isTeamThread && <TeamOnlyBadge />}
+                    </h4>
                     <p className="text-muted-foreground mt-1 text-xs">
                         {thread.creator.name} · {threadStatusLabel(thread.status)} · {priorityLabel(thread.priority)}
                     </p>
                 </div>
                 <div className="flex flex-col items-end gap-2">
                     <span className={threadStatusBadgeClass(thread.status)}>{threadStatusLabel(thread.status)}</span>
-                    <Link
-                        href={route('canvases.review', canvasId)}
-                        data={{ thread: thread.id }}
-                        preserveScroll
-                        className="text-xs font-medium text-[#2563ff] hover:underline"
-                    >
+                    <Link href={reviewUrl} data={{ thread: thread.id }} preserveScroll className="text-xs font-medium text-[#2563ff] hover:underline">
                         Deep link
                     </Link>
                 </div>
@@ -1174,11 +1358,11 @@ function ReviewThreadCard({
                 {thread.comments.length === 0 ? (
                     <p className="text-muted-foreground text-sm">No visible comments yet.</p>
                 ) : (
-                    thread.comments.map((comment) => <ReviewCommentItem key={comment.id} comment={comment} />)
+                    thread.comments.map((comment) => <ReviewCommentItem key={comment.id} comment={comment} guestToken={guestToken} />)
                 )}
             </div>
 
-            {nextStatuses.length > 0 && (
+            {!isGuest && nextStatuses.length > 0 && (
                 <div className="mt-4">
                     <div className="text-muted-foreground text-xs font-medium">Move status</div>
                     <div className="mt-2 flex flex-wrap gap-2">
@@ -1200,73 +1384,75 @@ function ReviewThreadCard({
                 </div>
             )}
 
-            <form className="mt-4 grid gap-2" onSubmit={submitTriage}>
-                <div className="grid gap-2 sm:grid-cols-2">
-                    <label className="grid gap-1 text-xs font-medium">
-                        Assignee
-                        <select
-                            value={triageForm.data.assigned_to_user_id}
-                            onChange={(event) => triageForm.setData('assigned_to_user_id', event.target.value)}
-                            className="border-input bg-background rounded-md border px-2 py-2 text-sm"
-                        >
-                            <option value="">Unassigned</option>
-                            {assignees.map((assignee) => (
-                                <option key={assignee.id} value={String(assignee.id)}>
-                                    {assignee.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <label className="grid gap-1 text-xs font-medium">
-                        Priority
-                        <select
-                            value={triageForm.data.priority}
-                            onChange={(event) => triageForm.setData('priority', event.target.value as ReviewThreadPriority)}
-                            className="border-input bg-background rounded-md border px-2 py-2 text-sm"
-                        >
-                            {(['low', 'normal', 'high', 'urgent'] satisfies ReviewThreadPriority[]).map((priority) => (
-                                <option key={priority} value={priority}>
-                                    {priorityLabel(priority)}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
-                    <label className="grid gap-1 text-xs font-medium sm:col-span-2">
-                        Labels
-                        <input
-                            value={triageForm.data.labels}
-                            onChange={(event) => triageForm.setData('labels', event.target.value)}
-                            placeholder="design, copy, bug"
-                            list={'labels-' + thread.id}
-                            className="border-input bg-background rounded-md border px-2 py-2 text-sm"
-                            aria-label="Thread labels"
-                        />
-                        <datalist id={'labels-' + thread.id}>
-                            {availableLabels.map((label) => (
-                                <option key={label.id} value={label.name} />
-                            ))}
-                        </datalist>
-                    </label>
-                </div>
-                {thread.labels.length > 0 && (
-                    <div className="flex flex-wrap gap-1" aria-label="Current labels">
-                        {thread.labels.map((label) => (
-                            <span key={label} className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">
-                                {label}
-                            </span>
-                        ))}
+            {!isGuest && (
+                <form className="mt-4 grid gap-2" onSubmit={submitTriage}>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                        <label className="grid gap-1 text-xs font-medium">
+                            Assignee
+                            <select
+                                value={triageForm.data.assigned_to_user_id}
+                                onChange={(event) => triageForm.setData('assigned_to_user_id', event.target.value)}
+                                className="border-input bg-background rounded-md border px-2 py-2 text-sm"
+                            >
+                                <option value="">Unassigned</option>
+                                {assignees.map((assignee) => (
+                                    <option key={assignee.id} value={String(assignee.id)}>
+                                        {assignee.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="grid gap-1 text-xs font-medium">
+                            Priority
+                            <select
+                                value={triageForm.data.priority}
+                                onChange={(event) => triageForm.setData('priority', event.target.value as ReviewThreadPriority)}
+                                className="border-input bg-background rounded-md border px-2 py-2 text-sm"
+                            >
+                                {(['low', 'normal', 'high', 'urgent'] satisfies ReviewThreadPriority[]).map((priority) => (
+                                    <option key={priority} value={priority}>
+                                        {priorityLabel(priority)}
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                        <label className="grid gap-1 text-xs font-medium sm:col-span-2">
+                            Labels
+                            <input
+                                value={triageForm.data.labels}
+                                onChange={(event) => triageForm.setData('labels', event.target.value)}
+                                placeholder="design, copy, bug"
+                                list={'labels-' + thread.id}
+                                className="border-input bg-background rounded-md border px-2 py-2 text-sm"
+                                aria-label="Thread labels"
+                            />
+                            <datalist id={'labels-' + thread.id}>
+                                {availableLabels.map((label) => (
+                                    <option key={label.id} value={label.name} />
+                                ))}
+                            </datalist>
+                        </label>
                     </div>
-                )}
-                {(triageForm.errors.assigned_to_user_id || triageForm.errors.priority) && (
-                    <p className="text-xs text-red-600">{triageForm.errors.assigned_to_user_id ?? triageForm.errors.priority}</p>
-                )}
-                <div>
-                    <Button type="submit" size="sm" variant="outline" disabled={triageForm.processing}>
-                        {triageForm.processing && <LoaderCircle className="size-4 animate-spin" />}
-                        Save triage
-                    </Button>
-                </div>
-            </form>
+                    {thread.labels.length > 0 && (
+                        <div className="flex flex-wrap gap-1" aria-label="Current labels">
+                            {thread.labels.map((label) => (
+                                <span key={label} className="rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700">
+                                    {label}
+                                </span>
+                            ))}
+                        </div>
+                    )}
+                    {(triageForm.errors.assigned_to_user_id || triageForm.errors.priority) && (
+                        <p className="text-xs text-red-600">{triageForm.errors.assigned_to_user_id ?? triageForm.errors.priority}</p>
+                    )}
+                    <div>
+                        <Button type="submit" size="sm" variant="outline" disabled={triageForm.processing}>
+                            {triageForm.processing && <LoaderCircle className="size-4 animate-spin" />}
+                            Save triage
+                        </Button>
+                    </div>
+                </form>
+            )}
 
             <form className="mt-4 grid gap-2" onSubmit={submitReply}>
                 <label htmlFor={`reply-${thread.id}`} className="text-xs font-medium">
@@ -1284,44 +1470,76 @@ function ReviewThreadCard({
                     onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
                 />
                 {replyForm.errors.body && <p className="text-xs text-red-600">{replyForm.errors.body}</p>}
-                <div>
+                <div className="flex items-center gap-3">
                     <Button type="submit" size="sm" disabled={replyForm.processing}>
                         {replyForm.processing && <LoaderCircle className="size-4 animate-spin" />}
                         Save reply
                     </Button>
+                    {!guestToken &&
+                        (isTeamThread ? (
+                            <span className="text-muted-foreground text-xs">Replies on this thread are visible to your team only.</span>
+                        ) : (
+                            <TeamOnlyToggle value={replyForm.data.visibility} onChange={(next) => replyForm.setData('visibility', next)} showLabel />
+                        ))}
                 </div>
             </form>
         </article>
     );
 }
 
-function ReviewCommentItem({ comment }: { comment: ReviewThreadComment }) {
+function ReviewCommentItem({ comment, guestToken }: { comment: ReviewThreadComment; guestToken: string | null }) {
     const [editing, setEditing] = useState(false);
     const editForm = useForm<CommentEditForm>({ body: comment.isDeleted ? '' : comment.body });
     const deleteForm = useForm({});
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
 
     function submitEdit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        editForm.patch(route('review.comments.update', comment.id), {
-            preserveScroll: true,
-            onSuccess: () => setEditing(false),
-        });
+        editForm.patch(
+            guestToken
+                ? route('guest.canvases.comments.update', { token: guestToken, comment: comment.id })
+                : route('review.comments.update', comment.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => setEditing(false),
+            },
+        );
     }
 
     function deleteComment() {
-        deleteForm.delete(route('review.comments.delete', comment.id), {
-            preserveScroll: true,
-        });
+        deleteForm.delete(
+            guestToken
+                ? route('guest.canvases.comments.destroy', { token: guestToken, comment: comment.id })
+                : route('review.comments.delete', comment.id),
+            {
+                preserveScroll: true,
+                onFinish: () => setConfirmingDelete(false),
+            },
+        );
     }
 
     return (
         <div className={`rounded-md p-3 ${comment.isDeleted ? 'bg-muted/20 border border-dashed' : 'bg-muted/40'}`}>
+            <ConfirmationDialog
+                open={confirmingDelete}
+                onOpenChange={setConfirmingDelete}
+                title="Delete this comment?"
+                description="The comment text will be removed for everyone. The thread keeps a placeholder so the conversation still makes sense."
+                confirmLabel="Delete comment"
+                loading={deleteForm.processing}
+                onConfirm={deleteComment}
+            />
             <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
                 <span>
                     {comment.authorName} · {comment.kind === 'thread_initial_comment' ? 'Initial comment' : 'Reply'}
                     {comment.editedAt && !comment.isDeleted ? ' · edited' : ''}
                     {comment.isDeleted ? ' · deleted' : ''}
+                    {comment.visibility === 'team' && comment.kind !== 'thread_initial_comment' && (
+                        <span className="ml-1.5 align-middle">
+                            <TeamOnlyBadge />
+                        </span>
+                    )}
                 </span>
                 {!comment.isDeleted && (comment.canUpdate || comment.canDelete) && (
                     <span className="flex gap-2">
@@ -1331,7 +1549,12 @@ function ReviewCommentItem({ comment }: { comment: ReviewThreadComment }) {
                             </button>
                         )}
                         {comment.canDelete && (
-                            <button type="button" className="font-medium text-red-600" disabled={deleteForm.processing} onClick={deleteComment}>
+                            <button
+                                type="button"
+                                className="font-medium text-red-600"
+                                disabled={deleteForm.processing}
+                                onClick={() => setConfirmingDelete(true)}
+                            >
                                 Delete
                             </button>
                         )}
@@ -1357,6 +1580,45 @@ function ReviewCommentItem({ comment }: { comment: ReviewThreadComment }) {
                 <p className={`mt-1 text-sm ${comment.isDeleted ? 'text-muted-foreground italic' : ''}`}>{comment.body}</p>
             )}
         </div>
+    );
+}
+
+function TeamOnlyBadge() {
+    return (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#f3f0ff] px-1.5 py-0.5 text-[11px] font-medium text-[#6d28d9]">
+            <Lock className="size-3" aria-hidden="true" />
+            Team only
+        </span>
+    );
+}
+
+function TeamOnlyToggle({
+    value,
+    onChange,
+    showLabel = false,
+}: {
+    value: ReviewVisibility;
+    onChange: (next: ReviewVisibility) => void;
+    showLabel?: boolean;
+}) {
+    const teamOnly = value === 'team';
+    const label = teamOnly ? 'Visible to your team only' : 'Visible to everyone with access, including guests';
+
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={teamOnly}
+            aria-label="Team only"
+            title={label}
+            onClick={() => onChange(teamOnly ? 'public' : 'team')}
+            className={`inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-[#2563ff]/40 focus-visible:outline-none ${
+                teamOnly ? 'bg-[#f3f0ff] text-[#6d28d9]' : 'text-[#9ca3af] hover:text-gray-600'
+            }`}
+        >
+            {teamOnly ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            {(showLabel || teamOnly) && <span>{teamOnly ? 'Team only' : 'Everyone'}</span>}
+        </button>
     );
 }
 
@@ -1400,7 +1662,7 @@ function priorityLabel(priority: ReviewThreadPriority) {
     return priority.charAt(0).toUpperCase() + priority.slice(1);
 }
 
-function pinPosition(thread: ReviewThread, scroll: { x: number; y: number } | null, viewport: ViewportPreset) {
+function pinPosition(thread: ReviewThread, scroll: { x: number; y: number } | null, viewport: { width: number; height: number }) {
     const anchorScroll = thread.anchor.scroll ?? { x: 0, y: 0 };
     const currentScroll = scroll ?? { x: 0, y: 0 };
 
@@ -1500,6 +1762,7 @@ function parseBridgeMessage(data: BridgeMessage) {
         title: payload.title,
         viewport: payload.viewport,
         scroll: payload.scroll,
+        appliedWheel: payload.appliedWheel === true,
         selection: payload.selection,
     };
 }

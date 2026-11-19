@@ -31,7 +31,7 @@ export function EmptyState({ icon: Icon, title, description, action, className }
                 <Icon className="size-6" strokeWidth={1.5} />
             </div>
             <h2 className="mt-5 text-[18px] font-medium text-[#111]">{title}</h2>
-            {description && <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-[#8c8782]">{description}</p>}
+            {description && <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-[#6f6964]">{description}</p>}
             {action && (
                 <button
                     type="button"

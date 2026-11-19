@@ -6,6 +6,7 @@ use App\Models\Canvas;
 use App\Models\CommentThread;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreCommentThreadRequest extends FormRequest
 {
@@ -25,6 +26,7 @@ class StoreCommentThreadRequest extends FormRequest
         return [
             'body' => ['required', 'string', 'min:1', 'max:5000'],
             'title' => ['nullable', 'string', 'max:160'],
+            'visibility' => ['nullable', Rule::in([CommentThread::VISIBILITY_PUBLIC, CommentThread::VISIBILITY_TEAM])],
             'labels' => ['nullable', 'array', 'max:10'],
             'labels.*' => ['string', 'max:50'],
             'canvas_version_id' => ['nullable', 'string'],

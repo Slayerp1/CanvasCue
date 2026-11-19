@@ -9,3 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('canvas:send-reminders')->everyMinute();
+Schedule::command('canvascue:send-digests')->everyThirtyMinutes()->withoutOverlapping();
+Schedule::command('canvascue:analytics-prune')->daily()->withoutOverlapping();

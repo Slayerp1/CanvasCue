@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Domain\Analytics\Enums;
+
+enum ProductAnalyticsEventName: string
+{
+    case WorkspaceSearchPerformed = 'workspace_search_performed';
+    case CanvasCreated = 'canvas_created';
+    case CommentThreadCreated = 'comment_thread_created';
+    case CommentReplyCreated = 'comment_reply_created';
+    case ReviewFinished = 'review_finished';
+
+    /** @return array<string, array<int, string>> */
+    public function rules(): array
+    {
+        return match ($this) {
+            self::WorkspaceSearchPerformed => [
+                'result_count' => ['required', 'integer', 'min:0', 'max:80'],
+                'page' => ['required', 'integer', 'min:1', 'max:100'],
+                'per_page' => ['required', 'integer', 'min:1', 'max:20'],
+                'has_more' => ['required', 'boolean'],
+            ],
+            self::CanvasCreated => [
+                'canvas_type' => ['required', 'string', 'in:website'],
+            ],
+            self::CommentThreadCreated, self::CommentReplyCreated => [
+                'actor_type' => ['required', 'string', 'in:member,guest'],
+            ],
+            self::ReviewFinished => [
+                'actor_type' => ['required', 'string', 'in:member,guest'],
+                'outcome' => ['required', 'string', 'in:approved,changes_requested'],
+            ],
+        };
+    }
+}

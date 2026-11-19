@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Canvases;
 
+use App\Domain\Canvases\Actions\DeleteCanvasReminder;
+use App\Domain\Canvases\Actions\ScheduleCanvasReminders;
 use App\Http\Controllers\Controller;
 use App\Models\Canvas;
 use App\Models\CanvasReminder;
@@ -20,10 +22,10 @@ class CanvasReminderController extends Controller
             ->with('creator')
             ->orderBy('send_at', 'asc')
             ->get()
-            ->map(function (CanvasReminder $reminder) {
+            ->map(function (CanvasReminder $reminder) use ($canvas) {
                 return [
-                    'id' => $reminder->id,
-                    'canvas_id' => $reminder->canvas_id,
+                    'id' => $reminder->public_id,
+                    'canvas_id' => $canvas->public_id,
                     'email' => $reminder->email,
                     'send_at' => $reminder->send_at->toIso8601String(),
                     'created_by' => $reminder->creator->name,
@@ -34,8 +36,11 @@ class CanvasReminderController extends Controller
         return response()->json($reminders);
     }
 
-    public function store(Request $request, Canvas $canvas): RedirectResponse|JsonResponse
-    {
+    public function store(
+        Request $request,
+        Canvas $canvas,
+        ScheduleCanvasReminders $scheduleCanvasReminders,
+    ): RedirectResponse|JsonResponse {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
         $validated = $request->validate([
@@ -45,17 +50,12 @@ class CanvasReminderController extends Controller
             'send_ats.*' => ['required', 'date', 'after:now'],
         ]);
 
-        $createdCount = 0;
-        foreach ($validated['emails'] as $email) {
-            foreach ($validated['send_ats'] as $sendAt) {
-                $canvas->reminders()->create([
-                    'email' => $email,
-                    'send_at' => new \DateTimeImmutable($sendAt),
-                    'created_by_user_id' => $request->user()->id,
-                ]);
-                $createdCount++;
-            }
-        }
+        $createdCount = $scheduleCanvasReminders->handle(
+            $canvas,
+            $request->user(),
+            $validated['emails'],
+            $validated['send_ats'],
+        );
 
         $emailsCount = count($validated['emails']);
         $datesCount = count($validated['send_ats']);
@@ -73,11 +73,14 @@ class CanvasReminderController extends Controller
         return back()->with('success', "Successfully scheduled {$createdCount} {$remLabel} to send to {$emailsCount} {$recLabel}.");
     }
 
-    public function destroy(Request $request, CanvasReminder $reminder): RedirectResponse|JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        CanvasReminder $reminder,
+        DeleteCanvasReminder $deleteCanvasReminder,
+    ): RedirectResponse|JsonResponse {
         Gate::forUser($request->user())->authorize('update', $reminder->canvas);
 
-        $reminder->delete();
+        $deleteCanvasReminder->handle($reminder, $request->user());
 
         if ($request->wantsJson()) {
             return response()->json([

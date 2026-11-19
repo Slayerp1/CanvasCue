@@ -1,58 +1,519 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-08-07 Asia/Kolkata
+**Last updated:** 2026-11-18 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
 
-Completed Phase 7 polish tasks:
-- Added skeleton loading states (`SkeletonCardGrid`) to dashboard canvas sections, wired to Inertia `router.on('start'/'finish')` events
-- Added `role="main"` to dashboard main content wrapper
-- Added `aria-label` to `SidebarNavItem` Link for screen readers in icon-only collapsed mode
-- Improved Search button `aria-label` to include keyboard shortcut `(⌘K)` hint
-- Verified data storage audit: all three flows (`guest_access_mode`, `feedback_deadline_at`, `canvas_reminders`) confirmed saving to MySQL correctly
-- All Phase 7 backend features already built: Activity feed, Notifications, Email prefs, Workspace search — all tested and passing
+The user lifted the earlier "no visual UI change" constraint on 2026-11-18. UI work may now change presentation, while keeping the security invariants and Radix-based wrappers.
+
+First UI slice after the freeze, built on backend work that already existed:
+
+- **Finish review dialog** (`resources/js/components/finish-review-dialog.tsx`): Approve or Request changes, with an optional note of up to 2000 characters, for both members and guests. A finished canvas shows a decision badge on wide screens. Guests see a static "Review finished" state instead of the member-only Reopen control. Finish is disabled unless the canvas status is `active`.
+- **Team-only comments**: members can mark a new thread or a reply as team-only (eye toggle in the composer, switch next to "Save reply"). `StoreCommentThreadRequest` and `StoreCommentReplyRequest` accept `visibility` (`public|team`). `CreateCommentThread` and `CreateCommentReply` force guests to `public` and force replies on team threads to `team`. Thread and comment payloads now include `visibility`, and team items show a "Team only" badge. Guests can never join the canvas presence channel (its `join` requires the `view` policy), so team-only broadcasts stay member-only.
+- **Command palette** now renders the `members` results already returned by workspace search, in a "People" group.
+- **Home page** (`resources/js/pages/welcome.tsx`): the Laravel starter page is replaced with original CanvasCue copy and illustration. No Pastel text or assets.
+- **Presence indicators** (`resources/js/components/presence-avatars.tsx`): the review page reads `here`, `joining` and `leaving` from the existing `canvas.{public_id}` presence channel and shows other members currently viewing (up to 3 avatars plus an overflow count, each with a tooltip; the group has an aria-label summary). The current user is excluded by public ULID. The list is cleared on `offline` and when the page unmounts. The toolbar's hardcoded "CA" badge now shows the signed-in user's initials. Presence carries only the public ULID and display name.
+- `tests/e2e/realtime-collaboration.spec.ts` now finishes reviews through the dialog (`approveReview` helper) and has a presence join/leave test. `npm run test:e2e:realtime` passes 5/5 (2026-11-18).
+- Local `platform/.env` now uses `BROADCAST_CONNECTION=reverb` so realtime and presence work with `composer run dev`.
+- **Guest edit/delete of their own comments**: `PATCH|DELETE /guest/c/{token}/comments/{comment}` (`guest.canvases.comments.update|destroy`, throttle 20/min). `GuestReviewAccess::assertCanComment` applies the same rules as guest commenting (unlocked, commenting not paused, deadline not passed, canvas active), and `GuestReviewAccess::ownedComment` scopes the comment to this canvas and to public threads and comments, returning 404 otherwise; it returns 403 unless the comment's `guest_identity_id` matches the guest's cookie identity. `UpdateComment` and `DeleteComment` accept `User|GuestIdentity`, and guest deletes record `deleted_by_guest_identity_id`. In the guest payload `canUpdate`/`canDelete` are true only on the guest's own public comments, and only while `acceptsGuestComments()` holds. Deleting a comment, for members too, now asks for confirmation through `ConfirmationDialog`. Tests: `tests/Feature/Canvases/GuestCommentEditDeleteTest.php` (8 tests, covering cross-guest, cross-canvas, member, team, paused and validation cases).
+- **Member-only controls hidden from guests** (`isGuest`): Canvas details/Dashboard links, the version menu (guests see a static "Version N"), Export, Share, Move status and the triage form. For token guests, the filter, sort and Deep link links use `guest.canvases.show`. The member version links now pass `version` (version number), which the controller reads; they previously passed an ignored `version_id`. The Playwright guest journey asserts the hidden controls, but it has **not been re-run** since this change (running it needs the dev stack stopped).
+- **Fix: canvases without a project crashed** the review, details and compare pages (`project_id` is nullable by design). Controllers use `project?->visibility` and send `project: null`, `CommentPolicy`/`CommentThreadPolicy` use `project?->archived_at`, and the frontend types and pages handle a null project. Tests: `tests/Feature/Canvases/ProjectlessCanvasReviewTest.php` (5).
+- **Fix: Comment mode broke on JavaScript-built sites (e.g. Medium).** Inside the proxy, `window.location` was the proxy endpoint, so the site's client-side router rendered its own 404 and comments recorded `/canvases/{id}/review/proxy` as their page. `ProxyPreviewRenderer::originalLocationScript()` now injects `history.replaceState(…, originalPath)` before `<base>` and before any site script (the path is JSON-encoded with HEX flags, so it cannot break out of the script tag). Verified with Playwright against a real Medium article: the page stays rendered, the bridge reports the real path, and the comment saves. Tests added in `ProxyPreviewTest.php`. The 5 local threads that stored the old proxy path were repaired on 2026-11-18 to their canvas URL path; the original anchors were backed up to the session scratchpad first.
+- **Separate-origin review proxy (ADR-007, 2026-11-19).** Websites load from `{canvas-ulid}-{m|g}{expiry36}-{hmac24}.{CANVASCUE_PROXY_DOMAIN}`, and the path mirrors the real page path. The hostname is the only authorization: it is minted in `BuildReviewSurfaceState::proxyState` after the controllers' normal authorization, and verified by `ReviewProxyOrigin`. `routes/proxy.php` is loaded before `web.php` and excludes the `web` middleware group, so there are no sessions or cookies on the proxy origin. `ReviewProxySite` handles the requests: GET/HEAD only, upstream cookie, CSP and XFO headers dropped, `frame-ancestors` set to the app origins, `Referrer-Policy: no-referrer`, same-origin redirects reflected, absolute target-origin URLs made relative. `TargetHttpClient` now pins connections to the validated IP (`CURLOPT_RESOLVE`), caps responses at 15 MB, and forwards only `Accept`/`Accept-Language`. The bridge script moved to `TargetBridgeScript`. Frontend: when `proxy.preferred` is set, the proxy serves both Browse and Comment mode, guests included, and postMessage checks use the exact `proxy.origin`. Tests: `SeparateOriginProxyTest.php` (13). Playwright-verified on a real Medium article: renders, real path, storage works, comment saves. Known limits: POST/forms refused (by design); cross-origin API calls that sites make with JavaScript can fail CORS; a member's pass survives revocation for up to 4 h; local fixtures (127.0.0.1) keep the direct iframe because the SSRF checks rightly block loopback.
+- **Branding issue found, not changed:** `platform/public/canvascue-logo.svg` draws Pastel's wordmark and logo mark, and `share-modal.tsx` shows "Team Pastel". Both conflict with AGENTS.md; they are waiting on the user's decision.
 
 ## Active phase/issue
 
-Phase 7: Activity, notifications, search, and polish — **near complete**
-
-Remaining optional items:
-- Product analytics (privacy-respecting) — deferred
-- Broader WCAG 2.2 AA audit with automated tooling (e.g., axe-core Playwright)
+Phase 7 — Activity, notifications, search, and polish is in progress. Material activity, notification delivery, secure reminders, tenant-scoped search, and privacy-safe server-side product analytics are implemented. Automated accessibility/keyboard verification plus responsive and loading-state visual polish remain. Phase 6 backend, persistence, authorization, guest security, realtime behavior, and version-specific approval history are covered; its visible request-changes/note control remains intentionally deferred under the user's no-visual-UI-change constraint. Phase 5 remains complete.
 
 ## Files changed
 
-- [dashboard.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/pages/dashboard.tsx): Skeleton loading state, role=main
-- [app-sidebar-shell.tsx](file:///Users/chetandhargalkar/Desktop/github/CanvasCue/platform/resources/js/components/app-sidebar-shell.tsx): aria-label on nav items and search button
+- `platform/app/Broadcasting/CanvasChannel.php`
+- `platform/app/Broadcasting/WorkspaceChannel.php`
+- `platform/app/Domain/Realtime/Contracts/TerminatesRealtimeConnections.php`
+- `platform/app/Domain/Realtime/Services/ReverbConnectionTerminator.php`
+- `platform/app/Providers/AppServiceProvider.php`
+- `platform/app/Domain/Projects/Actions/UpdateProject.php`
+- `platform/app/Http/Controllers/Workspaces/WorkspaceController.php`
+- `platform/routes/channels.php`
+- `platform/resources/js/lib/echo.ts` — typed Reverb connection only; no visual component or style change.
+- `platform/resources/js/pages/canvases/review.tsx` — event subscriptions and reconnect reload only; no JSX layout or style change.
+- Seven existing comment event classes under `platform/app/Events/`
+- `platform/app/Events/ReviewFinished.php`
+- `platform/app/Events/ReviewReopened.php`
+- `platform/app/Domain/Canvases/Actions/FinishCanvasReview.php`
+- `platform/app/Domain/Canvases/Actions/ReopenCanvasReview.php`
+- Six comment actions under `platform/app/Domain/Comments/Actions/`
+- `platform/tests/Feature/Broadcasting/RealtimeChannelAuthorizationTest.php`
+- `platform/tests/Feature/Broadcasting/CommentBroadcastRoutingTest.php`
+- `platform/tests/Feature/Broadcasting/RealtimeMembershipRevocationTest.php`
+- `platform/tests/Unit/Events/CommentBroadcastEventTest.php`
+- `platform/tests/Unit/Events/CanvasReviewBroadcastEventTest.php`
+- `platform/tests/Feature/Canvases/CanvasReviewLifecycleTest.php`
+- `platform/tests/Integration/Broadcasting/CanvasReviewLifecycleBroadcastTest.php`
+- `platform/tests/e2e/realtime-collaboration.spec.ts`
+- `platform/playwright.config.ts`
+- `platform/package.json`
+- `platform/routes/web.php` — local/testing-only realtime fixture endpoints.
+- `docs/LOCAL_DEVELOPMENT.md`
+- `platform/app/Domain/Canvases/Actions/CreateWebsiteCanvas.php` — post-commit anonymous canvas-type analytics.
+- `platform/app/Domain/Comments/Actions/CreateCommentThread.php` — post-commit member/guest actor category analytics.
+- `platform/app/Domain/Comments/Actions/CreateCommentReply.php` — post-commit member/guest actor category analytics.
+- `platform/app/Domain/Canvases/Actions/FinishCanvasReview.php` — post-commit actor category and allowlisted outcome analytics.
+- `platform/app/Domain/Analytics/Actions/RecordProductAnalyticsEvent.php` — guest tenant validation and centralized safe best-effort recording.
+- `platform/tests/Feature/ProductAnalyticsInstrumentationTest.php`
+- `platform/README.md`
+- `docs/AI_HANDOFF.md`
+- `platform/app/Domain/Canvases/Enums/ReviewAudience.php`
+- `platform/app/Domain/Canvases/Actions/BuildReviewSurfaceState.php` — guest-aware query and serialization boundary.
+- `platform/app/Http/Controllers/Canvases/GuestAccessController.php` — explicitly selects guest audience.
+- `platform/app/Http/Controllers/Canvases/CanvasController.php` — classifies public-project outsiders as guests for review and compare responses.
+- `platform/app/Models/CommentThread.php`
+- `platform/app/Models/Comment.php`
+- `platform/database/migrations/2026_08_08_120000_add_visibility_to_comments_and_threads.php`
+- `platform/tests/Feature/Canvases/GuestReviewPrivacyTest.php`
+- `platform/app/Models/GuestIdentity.php`
+- `platform/app/Domain/Canvases/Services/GuestReviewAccess.php`
+- `platform/app/Http/Requests/Comments/StoreGuestCommentThreadRequest.php`
+- `platform/app/Http/Requests/Comments/StoreGuestCommentReplyRequest.php`
+- `platform/database/migrations/2026_08_08_130000_create_guest_identities_and_guest_authorship.php`
+- `platform/tests/Feature/Canvases/GuestCommentPersistenceTest.php`
+- `platform/app/Domain/Canvases/Actions/InviteGuestToCanvas.php` — atomic privacy-safe invitation-sent activity.
+- `platform/app/Domain/Canvases/Actions/RevokeCanvasInvitation.php` — locked, idempotent invitation-revoked activity.
+- `platform/app/Domain/Canvases/Services/GuestReviewAccess.php` — locked, idempotent invitation-accepted activity.
+- `platform/app/Domain/Canvases/Actions/UpdateCanvasAccessSettings.php` — atomic settings/deadline activities.
+- `platform/app/Domain/Canvases/Actions/ScheduleCanvasReminders.php`
+- `platform/app/Domain/Canvases/Actions/DeleteCanvasReminder.php`
+- `platform/app/Domain/Canvases/Actions/CreateCanvasVersion.php`
+- `platform/app/Http/Controllers/Canvases/CanvasVersionController.php`
+- `platform/app/Domain/Notifications/Services/NotificationDeliveryTelemetry.php`
+- `platform/app/Jobs/SendUserNotificationDigestJob.php`
+- `platform/app/Jobs/SendCanvasReminderJob.php`
+- `platform/app/Http/Controllers/ActivityController.php`
+- `platform/tests/Feature/Canvases/CanvasVersionActivityTest.php`
+- `platform/tests/Feature/Canvases/GuestInvitationApprovalTest.php`
+- `platform/tests/Feature/Canvases/CanvasReminderTest.php`
+- `platform/tests/Feature/NotificationDeliverySchedulingTest.php`
+- `platform/app/Domain/Canvases/Actions/UpdateCanvasDetails.php`
+- `platform/app/Domain/Canvases/Actions/MoveCanvas.php`
+- `platform/app/Http/Controllers/Canvases/CanvasSettingsDetailsController.php`
+- `platform/app/Http/Controllers/Canvases/CanvasController.php` — move endpoint delegates to an atomic action and no longer logs sequential user/canvas IDs; no visual response change.
+- `platform/tests/Feature/Canvases/CanvasSettingsDetailsTest.php`
+- `platform/app/Domain/Search/Actions/SearchWorkspace.php`
+- `platform/app/Http/Requests/SearchWorkspaceRequest.php`
+- `platform/app/Http/Controllers/WorkspaceSearchController.php`
+- `platform/tests/Feature/Workspaces/WorkspaceSearchTest.php`
+- `platform/app/Domain/Analytics/Enums/ProductAnalyticsEventName.php`
+- `platform/app/Domain/Analytics/Actions/RecordProductAnalyticsEvent.php`
+- `platform/app/Domain/Analytics/Actions/PruneProductAnalyticsEvents.php`
+- `platform/app/Models/ProductAnalyticsEvent.php`
+- `platform/app/Console/Commands/PruneProductAnalyticsCommand.php`
+- `platform/database/migrations/2026_08_09_120000_create_product_analytics_events_table.php`
+- `platform/config/canvascue.php`
+- `platform/.env.example`
+- `platform/routes/console.php`
+- `platform/app/Domain/Search/Actions/SearchWorkspace.php`
+- `platform/app/Models/Workspace.php`
+- `platform/tests/Feature/ProductAnalyticsPrivacyTest.php`
+- `docs/LOCAL_DEVELOPMENT.md`
+- `platform/app/Domain/Notifications/Enums/EmailDeliveryMode.php`
+- `platform/app/Domain/Notifications/Services/ResolveEmailDeliveryPreference.php`
+- `platform/app/Jobs/SendUserNotificationDigestJob.php`
+- `platform/app/Console/Commands/SendDailyDigests.php`
+- `platform/app/Jobs/SendCanvasReminderJob.php`
+- `platform/app/Console/Commands/SendDueRemindersCommand.php`
+- `platform/app/Notifications/CanvasDeadlineReminderNotification.php`
+- `platform/app/Notifications/CanvasReviewDecisionNotification.php`
+- `platform/app/Notifications/CanvasReviewReopenedNotification.php`
+- `platform/app/Notifications/CommentThreadActivityNotification.php`
+- `platform/app/Models/User.php`
+- `platform/app/Models/CanvasReminder.php`
+- `platform/app/Http/Controllers/Canvases/CanvasReminderController.php`
+- `platform/app/Http/Controllers/NotificationsController.php`
+- `platform/database/migrations/2026_08_09_090000_add_notification_delivery_state.php`
+- `platform/resources/views/emails/canvas_reminder.blade.php`
+- `platform/routes/console.php`
+- `platform/tests/Feature/NotificationDeliverySchedulingTest.php`
+- `platform/tests/Feature/SendCanvasReminderJobTest.php`
+- `platform/tests/Feature/Canvases/CanvasReminderTest.php`
+- `docs/LOCAL_DEVELOPMENT.md`
+- `platform/resources/js/pages/canvases/review.tsx` — guest route selection only; no visual structure or styles changed.
+- `platform/app/Mail/CanvasInvitationMail.php`
+- `platform/resources/views/emails/canvases/invitation.blade.php`
+- `platform/app/Domain/Canvases/Actions/InviteGuestToCanvas.php`
+- `platform/tests/Feature/Canvases/GuestInvitationApprovalTest.php`
+- `platform/routes/web.php` — guest finish route plus local/testing guest-journey fixtures.
+- `platform/tests/e2e/realtime-collaboration.spec.ts` — invited guest journey added to the existing suite.
+- `platform/app/Domain/Canvases/Enums/ReviewDecisionOutcome.php`
+- `platform/app/Models/CanvasReviewDecision.php`
+- `platform/app/Http/Requests/Canvases/StoreReviewDecisionRequest.php`
+- `platform/database/migrations/2026_08_08_140000_create_canvas_review_decisions_table.php`
+- `platform/tests/Feature/Canvases/ReviewDecisionHistoryTest.php`
+- `platform/app/Domain/Canvases/Actions/FinishCanvasReview.php` — atomic version and decision completion.
+- `platform/app/Domain/Canvases/Actions/ReopenCanvasReview.php` — reactivates the latest version while retaining history.
+- `platform/app/Domain/Canvases/Actions/BuildReviewSurfaceState.php` — selected-version decision serialization.
+- `platform/resources/js/types/index.ts` — decision payload typing only.
+- `platform/app/Domain/Activity/Actions/RecordActivity.php` — accepts either a registered member or durable guest identity.
+- `platform/app/Models/Activity.php` — adds retained guest attribution.
+- `platform/app/Domain/Notifications/Actions/NotifyCanvasReviewDecisionOwner.php`
+- `platform/app/Notifications/CanvasReviewDecisionNotification.php`
+- `platform/app/Http/Controllers/ActivityController.php` — serializes guest display names and allowlisted review outcomes.
+- `platform/app/Http/Controllers/NotificationsController.php` — allowlists review outcome/version notification properties.
+- `platform/database/migrations/2026_08_08_150000_add_guest_identity_to_activities_table.php`
+- `platform/tests/Feature/ActivityTest.php`
+- `platform/tests/Feature/Canvases/ReviewDecisionHistoryTest.php`
+- `platform/resources/js/types/index.ts` — makes the unused activity actor email field nullable for guest activity; no rendered UI change.
+- `platform/app/Domain/Canvases/Actions/ReopenCanvasReview.php` — atomic reopen activity and post-commit notification boundary.
+- `platform/app/Domain/Comments/Actions/CreateCommentThread.php` — guest activity, identity/version binding, and safe owner notification.
+- `platform/app/Domain/Comments/Actions/CreateCommentReply.php` — atomic reply/activity persistence for member and guest authors.
+- `platform/app/Domain/Notifications/Actions/NotifyCommentThreadParticipants.php` — guest actors, current-policy recipient checks, and canvas notification preferences.
+- `platform/app/Notifications/CommentThreadActivityNotification.php` — guest-safe actor serialization and new-thread event label.
+- `platform/app/Domain/Notifications/Actions/NotifyCanvasReviewReopenedOwner.php`
+- `platform/app/Notifications/CanvasReviewReopenedNotification.php`
+- `platform/app/Http/Controllers/ActivityController.php` — review reopen label.
+- `platform/tests/Feature/Canvases/CanvasReviewLifecycleTest.php`
+- `platform/tests/Feature/Canvases/GuestCommentPersistenceTest.php`
+
+No JSX structure, CSS, layout, or visual presentation was changed by this implementation.
 
 ## Migrations added
 
-- None
+`2026_08_08_120000_add_visibility_to_comments_and_threads.php` adds indexed, non-null `visibility` columns to `comment_threads` and `comments`. Existing and new records default to `public`; `team` is available for server-side private discussion. The migration is additive and its rollback was verified on an isolated SQLite database. It was applied to the local development database.
+
+`2026_08_08_130000_create_guest_identities_and_guest_authorship.php` creates `guest_identities`, adds nullable guest authorship to threads/comments, and makes registered-user authorship nullable. Its down migration refuses to discard guest-authored feedback. Fresh migration, empty-data rollback, and reapply passed; it was applied locally.
+
+`2026_08_08_140000_create_canvas_review_decisions_table.php` creates the append-only, workspace-indexed review decision history with canvas/version ownership, nullable retained member/guest attribution, allowlisted outcomes, and optional notes. Fresh migration, rollback, and reapply passed on isolated SQLite; it was applied to local MySQL.
+
+`2026_08_08_150000_add_guest_identity_to_activities_table.php` adds nullable guest attribution to existing activity records with a foreign key that nulls attribution rather than deleting audit history when a guest identity is removed. Fresh migration, rollback, and reapply passed on isolated SQLite; it was applied to local MySQL.
+
+`2026_08_09_090000_add_notification_delivery_state.php` adds the user's last successful digest checkpoint, reminder cancellation state, and a backfilled unique reminder public ULID. Fresh migration, rollback, and reapply passed on isolated SQLite; it was applied to local MySQL as batch 6.
+
+`2026_08_09_120000_create_product_analytics_events_table.php` creates anonymous workspace-level event storage with public ULID, allowlisted event name/properties, occurrence/expiry datetimes, tenant/event/time indexes, expiry index, and cascade deletion with the workspace. It intentionally has no actor, guest, email, IP, user-agent, session, URL, or target entity columns. Fresh migration, rollback, and reapply passed on isolated SQLite; the final `DATETIME` form applied to local MySQL as batch 7.
 
 ## API changes
 
-- None
+No production REST or web endpoint changed in the Phase 7 slice. Existing activity and notification Inertia responses can now include review-decision events. The activity actor email contract is nullable for guest actors; no visual component structure or styling changed.
+
+The second Phase 7 slice also changes no endpoint or request contract. Existing activity/notification responses can now contain `review.reopened`, `comment_thread.created`, and `comment.created` records produced by guest/reopen flows.
+
+The third Phase 7 slice changes no endpoint or request input. Reminder list/delete responses now use the reminder and canvas public ULIDs in the existing `id` and `canvas_id` fields; sequential database IDs are no longer exposed. Notification responses allowlist the deadline timestamp.
+
+The fourth Phase 7 slice changes no endpoint or request contract. Existing invitation, access-settings, reminder, and version actions now write additional audit events. Existing activity responses expose only allowlisted deadline/count/version metadata; invitation/reminder public IDs remain internal context and recipient addresses are never serialized.
+
+The fifth Phase 7 slice extends the existing workspace search response with `members` and `meta`, and accepts optional bounded `page` and `per_page` query parameters. Existing `projects`, `canvases`, and `comment_threads` arrays are unchanged, so the current command palette remains compatible. No endpoint or route changed.
+
+The sixth Phase 7 slice adds no HTTP endpoint or response field. Search behavior is unchanged; when analytics is explicitly enabled, the server records only aggregate result count, page, page size, and whether another page exists.
+
+The seventh Phase 7 slice changes no endpoint, request, or response contract. Existing successful product actions optionally emit anonymous server-side analytics after their core transactions commit.
 
 ## Security/authorization behavior
 
-- No changes to auth/authorization
+- Workspace channels require current workspace membership.
+- Canvas channels use `CanvasPolicy::view`, including restricted-project membership and global/projectless canvas behavior.
+- Unknown identifiers and unrelated tenants are denied.
+- Presence authorization does not expose email addresses or sequential database IDs.
+- Event channel names are derived from persisted model relationships, preventing a caller from routing one canvas payload to another canvas channel.
+- Comment and review lifecycle broadcasts implement `ShouldDispatchAfterCommit` and `ShouldRescue`.
+- Canvas broadcasts use the authorized presence channel, allowing Reverb to associate the public user ULID with the connection for server-side termination.
+- Project membership changes calculate access before and after the committed transaction and disconnect only users who lost access.
+- Workspace deletion disconnects all former members after the deletion transaction commits.
+- The review client reloads authoritative state after a previously connected socket reconnects, covering events missed during the gap without introducing a visual state.
+- Reverb termination failures are reported but do not restore revoked database permissions; reconnect authorization remains authoritative.
+- Guest access is selected explicitly instead of being inferred from a nullable viewer alone.
+- Anonymous token guests, anonymous public-project viewers, and authenticated outsiders on public projects receive the same least-privilege payload.
+- Guest thread queries, counts, deep links, first-comment previews, and replies are all filtered by persisted visibility.
+- Guest payloads omit assignee public IDs/names, member roles, workspace label directories, and email-derived mention aliases.
+- Team members continue to receive team-only threads/comments and internal collaboration metadata.
+- Guest browser tokens are 64 random characters, carried only in an encrypted HttpOnly, Secure-when-HTTPS, SameSite=Strict cookie scoped to `/guest/c/`; only SHA-256 hashes are persisted.
+- Cookie names and identity lookups are canvas-scoped, and cross-canvas thread replies return 404.
+- Share links, invitation tokens, password unlock state, comment pause, elapsed deadlines, active review state, and identity are revalidated on every write.
+- Guest routes are throttled to 10 requests per minute and accept the same bounded body/anchor validation as member routes.
+- Guest-created records are explicitly public and retain the guest identity even though registered-user author columns are null.
+- Invitation email delivery is queued after database commit; the raw token appears only in the outbound link and is never stored.
+- Invitation acceptance occurs only after the token, expiry, revocation state, invited access mode, and optional canvas password have passed validation.
+- Opening an invitation records `accepted_at` idempotently and associates the normalized invitation email with the durable guest identity.
+- Guest finish-review requests revalidate token access, password unlock, durable identity, active status, and archive state on every request.
+- Guests do not attempt to subscribe to the private/presence canvas channel; guest-created events still broadcast to authorized team sessions.
+- Revoked invitation links return 404 immediately, including after an established guest browser session.
+- Member decision requests authorize before validation, preventing unauthorized callers from using validation behavior as a tenant oracle.
+- Guest decisions revalidate the share/invitation token, password state, canvas-scoped identity, active canvas, archive state, and selected version.
+- Only the latest active version can receive a decision; stale and cross-canvas version identifiers fail safely.
+- Decision persistence, canvas completion, version completion, and broadcast dispatch share one locked transaction.
+- Duplicate finish submissions return conflict and cannot append duplicate decisions.
+- Decision history is append-only across reopen cycles and serializes names without member/guest email addresses.
+- Review activity is persisted atomically with the decision and canvas/version completion; an activity failure rolls the entire review completion back.
+- Review activity stores exactly one registered-user or guest-identity actor and uses only public canvas/version/decision identifiers plus the allowlisted outcome.
+- Decision notes, guest emails, member emails, and internal sequential identifiers are excluded from review activity and notification payloads.
+- Owner notification is attempted only after the decision transaction returns successfully, so a failed decision cannot emit a notification and a notification transport failure cannot undo a committed decision.
+- Self-decisions do not notify the acting owner, and a canvas-level `replies` preference suppresses review-decision notifications.
+- Notification recipients are reauthorized against the current canvas policy and tenant relationships are revalidated before delivery, preventing removed or cross-tenant users from receiving review details.
+- Guest comment identities and selected versions are rebound to the target canvas inside the domain action; cross-canvas identity, version, thread, and notification relationships fail closed.
+- Guest thread/reply activity stores the guest identity and public canvas/thread/comment identifiers but never the comment body or guest email.
+- Guest new-thread notifications go to the currently authorized canvas owner only when their canvas preference is `all`; `replies` receives reply events but suppresses new-thread events.
+- Thread creators, assignees, mentioned users, and owners are deduplicated and reauthorized through the current canvas policy before notification, including restricted-project membership.
+- Comment/reply persistence and activity share a transaction. Audit failure rolls back the feedback; notification or broadcast failure is reported without deleting committed feedback.
+- Reopen requires an authorized manager and a currently finished, non-archived canvas/version. Duplicate reopen returns conflict and cannot append duplicate activity.
+- Reopen activity is atomic with canvas/version state, while owner notification occurs only afterward and excludes email addresses and internal identifiers.
+- Unknown or disabled email preference values fail closed to muted; `instantly` maps to immediate, while `every_30_minutes` and `once_per_day` map to digest using the existing profile settings.
+- Digest jobs are unique per user, overlap-protected, checkpoint only after successful processing, and include at most 100 unread labels created before a fixed cutoff.
+- Digest generation reauthorizes every canvas/workspace notification at send time and discards bodies, properties, email fields, unauthorized tenants, and label-less records.
+- Review/comment notification mail is delivered before best-effort broadcast, preventing a realtime outage from suppressing an immediate email.
+- Deadline reminder jobs are unique and overlap-protected, re-fetch current data, and cancel when the creator lost access, the canvas is archived/finished, the deadline elapsed, or the relevant email preference is muted.
+- Registered authorized deadline recipients receive in-app plus preference-aware email/digest delivery. External scheduled recipients receive the explicit one-off reminder only when the creator's client-email setting is enabled.
+- Reminder command output no longer logs recipient email addresses. Reminder emails link to the public canvas ULID and no longer expose sequential canvas identifiers.
+- Invitation send/revoke/accept state and its activity record share a transaction; acceptance and revocation are locked and idempotent.
+- Invitation activity contains public canvas/invitation ULIDs only and excludes the recipient email, personal message, raw token, and token hash.
+- Reminder creation/deletion and access/deadline updates share transactions with their audit records. Reminder activities contain counts or public ULIDs but never recipient addresses.
+- Added canvas-version numbering is serialized under a canvas-row lock and its audit activity contains only public identifiers and the version number; initial canvas creation avoids a duplicate version-created event.
+- Notification delivery telemetry has a fixed field allowlist and never accepts recipient addresses, notification bodies, tokens, arbitrary exception messages, or sequential database identifiers.
+- Failed-job telemetry records only the exception class, enabling failure-rate alerts without leaking transport or customer data.
+- Canvas rename, source, owner, and project-move changes now create metadata-only audit events atomically. Cross-workspace moves are rejected in both the controller authorization boundary and domain action.
+- The canvas-move denial path no longer writes sequential user/canvas IDs to application logs.
+- Search validates a trimmed query up to 100 characters, pages from 1-100, and per-category page sizes from 1-20 before querying.
+- User-supplied `%`, `_`, and escape characters are treated literally in parameterized `LIKE` expressions rather than becoming uncontrolled wildcard operators.
+- Restricted projects, their canvases, and their comment matches are excluded at the database-query boundary unless the current user has explicit project membership, matching `ProjectPolicy` behavior.
+- Search remains explicitly workspace-scoped and soft-deleted records remain excluded through model scopes.
+- Member matches expose only public user ULID, display name, type, and a workspace-settings URL; email, role, membership IDs, and sequential user/workspace IDs are omitted.
+- Canvas normalized URLs are searchable but are never serialized in search results, preventing sensitive URL parameters from appearing in the response.
+- Product analytics is globally disabled by default and can be enabled only through server configuration. A workspace-level privacy setting can independently disable recording.
+- The recording boundary rechecks current workspace membership and rejects cross-tenant callers even when global analytics is disabled.
+- Event names are a closed enum and every event has an exact property schema. Unknown keys and invalid categorical/count values are rejected before persistence.
+- Analytics properties cannot contain comment bodies, emails, raw/share tokens, raw URLs, public or sequential target identifiers, IP addresses, user agents, session IDs, or arbitrary strings.
+- Persisted events are anonymous aggregates: the internal tenant foreign key is hidden from serialization and no actor or request fingerprint columns exist.
+- Retention is configurable from 1-365 days, expiry is indexed, workspace deletion cascades its analytics, and a daily overlap-protected command prunes expired rows.
+- Analytics database failures are reported with public workspace ULID, event enum, and exception class only; sensitive values and exception messages are not logged, and the product request continues.
+- Guest analytics authorization derives the current workspace from the persisted guest identity's canvas and rejects cross-canvas/cross-tenant guest identities.
+- Canvas/comment/reply/review analytics runs only after the core transaction returns successfully; transaction rollback prevents the analytics call entirely.
+- Centralized `recordBestEffort` catches authorization, validation, coding, and storage failures and logs only workspace public ULID, allowlisted event name, and exception class.
+- Canvas events store only `canvas_type`; comment and reply events store only `actor_type`; review events store only `actor_type` and the allowlisted outcome. Titles, URLs, anchors, routes, bodies, notes, identities, and entity identifiers never reach analytics properties.
 
 ## Tests run and results
 
-- `npx tsc --noEmit` — Zero errors
-- `npm run build` — Clean (2.09s, 2049 modules)
-- `php artisan test` — 248 tests passed (1268 assertions)
+- Initial TDD run of the new tests — failed as expected: 13 failures because channel classes and after-commit contracts did not exist.
+- `php artisan test tests/Feature/Broadcasting tests/Unit/Events tests/Feature/Comments` — passed: 55 tests, 407 assertions.
+- Targeted Laravel Pint formatting — completed on only the Phase 5 files changed in this slice.
+- Focused review lifecycle and broadcast tests — passed: 12 tests, 53 assertions.
+- `npm run test:e2e:realtime` — passed: 3 Chromium tests using two isolated contexts, a real Laravel server, and a real Reverb server; comment and review lifecycle delivery each met the `< 1 second` target, and fixtures self-clean after each test.
+- `php artisan test` — passed: 279 tests, 1,388 assertions.
+- `npm run format:check` — passed.
+- `npx tsc --noEmit` — passed.
+- `npm run build` — passed.
+- Targeted `./vendor/bin/pint --test` for this slice — passed.
+- Full `./vendor/bin/pint --test` — failed only on the pre-existing dirty `CanvasController.php` formatting.
+- `npx eslint .` — failed with 109 existing errors and 5 warnings across unrelated frontend files; the Phase 5 subscription code introduces no ESLint error.
+- `git diff --check` — failed on pre-existing trailing whitespace in dirty `CanvasController.php:128`; files changed by this slice pass targeted formatting.
+- `php artisan test tests/Feature/Canvases/GuestReviewPrivacyTest.php` — passed: 4 tests, 130 assertions.
+- Guest privacy plus comment and broadcasting regression group — passed: 56 tests, 500 assertions before the authenticated-outsider case was added; the final privacy file then passed independently.
+- `php artisan test` — passed after the privacy implementation: 283 tests, 1,518 assertions.
+- Isolated migration fresh, rollback, and reapply — passed.
+- `npm run test:e2e:realtime` — passed after applying the additive migration locally: 3 Chromium tests.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed.
+- Targeted Phase 6 Pint — passed.
+- PHPStan was unavailable because `vendor/bin/phpstan` is not installed.
+- `php artisan test tests/Feature/Canvases/GuestCommentPersistenceTest.php` — passed: 7 tests, 56 assertions.
+- Guest/comment focused regression — passed: 45 tests, 517 assertions before the final password/revocation case was added.
+- `php artisan test` — passed after guest persistence: 290 tests, 1,574 assertions.
+- Guest-authorship migration fresh, rollback, and reapply — passed on an isolated SQLite database.
+- Local `php artisan migrate --force` — applied guest-authorship migration successfully.
+- `npm run test:e2e:realtime` — passed: 3 Chromium tests after the migration.
+- `npm run format:check`, `npx tsc --noEmit`, `npm run build`, and targeted Pint — passed.
+- `php artisan test tests/Feature/Canvases/GuestInvitationApprovalTest.php` — passed: 3 tests, 14 assertions.
+- Guest invitation, privacy, and persistence regression group — passed: 14 tests, 200 assertions.
+- `php artisan test` — passed after invitation/guest finish implementation: 293 tests, 1,588 assertions.
+- `npm run test:e2e:realtime` — passed: 4 Chromium tests; the new two-context guest journey covers password unlock, comment persistence, owner realtime delivery, finish review, and revocation.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed.
+- Targeted Pint for the Phase 6 files — passed. Full `./vendor/bin/pint --test` still fails only on pre-existing user formatting in `CanvasController.php`.
+- `php artisan migrate:status` — both Phase 6 migrations are applied locally.
+- `php artisan migrate:rollback --pretend --step=1` — passed and printed the guarded guest-authorship rollback SQL without changing data.
+- Initial review-decision TDD run — failed as expected because the decision enum/model and validation did not yet exist.
+- `php artisan test tests/Feature/Canvases/ReviewDecisionHistoryTest.php` — passed: 7 tests, 76 assertions.
+- Review lifecycle, guest, broadcast, and privacy regression group — passed: 12 tests, 176 assertions.
+- `php artisan test` — passed after decision persistence: 300 tests, 1,664 assertions.
+- Decision migration fresh, rollback, and reapply — passed on isolated SQLite; local MySQL migration passed.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed.
+- `npm run test:e2e:realtime` — passed: 4 Chromium tests after decision persistence was enabled.
+- Targeted Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved user formatting in `CanvasController.php`.
+- Phase 7 focused activity, notification, and review-decision regression — passed: 21 tests, 234 assertions; the final review-decision file passed with 13 tests, 137 assertions after the atomic rollback case was added.
+- `php artisan test` — passed after Phase 7 review activity/notification work: 307 tests, 1,747 assertions.
+- Phase 7 activity migration fresh, rollback, and reapply — passed on isolated SQLite; local MySQL migration applied successfully and reports batch 5.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed.
+- `npm run test:e2e:realtime` — passed: 4 Chromium tests after the activity migration and owner notification integration.
+- Targeted Phase 7 Pint and targeted `git diff --check` passed. Full `./vendor/bin/pint --test` still fails only on preserved pre-existing formatting in `platform/app/Http/Controllers/Canvases/CanvasController.php`.
+- Second Phase 7 focused guest/reopen activity and notification suite — passed: 16 tests, 127 assertions.
+- `php artisan test` — passed after guest comment and reopen activity/notification integration: 314 tests, 1,808 assertions.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed; no visual frontend source was changed in this slice.
+- `npm run test:e2e:realtime` — passed: 4 Chromium tests covering comments, review lifecycle including reopen, reconnect, revocation, and the invited guest journey.
+- Targeted Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved pre-existing `CanvasController.php` formatting.
+- Fourth Phase 7 focused activity/telemetry suite — passed: 20 tests, 147 assertions including the cross-workspace domain-action case.
+- `php artisan test` — passed after the fourth Phase 7 slice: 326 tests, 1,915 assertions.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed; no visual frontend source changed.
+- `npm run test:e2e:realtime` — passed: 4 Chromium tests.
+- Targeted Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved pre-existing formatting in `platform/app/Http/Controllers/Canvases/CanvasController.php`.
+- Fifth Phase 7 workspace-search suite — passed: 11 tests, 59 assertions.
+- `php artisan test` — passed after search hardening: 331 tests, 1,952 assertions.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed; no frontend source changed.
+- Targeted search Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved pre-existing formatting in `platform/app/Http/Controllers/Canvases/CanvasController.php`.
+- Sixth Phase 7 analytics/search focused suite — passed: 25 tests, 122 assertions.
+- `php artisan test` — passed after privacy-safe analytics: 345 tests, 2,017 assertions.
+- Analytics migration fresh, rollback, and reapply passed on isolated SQLite. The first local MySQL attempt exposed incompatible dual `TIMESTAMP` behavior; changing both retention fields to portable `DATETIME` passed SQLite again and applied locally as batch 7.
+- `php artisan schedule:list` — passed and lists daily `canvascue:analytics-prune` alongside reminder and digest schedules.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed; no frontend source changed.
+- Targeted analytics Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved pre-existing formatting in `platform/app/Http/Controllers/Canvases/CanvasController.php`.
+- Seventh Phase 7 analytics instrumentation and related regression suite — passed: 59 tests, 439 assertions.
+- `php artisan test` — passed after full analytics instrumentation: 349 tests, 2,088 assertions.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed; no frontend source changed.
+- Targeted instrumentation Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved pre-existing formatting in `platform/app/Http/Controllers/Canvases/CanvasController.php`.
+- Eighth Phase 7 accessibility baseline: `npm run test:e2e:a11y` built successfully; the keyboard workflow passed, while the axe compliance gate failed as designed with 3 critical profile-settings occurrences and 28 serious contrast occurrences across dashboard, activity, notifications, profile settings, and review. Login had no critical or serious finding.
+- The accessibility run covers WCAG 2.2 AA tags and attaches per-page axe JSON. The deterministic cross-origin target iframe is excluded; CanvasCue-owned review chrome remains audited.
+- Post-harness regression: `php artisan test` passed with 349 tests and 2,088 assertions; targeted Prettier, `npm run format:check`, `npx tsc --noEmit`, targeted `git diff --check`, and `npm run test:e2e:realtime` all passed. The realtime suite passed all 4 Chromium journeys after the shared Playwright configuration change.
+- `npm audit --omit=dev --audit-level=high` reports 14 unresolved dependency findings (2 critical, 7 high, 4 moderate, 1 low) in the existing dependency graph. No automatic dependency upgrades were applied because that would exceed the accessibility-test scope.
+- Ninth Phase 7 accessibility remediation: the profile avatar input is associated with its existing visible label, and the two notification switches and two frequency selectors now have distinct programmatic names. The change is semantic only and does not alter rendered layout, styling, color, or visible content.
+- Post-remediation axe run reports zero critical findings. The compliance gate remains intentionally red for 28 serious contrast occurrences; keyboard verification still passes.
+- Final `npm run test:e2e:a11y` after adding the semantic regression case: 2 tests passed (keyboard workflow and named profile controls); the aggregate axe test failed only for the 28 known serious contrast occurrences. `npm run format:check`, targeted Prettier, `npx tsc --noEmit`, `npm run build`, and targeted `git diff --check` passed.
+- Tenth Phase 7 accessibility remediation: all 28 serious contrast occurrences were cleared by darkening shared muted text, generated avatar backgrounds, dashboard/card metadata, activity/notification text, empty-state copy, inactive review-mode text, and the green Finish review action. Layout, spacing, controls, and behavior are unchanged.
+- Final rebuilt `npm run test:e2e:a11y` passed all 3 Chromium tests: zero critical/serious axe findings across login, dashboard, activity, notifications, profile settings, and review; command-palette/review keyboard behavior passed; profile-control names passed.
+- Post-contrast regression: targeted Prettier, `npm run format:check`, `npx tsc --noEmit`, production Vite build, targeted `git diff --check`, and `npm run test:e2e:realtime` passed. The realtime suite retained all 4 comment, reconnect, revocation, and guest approval journeys.
+- Eleventh Phase 7 accessibility verification/remediation: added browser checks for 320px reflow, 200% text resizing, visible focus, and reduced-motion. Initial checks correctly exposed an 8px mobile review overflow, a missing review-toggle focus indicator, and unbounded interface transitions; 200% text resizing already passed.
+- The review comments panel is now viewport-bounded, the review footer becomes a compact two-row layout below the `sm` breakpoint, the mode toggle has a focus-visible ring, and reduced-motion preference globally suppresses nonessential animation/transition duration. Desktop review structure and behavior are unchanged.
+- Final rebuilt `npm run test:e2e:a11y` passed all 7 Chromium checks. A 320x800 screenshot inspection confirmed the review footer shows Browse/Comment, comments, and Finish review without clipping or horizontal overflow.
+- Post-reflow regression: targeted Prettier, `npm run format:check`, `npx tsc --noEmit`, production build, targeted `git diff --check`, and `npm run test:e2e:realtime` passed; all 4 realtime journeys remain green.
+- Browser-automation audit of the Phase 3-6 commenting chain: authenticated owner reproduction on existing canvas `annual-update-26` confirmed the comment overlay is visible but computes to `pointer-events: none`; the iframe is returned by `elementFromPoint`, clicking creates no draft form, and no comment was persisted.
+- The Phase 3 overlay event defect was repaired without altering markup or visible styling: the Comment-mode layer now accepts pointer events, while Browse mode continues to expose the iframe directly.
+- The deterministic Laravel review browser test now clicks the overlay, opens the existing composer, submits an anchored comment through the production route, and observes the comment counter update; 2 Chromium tests passed.
+- The realtime member journey no longer uses the hidden testing API for comment creation. It now toggles Comment mode, clicks the overlay, fills/submits the existing composer, and verifies delivery in the second reviewer browser. The guest journey uses the same overlay interaction.
+- Final `npm run test:e2e:realtime` passed all 4 Chromium journeys: member UI comment delivery plus finish/reopen, reconnect/resync, membership revocation, and guest unlock/comment/approval/revocation.
+- Final `npm run test:e2e:a11y` rebuilt production assets and passed all 7 Chromium checks. `npm run format:check`, `npx tsc --noEmit`, production build, and targeted `git diff --check` passed.
+- Comment-mode scrolling was repaired without a visual change. Cooperative targets continue receiving `scroll:by`; non-cooperative cross-origin targets briefly receive native wheel/trackpad input directly, after which the comment overlay automatically reactivates.
+- Post-scroll regression passed: targeted Prettier, `npm run format:check`, `npx tsc --noEmit`, and both Laravel review Chromium tests.
+- The temporary member wheel-pass-through was superseded for checked public websites by the existing controlled proxy/bridge path. Browse mode retains the direct target iframe; Comment mode uses the sandboxed proxy, lets the proxied document scroll natively, and receives element/word click anchors from the injected bridge.
+- The proxy iframe is remounted when the compatibility layer changes so the direct iframe's `allow-same-origin` sandbox capability cannot carry into the proxy navigation. Manual Chromium verified the proxy sandbox is `allow-scripts allow-forms allow-popups` and its message origin is opaque (`null`).
+- Proxy bridge initialization now has an explicit request/ready handshake, preventing a load/listener race. Connected bridge frames receive pointer input directly, while the existing parent composer explicitly remains interactive.
+- Proxy/Canvas feature regression: 15 tests passed with 169 assertions. Laravel review E2E: 2 passed. Realtime member/guest E2E: 4 passed. Accessibility E2E: 7 passed. Targeted Pint, Prettier, TypeScript, standard production build, and targeted diff checks passed.
+- Follow-up proxy asset repair: the opaque proxy iframe could not carry the workspace session, so rewritten CSS/image/script requests redirected to login and rendered unstyled HTML. Rewritten resources now use one-hour signed URLs on a signed, rate-limited route outside session authentication. Unsigned requests remain forbidden and every fetch still passes URL/redirect/IP validation.
+- Final proxy/resource regression: 20 tests passed with 178 assertions; targeted Pint and diff checks passed.
+- No migration was added in this slice; all migrations through `2026_08_08_150000_add_guest_identity_to_activities_table` remain applied locally.
+- Third Phase 7 notification scheduling suite — passed: 12 focused tests, 59 assertions; the dedicated scheduling file has 6 tests covering mode normalization, secure unknown-value defaults, daily/30-minute due selection, privacy, authorization, checkpoints, deadline delivery, and cancellation.
+- `php artisan test` — passed after notification scheduling: 320 tests, 1,844 assertions.
+- Notification delivery migration fresh, rollback, and reapply — passed on isolated SQLite; local MySQL migration applied successfully as batch 6.
+- `php artisan schedule:list` — passed and lists reminders every minute plus digests every 30 minutes.
+- `npm run format:check`, `npx tsc --noEmit`, and `npm run build` — passed; no visual frontend source changed.
+- `npm run test:e2e:realtime` — passed: 4 Chromium tests.
+- Targeted Pint and targeted `git diff --check` passed. Full Pint still reports only the preserved pre-existing `CanvasController.php` formatting.
+
+## Manual checks
+
+- Read the full development plan, all accepted ADRs, the existing handoff, channel registration, comment actions/events, policies, models, and current tests.
+- Confirmed the review-page edit is limited to event subscriptions and connection-state handling; no JSX layout, CSS, or visible presentation changed.
+- Confirmed the channel handlers use public identifiers and existing server-side policies.
+- Confirmed all event dispatch call sites use the new model-derived routing contract.
+- Confirmed Reverb 1.10.2 does not implement the Pusher `pusher:signin` event; CanvasCue now uses Reverb-supported presence membership rather than the unsupported global sign-in flow.
+- Confirmed project and workspace revocation paths call Reverb's user-connection termination API with public ULIDs.
+- Confirmed the realtime E2E suite leaves zero `Realtime E2E` workspaces or users after completion.
+- Confirmed the guest response body does not contain team-only thread/reply text, internal label names, or email-derived aliases.
+- Confirmed authenticated outsiders cannot gain the member serializer merely by logging in before opening a public project.
+- Confirmed the migration preserves existing data through a `public` default and rolls back cleanly.
+- Confirmed raw guest browser tokens are not written to the database or server session.
+- Confirmed guest author names serialize correctly for threads and replies.
+- Confirmed a second canvas token/identity cannot reply to the first canvas thread.
+- Confirmed password-locked and revoked links fail before persistence.
+- Confirmed paused, expired-deadline, and finished reviews reject guest writes while member writes remain on member authorization rules.
+- Confirmed queued invitation content contains the raw guest URL while the database stores only its SHA-256 token hash.
+- Confirmed acceptance is recorded only after password unlock and the invitation email is bound to the guest identity.
+- Confirmed the guest serializer now supplies version data required by the shared review page without exposing team directories.
+- Confirmed the four-test Playwright suite self-cleans its realtime workspaces, users, invitations, guest identities, comments, and canvases.
+- Confirmed approve/request-changes outcomes are version-scoped and selected-version payloads cannot mix history from another review round.
+- Confirmed notes are trimmed, bounded, and rendered as ordinary escaped JSON/React text rather than rich HTML.
+- Confirmed removed member/guest actors can become null without deleting the historical decision.
+- Confirmed no email address is present in guest decision history.
+- Confirmed member and guest review decisions display the correct actor name in existing activity data without exposing guest email or the decision note.
+- Confirmed a different authorized reviewer notifies the canvas owner, while self-decisions and the existing `replies` preference suppress that notification.
+- Confirmed notification transport failure leaves the committed decision, activity, and finished state intact; activity persistence failure rolls all three back.
+- Confirmed no JSX structure, CSS, layout, or visible control changed in this Phase 7 slice.
+- Confirmed guest-created threads and replies generate two guest-attributed activity records and two safe owner notifications without comment bodies or guest email.
+- Confirmed `replies` preference suppresses guest new-thread notification but accepts the subsequent guest reply notification.
+- Confirmed removed owners and another canvas's owner receive no guest feedback notification or activity.
+- Confirmed audit storage failure rolls back guest feedback and review reopen, while notification failure leaves committed feedback and activity intact.
+- Confirmed duplicate reopen does not append duplicate activity and all recipient checks use current canvas authorization.
+- Confirmed this second Phase 7 slice changed no React component, JSX, CSS, layout, control, or frontend type.
+- Confirmed real digest content is derived only from safe labels and excludes comment bodies, guest emails, and notifications from canvases the user can no longer view.
+- Confirmed immediate review completion adds mail, muted review completion retains database delivery without mail, and due digest users are the only users queued.
+- Confirmed successful digest delivery advances its cutoff and a second run does not resend the same notifications.
+- Confirmed removed reminder creators and muted registered recipients cause terminal cancellation without email.
+- Confirmed reminder response/link identifiers are public ULIDs and scheduler output contains no recipient email.
+- Confirmed this third Phase 7 slice changed no React component, JSX, CSS, layout, control, or frontend type.
+- Confirmed invitation audit payloads omit recipient email, invitation message, raw token, and token hash; repeated acceptance/revocation does not append duplicate activity.
+- Confirmed reminder audit payloads contain counts/public ULIDs only and omit all recipient addresses.
+- Confirmed delivery failure telemetry contains public ULIDs and exception class only, excluding exception messages, emails, bodies, internal IDs, and arbitrary context.
+- Confirmed canvas detail/version/deadline/move activities are metadata-only and their mutations are atomic with audit persistence.
+- Confirmed this fourth Phase 7 slice changed no React component, JSX, CSS, layout, visual control, or frontend type.
+- Confirmed a workspace owner without explicit restricted-project membership cannot discover the restricted project, its canvas title, or matching comment text; all three appear only after current project membership is granted.
+- Confirmed exact-name matches precede prefixes, prefixes precede substring matches, and page ordering remains deterministic.
+- Confirmed `%`, `_`, and the escape character do not expand the result set, and overlong queries/pages are rejected before database work.
+- Confirmed member search responses omit email, role, internal user/workspace/membership IDs, and normalized canvas URLs.
+- Confirmed this fifth Phase 7 slice changed no React component, JSX, CSS, layout, visual control, or frontend type.
+- Confirmed analytics remains empty under default configuration and the workspace privacy override suppresses recording even when globally enabled.
+- Confirmed search analytics persists only result count, page, page size, and a boolean continuation flag; the searched phrase, matching record identifiers, user identity, and workspace public ULID are absent from serialized event data.
+- Confirmed eight sensitive/identifying property classes are rejected: body, email, token, raw URL, sequential ID, public target ID, IP address, and user agent.
+- Confirmed cross-tenant recording is rejected, retention values above 365 days are clamped, and pruning leaves future events intact.
+- Confirmed the database schema omits actor, guest, email, IP, user-agent, session, and URL columns, while internal tenant IDs are hidden from model serialization.
+- Confirmed this sixth Phase 7 slice changed no React component, JSX, CSS, layout, visual control, or frontend type.
+- Confirmed canvas creation analytics excludes the title, source URL, normalized URL, project/canvas identifiers, and creator identity.
+- Confirmed member and guest thread/reply analytics contains exactly `actor_type`, excluding anchors, route/title data, bodies, emails, browser token hashes, and public identifiers.
+- Confirmed member and guest review analytics contains exactly `actor_type` plus approved/changes-requested outcome, excluding the decision note and all decision/canvas/version/actor identifiers.
+- Confirmed forced analytics exceptions leave committed canvases, threads, replies, and review decisions intact and safe failure logs exclude exception messages and embedded email addresses.
+- Confirmed activity-induced transaction rollback leaves no thread, comment, review decision, or analytics event behind.
+- Confirmed a guest identity belonging to another workspace cannot record an event through the strict analytics boundary.
+- Confirmed this seventh Phase 7 slice changed no React component, JSX, CSS, layout, visual control, or frontend type.
+- Confirmed command-palette keyboard open/focus/Escape behavior and review-mode Enter/Space activation pass in Chromium.
+- Confirmed the accessibility slice changed only the Playwright harness, test dependency metadata, E2E test, and documentation; no UI component, JSX, CSS, layout, color, or visible control was changed.
+- Recorded the unresolved findings and remediation order in `docs/ACCESSIBILITY_AUDIT.md` instead of modifying the user's presentation.
+- Confirmed the three original critical profile-settings occurrences no longer appear in axe and added focused browser assertions for the upload, switch, and frequency-control names.
+- Confirmed the final production build contains the contrast changes and the complete WCAG 2.2 AA automated gate passes after rebuilding, eliminating stale-asset risk.
+- Confirmed dashboard, activity, notifications, profile settings, and review have no document-level horizontal scrolling at 320 CSS pixels, and dashboard/profile retain content and controls at 200% text size.
+- Confirmed reduced-motion emulation yields effectively immediate interface transitions and that primary dashboard/review controls expose visible focus indicators.
+- Confirmed the current local interactive app is not running Reverb on port 8080 (browser connection refused), while the dedicated realtime test command starts Reverb and passes; local runtime startup and product UI coverage are separate gaps.
+- Confirmed Comment mode captures overlay clicks and persists anchored comments through the real Inertia form, with no layout, color, spacing, typography, or visible-control change.
+- Confirmed member and guest browsers both use the visible overlay/composer path in the realtime suite and the second reviewer receives the saved comment live.
+- Confirmed the real `annual-update-26` Vercel iframe scrolls in Comment mode from `scrollY=0` to `scrollY=999`, then the overlay returns to `pointer-events: auto` and opens the existing anchor composer. The draft was discarded without persisting a comment.
+- Confirmed the final proxy-backed `annual-update-26` flow switches from the direct Vercel URL in Browse mode to the canvas-scoped proxy in Comment mode, scrolls natively from `scrollY=0` to `scrollY=900`, reports bridge scroll state, and opens the existing composer after a proxied-page click. No comment was persisted during this check.
+- Confirmed the signed-resource build on the real `annual-update-26` canvas has zero failed HTTP responses, restores the `Oswald` site font and images, and still scrolls natively from `scrollY=0` to `scrollY=800`. Visual screenshot inspection matches the styled target rather than the unstyled HTML fallback.
+- Follow-up layout/loading repair: the injected proxy bridge now announces readiness immediately and again at DOM/load milestones, and the parent reapplies Comment mode whenever a ready event arrives. This avoids waiting indefinitely for third-party analytics/assets and removes the race where the proxy remained in Browse behavior.
+- Bridge selection rectangles now subtract the proxied document's scroll offset before normalization. The unchanged composer automatically flips left/up near viewport edges and uses a viewport-bounded width, preventing the bottom/right clipping visible in the 17:02 screenshot.
+- Exact 2048x1152 Chromium verification after a native 800px scroll placed the 338x228 composer fully inside the viewport with zero failed asset responses. The verification opened a draft only and did not submit it.
+- Proxy stylesheet rewriting now resolves and signs relative `url(...)` and quoted `@import` references, while the narrowly scoped signed asset response supplies the cross-origin headers required by the opaque sandbox for fonts. The canvas HTML/API remain credentialed and do not receive wildcard CORS.
+- Proxy HTML resource parsing now preserves quoted asset URLs containing spaces instead of truncating them at the first space.
+- Final 2048x1152 Chromium verification on the real `annual-update-26` canvas reports `Oswald` and `BlowBrush` loaded, the body using `Oswald, sans-serif`, all 37 document images loaded, zero broken images, and a 10,400px scrollable document. Visual inspection confirms the original typography and hero artwork render in Comment mode.
+- A fresh-context Browse-versus-Comment comparison measured the first 25 visible headings, paragraphs, spans, and links. Both modes produced the same 1428x888 iframe viewport, 1428x10400 document, and identical font family, size, weight, line-height, letter-spacing, and text-transform values for every sampled element (including `Oswald` and `BlowBrush`).
+- Anchored-pin scroll repair: Comment mode now positions saved pins from the live bridge scroll state instead of incorrectly substituting each pin's saved scroll as the current scroll. The duplicate pin-rendering layer was removed without changing the surviving pin visuals.
+- Real `annual-update-26` Chromium verification scrolled the proxy document from 999px to 1500px; each of the three pins moved exactly -501px with its page content, and only one button per thread remained in the DOM. The Laravel review Playwright regression now verifies a saved pin moves when the target fixture scrolls.
+- Pin-scroll verification passed: TypeScript, production build, formatting, targeted diff check, and both Laravel review Chromium tests.
+- Comment-mode wheel repair: the controlled proxy bridge now accepts bounded `scroll:by` commands, and the parent forwards wheel/trackpad deltas while the bridge is connecting instead of swallowing them behind the draft overlay. Pending deltas are retained until the proxy confirms application.
+- Real `annual-update-26` Chromium verification after the target loaded applied a 700px wheel gesture as exactly 700px of document scroll; the first saved pin moved -699.98px with the target content. Proxy feature tests (6 tests, 51 assertions), TypeScript, production build, formatting, Pint, diff checks, and both Laravel review Chromium tests passed.
+- Open-comment wheel repair: saved pin/thread popovers live outside the draft overlay, so their wheel events previously stopped at the pin layer. The review now holds an explicit target-frame reference and forwards wheel events from the existing saved-thread wrapper through the same bridge. On the real canvas, wheeling over the visible saved-comment article moved the proxy document from 0px to 688px. The Laravel review browser regression now covers scrolling while a saved thread card is open; both Chromium tests, TypeScript, production build, formatting, and diff checks passed.
+- Final focused proxy regression passed: 12 tests, 67 assertions. Targeted Pint and `git diff --check` passed.
+
+## Known limitations
+
+- New 2026-11-18 UI: no Playwright coverage yet for the finish-review dialog or the team-only toggles (backend covered by `tests/Feature/Comments/TeamCommentVisibilityTest.php`). Changing a thread's visibility after creation is not supported.
+- Live cursors and a visible reconnect-state indicator are not implemented (optional Phase 5 enhancements). Guests do not appear in presence because they cannot join the member-only canvas channel.
+- General canvas changes other than finish/reopen do not yet broadcast Phase 5 events.
+- The repository still contains pre-existing uncommitted Antigravity changes and patch/reject artifacts.
+- Canvases finished before this migration are not backfilled with synthetic approvals because their historical outcome and actor cannot be inferred safely.
+- The guest Playwright journey covers unlock, acceptance, comment, finish, and revocation. Pause and expiry remain feature-tested rather than repeated in the browser suite.
+- External client `every_30_minutes` and `once_per_day` settings currently govern whether client email is enabled but do not aggregate separate external-recipient reminders into one digest; registered users have full digest aggregation.
+- Search currently uses bounded indexed-scope plus parameterized substring queries. MySQL full-text indexes remain deferred until production-like measurements justify their relevance/storage tradeoffs.
+- Phase 7 automated accessibility and tested keyboard workflows now have zero critical or serious axe findings on the covered pages.
+- A real VoiceOver/Safari or NVDA/Firefox assistive-technology session remains necessary before claiming WCAG conformance; automated semantics checks are only a proxy.
+- The dependency graph has 14 production-audit findings reported by npm, including 2 critical and 7 high findings; remediation and regression testing should be handled as a dedicated dependency-security issue.
+- Guest review still uses the direct/bridge-compatible target path because the current controlled proxy endpoint requires an authenticated workspace member. Guest-safe proxy authorization requires a canvas-bound, revocable guest capability rather than exposing the authenticated proxy route.
+- Complex sites can still exceed the proxy MVP's URL rewriting coverage (for example dynamically imported assets or navigation). The browser-extension compatibility layer remains the required fallback rather than weakening sandbox or SSRF controls.
 
 ## Next recommended issue
 
-Proceed to **Phase 8: Proxy hardening and extension fallback** or optionally run a full WCAG 2.2 AA automated audit with axe-core Playwright before exiting Phase 7.
+Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
-Phase 8 tasks:
-1. Implement controlled rewrite proxy (after SSRF threat model approval)
-2. SSRF/DNS-rebinding protections
-3. Resource and navigation rewriting
-4. Compatibility telemetry
-5. Build minimal Chrome extension
-6. Extension authentication and canvas selection
+## Required handoff format
+
+Future updates must preserve this structure and report exact commands and results. Do not mark a phase complete without its acceptance criteria, authorization tests, documentation, and required checks.

@@ -6,16 +6,21 @@ use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Events\CommentDeleted;
 use App\Models\Comment;
+use App\Models\GuestIdentity;
 use App\Models\User;
 
 class DeleteComment
 {
     public function __construct(private readonly RecordActivity $recordActivity) {}
 
-    public function handle(Comment $comment, User $actor): Comment
+    public function handle(Comment $comment, User|GuestIdentity $actor): Comment
     {
         $metadata = $comment->metadata ?? [];
-        $metadata['deleted_by_user_id'] = $actor->id;
+        if ($actor instanceof GuestIdentity) {
+            $metadata['deleted_by_guest_identity_id'] = $actor->id;
+        } else {
+            $metadata['deleted_by_user_id'] = $actor->id;
+        }
         $metadata['deleted_at'] = now()->toISOString();
 
         $comment->forceFill([
@@ -31,16 +36,11 @@ class DeleteComment
             'comment_public_id' => $comment->public_id,
         ]);
 
-        $comment->thread->loadMissing('canvas');
+        $comment->loadMissing('thread.canvas');
         $payload = app(BuildReviewSurfaceState::class)
             ->commentPayload($comment, null);
 
-        CommentDeleted::dispatch(
-            $comment,
-            $comment->thread->public_id,
-            $comment->thread->canvas->public_id,
-            $payload
-        );
+        CommentDeleted::dispatch($comment, $payload);
 
         return $comment->refresh();
     }

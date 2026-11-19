@@ -14,7 +14,7 @@ class CommentPolicy
         return $comment->deleted_at === null
             && $comment->thread->archived_at === null
             && $comment->thread->canvas->archived_at === null
-            && $comment->thread->canvas->project->archived_at === null
+            && $comment->thread->canvas->project?->archived_at === null
             && (
                 $comment->author_user_id === $user->id
                 || $user->can('update', $comment->thread->canvas)

@@ -358,7 +358,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         </h3>
                     </div>
                     <div className="flex items-center text-left">
-                        <div className="flex items-center text-sm text-[#8c8782]">
+                        <div className="flex items-center text-sm text-[#6f6964]">
                             <span>{date}</span>
                             &nbsp;·&nbsp;Website&nbsp;·&nbsp;
                             <TooltipProvider>

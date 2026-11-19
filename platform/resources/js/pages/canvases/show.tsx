@@ -31,7 +31,7 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
             <div className="flex h-full flex-1 flex-col gap-6 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1">
-                        <p className="text-muted-foreground text-sm font-medium">{canvas.project.name}</p>
+                        <p className="text-muted-foreground text-sm font-medium">{canvas.project?.name ?? 'No project'}</p>
                         <h1 className="text-2xl font-semibold tracking-normal">{canvas.title}</h1>
                         <p className="text-muted-foreground max-w-3xl text-sm">
                             Review surface placeholder. Target loading, Browse/Comment modes, and annotation overlay come next.

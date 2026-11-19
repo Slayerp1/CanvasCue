@@ -7,10 +7,13 @@ use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\DeleteCanvas;
 use App\Domain\Canvases\Actions\FinishCanvasReview;
+use App\Domain\Canvases\Actions\MoveCanvas;
 use App\Domain\Canvases\Actions\ReopenCanvasReview;
 use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
+use App\Domain\Canvases\Enums\ReviewAudience;
+use App\Domain\Canvases\Enums\ReviewDecisionOutcome;
 use App\Domain\Canvases\Services\ProxyPreviewRenderer;
 use App\Domain\Canvases\Services\QuotaExceeded;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
@@ -23,6 +26,7 @@ use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
+use App\Http\Requests\Canvases\StoreReviewDecisionRequest;
 use App\Http\Requests\Comments\StoreCommentReplyRequest;
 use App\Http\Requests\Comments\StoreCommentThreadRequest;
 use App\Http\Requests\Comments\UpdateCommentRequest;
@@ -48,7 +52,7 @@ class CanvasController extends Controller
     {
         $canvas->load('project:id,public_id,workspace_id,name,visibility');
 
-        if ($canvas->project->visibility !== Project::VISIBILITY_PUBLIC) {
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
             if (! auth()->check()) {
                 return redirect()->route('login');
             }
@@ -74,10 +78,10 @@ class CanvasController extends Controller
                 'normalizedUrl' => $canvas->normalized_url,
                 'archivedAt' => $canvas->archived_at?->toISOString(),
                 'createdAt' => $canvas->created_at?->toISOString(),
-                'project' => [
+                'project' => $canvas->project ? [
                     'id' => $canvas->project->public_id,
                     'name' => $canvas->project->name,
-                ],
+                ] : null,
                 'workspace' => [
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
@@ -101,7 +105,7 @@ class CanvasController extends Controller
     {
         $canvas->load('project:id,public_id,workspace_id,name,visibility');
 
-        if ($canvas->project->visibility !== Project::VISIBILITY_PUBLIC) {
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
             if (! auth()->check()) {
                 return redirect()->route('login');
             }
@@ -120,6 +124,19 @@ class CanvasController extends Controller
 
         $latestRenderJob = $canvas->renderJobs->first();
 
+        $storedIframe = data_get($canvas->settings, 'review_surface.iframe');
+        if (! is_array($storedIframe) && ! app()->runningUnitTests()) {
+            try {
+                $appOrigin = $request->getSchemeAndHttpHost();
+                $isLocalFixture = str_contains($canvas->normalized_url, '127.0.0.1:8787') || str_contains($canvas->normalized_url, 'localhost:8787') || str_contains($canvas->normalized_url, '127.0.0.1:8788') || str_contains($canvas->normalized_url, 'localhost:8788');
+
+                $storeDirectIframeCompatibility = app(StoreDirectIframeCompatibility::class);
+                $canvas = $storeDirectIframeCompatibility->handle($canvas, $appOrigin, $isLocalFixture);
+            } catch (\Exception $e) {
+                // Silently fallback so target page unavailability doesn't break review rendering
+            }
+        }
+
         // Get requested version or default to the latest active version
         $versionNumber = $request->query('version');
         $currentVersion = $versionNumber
@@ -130,8 +147,8 @@ class CanvasController extends Controller
             abort(404, 'Version not found.');
         }
 
-        $isGuest = ! auth()->check();
-        $viewer = $request->user();
+        $viewer = $this->authorizedReviewViewer($request, $canvas);
+        $isGuest = $viewer === null;
 
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
@@ -141,6 +158,7 @@ class CanvasController extends Controller
             threadSort: (string) $request->query('thread_sort', 'latest'),
             viewer: $viewer,
             version: $currentVersion,
+            audience: $isGuest ? ReviewAudience::Guest : ReviewAudience::Team,
         );
 
         $review['capabilities'] = [
@@ -163,10 +181,10 @@ class CanvasController extends Controller
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
-                'project' => [
+                'project' => $canvas->project ? [
                     'id' => $canvas->project->public_id,
                     'name' => $canvas->project->name,
-                ],
+                ] : null,
                 'workspace' => [
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
@@ -195,7 +213,7 @@ class CanvasController extends Controller
     ): Response|RedirectResponse {
         $canvas->load('project:id,public_id,workspace_id,name,visibility');
 
-        if ($canvas->project->visibility !== Project::VISIBILITY_PUBLIC) {
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
             if (! auth()->check()) {
                 return redirect()->route('login');
             }
@@ -231,14 +249,18 @@ class CanvasController extends Controller
             ->latest()
             ->first() ?? $canvas->renderJobs()->latest()->first();
 
+        $viewer = $this->authorizedReviewViewer($request, $canvas);
+        $audience = $viewer === null ? ReviewAudience::Guest : ReviewAudience::Team;
+
         $baseReview = $buildReviewSurfaceState->handle(
             canvas: $canvas,
             latestRenderJob: $latestRenderJobBase,
             threadFilter: 'all',
             highlightedThreadId: null,
             threadSort: 'latest',
-            viewer: $request->user(),
+            viewer: $viewer,
             version: $baseVersion,
+            audience: $audience,
         );
 
         $compareReview = $buildReviewSurfaceState->handle(
@@ -247,8 +269,9 @@ class CanvasController extends Controller
             threadFilter: 'all',
             highlightedThreadId: null,
             threadSort: 'latest',
-            viewer: $request->user(),
+            viewer: $viewer,
             version: $compareVersion,
+            audience: $audience,
         );
 
         $baseReview['capabilities'] = [
@@ -268,10 +291,10 @@ class CanvasController extends Controller
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
-                'project' => [
+                'project' => $canvas->project ? [
                     'id' => $canvas->project->public_id,
                     'name' => $canvas->project->name,
-                ],
+                ] : null,
                 'workspace' => [
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
@@ -402,7 +425,8 @@ HTML;
             anchor: $request->validated('anchor'),
             body: $request->validated('body'),
             title: $request->validated('title'),
-            version: $version
+            version: $version,
+            visibility: $request->validated('visibility') ?? CommentThread::VISIBILITY_PUBLIC,
         );
 
         return back()->with('status', 'comment-thread-created');
@@ -417,6 +441,7 @@ HTML;
             thread: $commentThread,
             author: $request->user(),
             body: $request->validated('body'),
+            visibility: $request->validated('visibility') ?? Comment::VISIBILITY_PUBLIC,
         );
 
         return back()->with('status', 'comment-reply-created');
@@ -568,18 +593,9 @@ HTML;
         return to_route('dashboard')->with('status', 'canvas-restored');
     }
 
-    public function move(Request $request, Canvas $canvas): RedirectResponse
+    public function move(Request $request, Canvas $canvas, MoveCanvas $moveCanvas): RedirectResponse
     {
-        if (! Gate::forUser($request->user())->allows('update', $canvas)) {
-            \Log::error('Move Canvas 403: User cannot update canvas', [
-                'user_id' => $request->user()->id,
-                'canvas_id' => $canvas->id,
-                'canvas_archived' => $canvas->archived_at,
-                'project_archived' => $canvas->project?->archived_at,
-                'can_update_project' => $canvas->project ? Gate::forUser($request->user())->allows('update', $canvas->project) : true,
-            ]);
-            abort(403, 'You do not have permission to update this canvas.');
-        }
+        Gate::forUser($request->user())->authorize('update', $canvas);
 
         $request->validate([
             'project_id' => 'nullable|string',
@@ -592,28 +608,34 @@ HTML;
             $project = Project::where('public_id', $projectId)->firstOrFail();
 
             if (! Gate::forUser($request->user())->allows('view', $project)) {
-                \Log::error('Move Canvas 403: User cannot view target project');
                 abort(403, 'You do not have permission to view the target project.');
             }
 
             if ($project->workspace_id !== $canvas->workspace_id) {
-                \Log::error('Move Canvas 403: Cross-workspace move');
                 abort(403, 'Cannot move canvas across workspaces.');
             }
         }
 
-        $canvas->update([
-            'project_id' => $project ? $project->id : null,
-        ]);
+        $moveCanvas->handle($canvas, $project, $request->user());
 
         return back()->with('success', 'Canvas successfully moved.');
     }
 
-    public function finishReview(Request $request, Canvas $canvas, FinishCanvasReview $finishCanvasReview): RedirectResponse
+    public function finishReview(StoreReviewDecisionRequest $request, Canvas $canvas, FinishCanvasReview $finishCanvasReview): RedirectResponse
     {
         Gate::forUser($request->user())->authorize('update', $canvas);
+        $versionId = $request->validated('canvas_version_id');
+        $version = $versionId
+            ? $canvas->versions()->where('public_id', $versionId)->firstOrFail()
+            : null;
 
-        $finishCanvasReview->handle($canvas, $request->user());
+        $finishCanvasReview->handle(
+            $canvas,
+            $request->user(),
+            ReviewDecisionOutcome::from($request->validated('decision')),
+            $request->validated('note'),
+            $version,
+        );
 
         return back()->with('status', 'canvas-review-finished');
     }
@@ -625,6 +647,17 @@ HTML;
         $reopenCanvasReview->handle($canvas, $request->user());
 
         return back()->with('status', 'canvas-review-reopened');
+    }
+
+    private function authorizedReviewViewer(Request $request, Canvas $canvas): ?User
+    {
+        $user = $request->user();
+
+        if ($user === null || Gate::forUser($user)->denies('view', $canvas)) {
+            return null;
+        }
+
+        return $user;
     }
 
     private function messageForUnsafeUrl(string $reason): string

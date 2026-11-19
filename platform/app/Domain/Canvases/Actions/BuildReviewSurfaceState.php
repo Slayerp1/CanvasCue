@@ -2,10 +2,14 @@
 
 namespace App\Domain\Canvases\Actions;
 
+use App\Domain\Canvases\Enums\ReviewAudience;
+use App\Domain\Canvases\Services\ReviewProxyOrigin;
 use App\Models\Canvas;
+use App\Models\CanvasReviewDecision;
 use App\Models\CanvasVersion;
 use App\Models\Comment;
 use App\Models\CommentThread;
+use App\Models\GuestIdentity;
 use App\Models\RenderJob;
 use App\Models\User;
 use App\Models\WorkspaceLabel;
@@ -20,18 +24,18 @@ class BuildReviewSurfaceState
         string $threadFilter = 'all',
         ?string $highlightedThreadId = null,
         string $threadSort = 'latest',
-        ?User $viewer = null,
+        User|GuestIdentity|null $viewer = null,
         ?CanvasVersion $version = null,
         string $threadLabelFilter = '',
+        ReviewAudience $audience = ReviewAudience::Team,
     ): array {
         $threadFilter = in_array($threadFilter, [...CommentThread::STATUSES, 'all'], true) ? $threadFilter : 'all';
         $threadSort = in_array($threadSort, ['latest', 'oldest', 'priority'], true) ? $threadSort : 'latest';
-        $highlightedThreadId = $this->highlightedThreadId($canvas, $version, $highlightedThreadId);
+        $highlightedThreadId = $this->highlightedThreadId($canvas, $version, $highlightedThreadId, $audience);
         $iframeState = $this->iframeState($canvas);
-        $proxyState = $this->proxyState($canvas, $iframeState);
-        $counts = $this->threadCounts($canvas, $version);
-        $threads = $this->threads($canvas, $version, $threadFilter, $threadSort, $viewer, $threadLabelFilter);
-        $availableLabels = $this->availableLabels($canvas);
+        $proxyState = $this->proxyState($canvas, $iframeState, $audience);
+        $counts = $this->threadCounts($canvas, $version, $audience);
+        $threads = $this->threads($canvas, $version, $threadFilter, $threadSort, $viewer, $threadLabelFilter, $audience);
 
         return [
             'mode' => 'browse',
@@ -56,18 +60,20 @@ class BuildReviewSurfaceState
             'threadLabelFilter' => $threadLabelFilter,
             'highlightedThreadId' => $highlightedThreadId,
             'threads' => $threads,
-            'availableLabels' => $availableLabels,
-            'assignees' => $this->assignees($canvas),
-            'availableLabels' => WorkspaceLabel::query()
-                ->where('workspace_id', $canvas->workspace_id)
-                ->orderBy('name')
-                ->get(['public_id', 'name', 'color'])
-                ->map(fn (WorkspaceLabel $label): array => [
-                    'id' => $label->public_id,
-                    'name' => $label->name,
-                    'color' => $label->color,
-                ])->all(),
-            'mentionSuggestions' => $this->mentionSuggestions($canvas),
+            'assignees' => $audience->isGuest() ? [] : $this->assignees($canvas),
+            'availableLabels' => $audience->isGuest()
+                ? []
+                : WorkspaceLabel::query()
+                    ->where('workspace_id', $canvas->workspace_id)
+                    ->orderBy('name')
+                    ->get(['public_id', 'name', 'color'])
+                    ->map(fn (WorkspaceLabel $label): array => [
+                        'id' => $label->public_id,
+                        'name' => $label->name,
+                        'color' => $label->color,
+                    ])->all(),
+            'mentionSuggestions' => $audience->isGuest() ? [] : $this->mentionSuggestions($canvas),
+            'decisions' => $this->reviewDecisions($canvas, $version),
             'viewportPresets' => [
                 ['id' => 'desktop', 'label' => 'Desktop', 'width' => 1440, 'height' => 900],
                 ['id' => 'tablet', 'label' => 'Tablet', 'width' => 768, 'height' => 1024],
@@ -76,13 +82,40 @@ class BuildReviewSurfaceState
         ];
     }
 
-    private function highlightedThreadId(Canvas $canvas, ?CanvasVersion $version, ?string $highlightedThreadId): ?string
+    private function reviewDecisions(Canvas $canvas, ?CanvasVersion $version): array
     {
+        return CanvasReviewDecision::query()
+            ->where('canvas_id', $canvas->id)
+            ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
+            ->with(['actor:id,name', 'guestIdentity:id,display_name'])
+            ->latest()
+            ->limit(50)
+            ->get()
+            ->map(fn (CanvasReviewDecision $decision): array => [
+                'id' => $decision->public_id,
+                'outcome' => $decision->outcome->value,
+                'note' => $decision->note,
+                'actorName' => $decision->actor?->name ?? $decision->guestIdentity?->display_name ?? 'Former reviewer',
+                'actorType' => $decision->guest_identity_id !== null ? 'guest' : 'member',
+                'createdAt' => $decision->created_at?->toISOString(),
+            ])
+            ->all();
+    }
+
+    private function highlightedThreadId(
+        Canvas $canvas,
+        ?CanvasVersion $version,
+        ?string $highlightedThreadId,
+        ReviewAudience $audience,
+    ): ?string {
         if ($highlightedThreadId === null || $highlightedThreadId === '') {
             return null;
         }
 
         $query = $canvas->commentThreads()->where('public_id', $highlightedThreadId);
+        if ($audience->isGuest()) {
+            $query->where('visibility', CommentThread::VISIBILITY_PUBLIC);
+        }
         if ($version) {
             $query->where('canvas_version_id', $version->id);
         }
@@ -93,10 +126,18 @@ class BuildReviewSurfaceState
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function threads(Canvas $canvas, ?CanvasVersion $version, string $threadFilter, string $threadSort, ?User $viewer, string $threadLabelFilter = ''): array
-    {
+    private function threads(
+        Canvas $canvas,
+        ?CanvasVersion $version,
+        string $threadFilter,
+        string $threadSort,
+        User|GuestIdentity|null $viewer,
+        string $threadLabelFilter,
+        ReviewAudience $audience,
+    ): array {
         return $canvas->commentThreads()
             ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
+            ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
             ->when($threadFilter !== 'all', fn ($query) => $query->where('status', $threadFilter))
             ->when($threadLabelFilter !== '', fn ($query) => $query->whereJsonContains('labels', $threadLabelFilter))
             ->when(
@@ -108,55 +149,51 @@ class BuildReviewSurfaceState
             )
             ->with([
                 'creator:id,name',
+                'guestIdentity:id,display_name',
                 'assignee:id,public_id,name',
-                'firstComment',
-                'firstComment.author:id,name',
                 'comments' => fn ($query) => $query
+                    ->when($audience->isGuest(), fn ($commentQuery) => $commentQuery->where('visibility', Comment::VISIBILITY_PUBLIC))
                     ->oldest()
-                    ->with('author:id,name'),
+                    ->with(['author:id,name', 'guestIdentity:id,display_name']),
             ])
             ->limit(20)
             ->get()
-            ->map(function (CommentThread $thread) use ($viewer): array {
-                return $this->threadPayload($thread, $viewer);
+            ->map(function (CommentThread $thread) use ($viewer, $audience): array {
+                return $this->threadPayload($thread, $viewer, $audience);
             })
             ->all();
     }
 
-    /**
-     * @return array<int, string>
-     */
-    private function availableLabels(Canvas $canvas): array
-    {
-        $tenantLabels = $canvas->workspace
-            ->commentThreads()
-            ->whereNotNull('labels')
-            ->pluck('labels')
-            ->flatten()
-            ->filter()
-            ->map(fn ($label) => (string) $label)
-            ->unique()
-            ->values()
-            ->all();
+    public function threadPayload(
+        CommentThread $thread,
+        User|GuestIdentity|null $viewer,
+        ReviewAudience $audience = ReviewAudience::Team,
+    ): array {
+        $comments = $thread->relationLoaded('comments')
+            ? $thread->comments
+            : $thread->comments()->oldest()->with(['author:id,name', 'guestIdentity:id,display_name'])->get();
 
-        return array_values(array_unique(array_merge(['bug', 'design', 'copy', 'ux'], $tenantLabels)));
-    }
+        if ($audience->isGuest()) {
+            $comments = $comments->where('visibility', Comment::VISIBILITY_PUBLIC);
+        }
 
-    public function threadPayload(CommentThread $thread, ?User $viewer): array
-    {
-        $firstComment = $thread->firstComment;
+        $comments = $comments->sortBy('created_at')->values();
+        $firstComment = $comments->first();
 
         return [
             'id' => $thread->public_id,
             'title' => $thread->title,
             'status' => $thread->status,
+            'visibility' => $thread->visibility ?? CommentThread::VISIBILITY_PUBLIC,
             'priority' => $thread->priority ?? 'normal',
-            'labels' => array_values(array_filter($thread->labels ?? [], static fn ($label): bool => is_string($label) && $label !== '')),
+            'labels' => $audience->isGuest()
+                ? []
+                : array_values(array_filter($thread->labels ?? [], static fn ($label): bool => is_string($label) && $label !== '')),
             'createdAt' => $thread->created_at?->toISOString(),
             'creator' => [
-                'name' => $thread->creator?->name ?? 'Unknown user',
+                'name' => $thread->creator?->name ?? $thread->guestIdentity?->display_name ?? 'Unknown user',
             ],
-            'assignee' => $thread->assignee
+            'assignee' => ! $audience->isGuest() && $thread->assignee
                 ? [
                     'id' => $thread->assignee->public_id,
                     'name' => $thread->assignee->name,
@@ -183,32 +220,49 @@ class BuildReviewSurfaceState
             'firstComment' => $firstComment
                 ? [
                     'body' => $firstComment->deleted_at !== null ? 'This comment was deleted.' : $firstComment->body,
-                    'authorName' => $firstComment->author?->name ?? 'Unknown user',
+                    'authorName' => $firstComment->author?->name ?? $firstComment->guestIdentity?->display_name ?? 'Unknown user',
                     'createdAt' => $firstComment->created_at?->toISOString(),
                     'isDeleted' => $firstComment->deleted_at !== null,
                 ]
                 : null,
-            'comments' => $thread->comments
+            'comments' => $comments
                 ->map(fn (Comment $comment): array => $this->commentPayload($comment, $viewer))
                 ->all(),
         ];
     }
 
-    public function commentPayload(Comment $comment, ?User $viewer): array
+    /**
+     * Guests may only change their own public comments; the caller passes a guest
+     * viewer only while the canvas still accepts guest comments.
+     */
+    private function viewerCan(string $ability, Comment $comment, User|GuestIdentity|null $viewer): bool
+    {
+        if ($viewer instanceof GuestIdentity) {
+            return $comment->deleted_at === null
+                && $comment->guest_identity_id !== null
+                && $comment->guest_identity_id === $viewer->id
+                && $comment->visibility === Comment::VISIBILITY_PUBLIC;
+        }
+
+        return $viewer !== null && $viewer->can($ability, $comment);
+    }
+
+    public function commentPayload(Comment $comment, User|GuestIdentity|null $viewer): array
     {
         $deleted = $comment->deleted_at !== null;
 
         return [
             'id' => $comment->public_id,
             'body' => $deleted ? 'This comment was deleted.' : $comment->body,
-            'authorName' => $comment->author?->name ?? 'Unknown user',
+            'authorName' => $comment->author?->name ?? $comment->guestIdentity?->display_name ?? 'Unknown user',
             'createdAt' => $comment->created_at?->toISOString(),
             'editedAt' => $comment->edited_at?->toISOString(),
             'deletedAt' => $comment->deleted_at?->toISOString(),
             'isDeleted' => $deleted,
             'kind' => data_get($comment->metadata, 'kind'),
-            'canUpdate' => $viewer !== null && $viewer->can('update', $comment),
-            'canDelete' => $viewer !== null && $viewer->can('delete', $comment),
+            'visibility' => $comment->visibility ?? Comment::VISIBILITY_PUBLIC,
+            'canUpdate' => $this->viewerCan('update', $comment, $viewer),
+            'canDelete' => $this->viewerCan('delete', $comment, $viewer),
         ];
     }
 
@@ -280,10 +334,11 @@ class BuildReviewSurfaceState
     /**
      * @return array{totalThreads: int, active: int, inProgress: int, inReview: int, resolved: int}
      */
-    private function threadCounts(Canvas $canvas, ?CanvasVersion $version): array
+    private function threadCounts(Canvas $canvas, ?CanvasVersion $version, ReviewAudience $audience): array
     {
         $grouped = $canvas->commentThreads()
             ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
+            ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
             ->selectRaw('status, count(*) as aggregate')
             ->groupBy('status')
             ->pluck('aggregate', 'status');
@@ -347,19 +402,42 @@ class BuildReviewSurfaceState
         ];
     }
 
-    private function proxyState(Canvas $canvas, array $iframeState): array
+    private function proxyState(Canvas $canvas, array $iframeState, ReviewAudience $audience = ReviewAudience::Team): array
     {
+        $targetHost = parse_url($canvas->normalized_url, PHP_URL_HOST);
+        $isLocalFixture = in_array($targetHost, ['127.0.0.1', 'localhost'], true);
+        $proxyOrigin = app(ReviewProxyOrigin::class);
+
+        // ADR-007: serve the site from its own capability origin, for both Browse and Comment mode.
+        // Only reached after the calling controller authorized this viewer for the canvas.
+        if ($proxyOrigin->enabled() && ! $isLocalFixture) {
+            $kind = $audience->isGuest() ? ReviewProxyOrigin::KIND_GUEST : ReviewProxyOrigin::KIND_MEMBER;
+
+            return [
+                'state' => 'available',
+                'canAttempt' => true,
+                'src' => $proxyOrigin->urlFor($canvas, $kind),
+                'origin' => $proxyOrigin->originFor($canvas, $kind),
+                'preferred' => true,
+                'reason' => 'separate_origin_proxy',
+                'safeMessage' => 'The website is shown through CanvasCue\'s review proxy.',
+                'sandbox' => ['allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups'],
+            ];
+        }
+
         $stored = data_get($canvas->settings, 'review_surface.iframe');
         $iframeWasChecked = is_array($stored) && in_array((string) ($stored['state'] ?? ''), ['candidate', 'blocked'], true);
-        $canAttempt = $iframeWasChecked && $iframeState['src'] === null;
+        $canAttempt = $iframeWasChecked && ! $isLocalFixture;
 
         return [
             'state' => $canAttempt ? 'available' : 'not_available',
             'canAttempt' => $canAttempt,
             'src' => $canAttempt ? route('canvases.review.proxy', $canvas->public_id) : null,
-            'reason' => $canAttempt ? 'direct_iframe_unavailable' : 'iframe_check_required',
+            'origin' => null,
+            'preferred' => false,
+            'reason' => $canAttempt ? 'comment_bridge_available' : 'iframe_check_required',
             'safeMessage' => $canAttempt
-                ? 'Direct iframe preview is unavailable. A controlled proxy preview can be attempted for this target.'
+                ? 'A controlled proxy preview is available for anchored commenting.'
                 : 'Run the iframe preview check before attempting controlled proxy preview.',
             'sandbox' => [
                 'allow-scripts',

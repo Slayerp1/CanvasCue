@@ -71,4 +71,10 @@ class CanvasVersion extends Model
     {
         return $this->hasMany(CommentThread::class);
     }
+
+    /** @return HasMany<CanvasReviewDecision, CanvasVersion> */
+    public function reviewDecisions(): HasMany
+    {
+        return $this->hasMany(CanvasReviewDecision::class);
+    }
 }

@@ -3,6 +3,8 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Analytics\Actions\RecordProductAnalyticsEvent;
+use App\Domain\Analytics\Enums\ProductAnalyticsEventName;
 use App\Domain\Canvases\Services\QuotaService;
 use App\Domain\Canvases\Services\SafeWebsiteUrl;
 use App\Models\Canvas;
@@ -18,11 +20,12 @@ class CreateWebsiteCanvas
         private readonly CreateCanvasVersion $createCanvasVersion,
         private readonly QuotaService $quotaService,
         private readonly RecordActivity $recordActivity,
+        private readonly RecordProductAnalyticsEvent $recordAnalytics,
     ) {}
 
     public function handle(Workspace $workspace, User $creator, SafeWebsiteUrl $url, ?string $title = null, ?Project $project = null): Canvas
     {
-        return DB::transaction(function () use ($workspace, $creator, $url, $title, $project): Canvas {
+        $canvas = DB::transaction(function () use ($workspace, $creator, $url, $title, $project): Canvas {
             $this->quotaService->reserveCanvas($workspace);
             $canvas = Canvas::create([
                 'workspace_id' => $workspace->id,
@@ -42,7 +45,7 @@ class CreateWebsiteCanvas
                 ],
             ]);
 
-            $this->createCanvasVersion->execute($canvas);
+            $this->createCanvasVersion->execute($canvas, $creator, recordActivity: false);
             $this->queueThumbnailRender->handle($canvas);
 
             $this->recordActivity->handle(
@@ -55,5 +58,14 @@ class CreateWebsiteCanvas
 
             return $canvas;
         });
+
+        $this->recordAnalytics->recordBestEffort(
+            $workspace,
+            $creator,
+            ProductAnalyticsEventName::CanvasCreated,
+            ['canvas_type' => Canvas::TYPE_WEBSITE],
+        );
+
+        return $canvas;
     }
 }

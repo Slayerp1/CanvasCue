@@ -86,7 +86,7 @@ export default function Profile({
                     <form onSubmit={submit} className="space-y-0 pb-20">
                         <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
                             <div>
-                                <Label>Profile picture</Label>
+                                <Label htmlFor="avatar-upload">Profile picture</Label>
                                 <p className="text-muted-foreground mt-1 text-sm">Your avatar is displayed near comments and notifications.</p>
                             </div>
                             <div className="flex items-center gap-4">
@@ -114,6 +114,7 @@ export default function Profile({
                                     </Tooltip>
                                 </TooltipProvider>
                                 <input
+                                    id="avatar-upload"
                                     ref={avatarInput}
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
@@ -142,6 +143,8 @@ export default function Profile({
                                 frequency={data.email_notification_frequency}
                                 onFrequencyChange={(frequency) => setData('email_notification_frequency', frequency)}
                                 description="You will receive emails on new comments or updates."
+                                enabledLabel="Enable email notifications"
+                                frequencyLabel="Email notification frequency"
                             />
                         </SettingsRow>
 
@@ -154,6 +157,8 @@ export default function Profile({
                                 frequency={data.client_email_notification_frequency}
                                 onFrequencyChange={(frequency) => setData('client_email_notification_frequency', frequency)}
                                 description="Your clients will receive emails on new comments or updates."
+                                enabledLabel="Enable client email notifications"
+                                frequencyLabel="Client email notification frequency"
                             />
                         </SettingsRow>
 
@@ -264,19 +269,23 @@ function NotificationControl({
     frequency,
     onFrequencyChange,
     description,
+    enabledLabel,
+    frequencyLabel,
 }: {
     enabled: boolean;
     onEnabledChange: (value: boolean) => void;
     frequency: string;
     onFrequencyChange: (value: string) => void;
     description: string;
+    enabledLabel: string;
+    frequencyLabel: string;
 }) {
     return (
         <div className="space-y-3">
-            <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label="Enable notifications" />
+            <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label={enabledLabel} />
             <p className="text-muted-foreground text-sm">{description}</p>
             <Select value={frequency} onValueChange={onFrequencyChange}>
-                <SelectTrigger className="w-64">
+                <SelectTrigger className="w-64" aria-label={frequencyLabel}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

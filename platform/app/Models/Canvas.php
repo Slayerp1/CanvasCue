@@ -110,6 +110,12 @@ class Canvas extends Model
         return $this->hasMany(CommentThread::class);
     }
 
+    /** @return HasMany<GuestIdentity, Canvas> */
+    public function guestIdentities(): HasMany
+    {
+        return $this->hasMany(GuestIdentity::class);
+    }
+
     /** @return BelongsTo<Asset, Canvas> */
     public function thumbnailAsset(): BelongsTo
     {
@@ -131,5 +137,11 @@ class Canvas extends Model
     public function invitations(): HasMany
     {
         return $this->hasMany(CanvasInvitation::class);
+    }
+
+    /** @return HasMany<CanvasReviewDecision, Canvas> */
+    public function reviewDecisions(): HasMany
+    {
+        return $this->hasMany(CanvasReviewDecision::class);
     }
 }

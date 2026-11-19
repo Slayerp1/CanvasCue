@@ -33,19 +33,20 @@ class ActivityController extends Controller
     }
 
     /**
-     * @return array<int, array{id: string, eventType: string, label: string, createdAt: string|null, actor: array{name: string, email: string}|null, context: array<string, string|null>|null, properties: array<string, mixed>}>
+     * @return array<int, array{id: string, eventType: string, label: string, createdAt: string|null, actor: array{name: string, email: string|null}|null, context: array<string, string|null>|null, properties: array<string, mixed>}>
      */
     private function activities(Workspace $workspace): array
     {
         $activities = $workspace->activities()
-            ->with('actor:id,name,email')
+            ->with(['actor:id,name,email', 'guestActor:id,display_name'])
             ->latest('created_at')
             ->limit(50)
-            ->get(['id', 'public_id', 'workspace_id', 'actor_user_id', 'event_type', 'properties', 'created_at']);
+            ->get(['id', 'public_id', 'workspace_id', 'actor_user_id', 'guest_identity_id', 'event_type', 'properties', 'created_at']);
 
         $canvasPublicIds = $activities->pluck('properties.canvas_public_id')->filter()->unique();
         $canvases = $canvasPublicIds->isNotEmpty()
             ? Canvas::with('project:id,name')
+                ->where('workspace_id', $workspace->id)
                 ->whereIn('public_id', $canvasPublicIds)
                 ->get(['id', 'public_id', 'project_id', 'title', 'source_url'])
                 ->keyBy('public_id')
@@ -65,15 +66,18 @@ class ActivityController extends Controller
                 ];
             }
 
+            $actor = $activity->actor
+                ? ['name' => $activity->actor->name, 'email' => $activity->actor->email]
+                : ($activity->guestActor
+                    ? ['name' => $activity->guestActor->display_name, 'email' => null]
+                    : null);
+
             return [
                 'id' => $activity->public_id,
                 'eventType' => $activity->event_type,
                 'label' => $this->labelFor($activity->event_type),
                 'createdAt' => $activity->created_at?->toISOString(),
-                'actor' => $activity->actor ? [
-                    'name' => $activity->actor->name,
-                    'email' => $activity->actor->email,
-                ] : null,
+                'actor' => $actor,
                 'context' => $context,
                 'properties' => $this->safeProperties($activity),
             ];
@@ -90,6 +94,17 @@ class ActivityController extends Controller
             'canvas.access_settings_changed' => 'Updated canvas access settings',
             'canvas.share_link_created' => 'Created a canvas share link',
             'canvas.share_link_revoked' => 'Revoked a canvas share link',
+            'canvas.invitation_sent' => 'Sent a canvas invitation',
+            'canvas.invitation_revoked' => 'Revoked a canvas invitation',
+            'canvas.invitation_accepted' => 'Accepted a canvas invitation',
+            'canvas.feedback_deadline_changed' => 'Changed the feedback deadline',
+            'canvas.reminders_scheduled' => 'Scheduled canvas reminders',
+            'canvas.reminder_deleted' => 'Deleted a scheduled reminder',
+            'canvas.version_created' => 'Created a canvas version',
+            'canvas.renamed' => 'Renamed a canvas',
+            'canvas.owner_changed' => 'Changed the canvas owner',
+            'canvas.source_changed' => 'Changed the canvas source',
+            'canvas.moved' => 'Moved a canvas',
             'project.created' => 'Created a project',
             'project.updated' => 'Updated a project',
             'project.archived' => 'Archived a project',
@@ -103,6 +118,9 @@ class ActivityController extends Controller
             'comment.deleted' => 'Deleted a comment',
             'comment_thread.status_updated' => 'Updated thread status',
             'comment_thread.triage_updated' => 'Updated assignment or priority',
+            'review.approved' => 'Approved the canvas review',
+            'review.changes_requested' => 'Requested changes on the canvas review',
+            'review.reopened' => 'Reopened the canvas review',
             default => 'Recorded activity',
         };
     }
@@ -121,8 +139,15 @@ class ActivityController extends Controller
             'project_name',
             'previous_visibility',
             'visibility',
+            'outcome',
             'invited_email',
             'role',
+            'previous_feedback_deadline_at',
+            'feedback_deadline_at',
+            'reminder_count',
+            'recipient_count',
+            'schedule_count',
+            'version_number',
         ];
 
         return collect($properties)

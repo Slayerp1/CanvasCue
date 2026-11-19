@@ -215,7 +215,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     {isSidebarOpen && (
                         <>
                             <span>Search</span>
-                            <span className="ml-auto rounded border border-[#d7d2ce] bg-white px-1.5 py-0.5 font-mono text-xs leading-none text-[#9c9690]">
+                            <span className="ml-auto rounded border border-[#d7d2ce] bg-white px-1.5 py-0.5 font-mono text-xs leading-none text-[#6f6964]">
                                 ⌘K
                             </span>
                         </>
@@ -342,7 +342,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                 <path d="M214.61,198.62a32,32,0,1,0-45.23,0,40,40,0,0,0-17.11,23.32,8,8,0,0,0,5.67,9.79A8.15,8.15,0,0,0,160,232a8,8,0,0,0,7.73-5.95C170.56,215.42,180.54,208,192,208s21.44,7.42,24.27,18.05a8,8,0,1,0,15.46-4.11A40,40,0,0,0,214.61,198.62ZM192,160a16,16,0,1,1-16,16A16,16,0,0,1,192,160Zm40-72v32a8,8,0,0,1-16,0V88H130.67a16.12,16.12,0,0,1-9.6-3.2L93.33,64H40V200h80a8,8,0,0,1,0,16H40a16,16,0,0,1-16-16V64A16,16,0,0,1,40,48H93.33a16.12,16.12,0,0,1,9.6,3.2L130.67,72H216A16,16,0,0,1,232,88Z" />
                                             </svg>
                                             <span className="mr-1 inline-block truncate">{project.name}</span>
-                                            <span className="text-xs font-normal whitespace-nowrap text-gray-500">({project.canvasCount ?? 0})</span>
+                                            <span className="text-xs font-normal whitespace-nowrap text-gray-600">({project.canvasCount ?? 0})</span>
                                         </Link>
 
                                         {/* Actions: visible on hover */}
@@ -504,7 +504,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
             <div className={`mt-auto pt-4 pb-5 ${isSidebarOpen ? 'px-5' : 'flex flex-col items-center px-2'}`}>
                 {isSidebarOpen && (
                     <div className="mb-4">
-                        <div className="flex items-center justify-between text-xs text-[#8c8782]">
+                        <div className="flex items-center justify-between text-xs text-[#6f6964]">
                             <span>Local alpha</span>
                             <span className="text-xs font-medium text-[#2563ff]">Phase 9+</span>
                         </div>
@@ -532,9 +532,9 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     <>
                                         <div className="min-w-0 flex-1">
                                             <div className="truncate text-[14px] leading-snug font-medium text-[#111]">{auth.user.name}</div>
-                                            <div className="truncate text-[12px] leading-snug text-[#8c8782]">{auth.user.email}</div>
+                                            <div className="truncate text-[12px] leading-snug text-[#6f6964]">{auth.user.email}</div>
                                         </div>
-                                        <ChevronDown className="size-4 shrink-0 text-[#8c8782]" />
+                                        <ChevronDown className="size-4 shrink-0 text-[#6f6964]" />
                                     </>
                                 )}
                             </button>

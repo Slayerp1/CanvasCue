@@ -19,7 +19,7 @@ export default function NotificationsPage() {
                 <div className="flex items-start justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-semibold text-[#111]">Notifications</h1>
-                        <p className="mt-1 text-[14px] text-[#8c8782]">
+                        <p className="mt-1 text-[14px] text-[#6f6964]">
                             {currentWorkspace?.name ?? 'No workspace selected'}
                             {hasUnread && (
                                 <>
@@ -51,7 +51,7 @@ export default function NotificationsPage() {
                     />
                 ) : (
                     <section className="mt-8 overflow-hidden rounded-2xl border border-[#e4e0dc] bg-white">
-                        <div className="border-b border-[#ece8e4] px-6 py-4 text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">
+                        <div className="border-b border-[#ece8e4] px-6 py-4 text-[11px] font-bold tracking-widest text-[#6f6964] uppercase">
                             Latest notifications
                         </div>
                         <ol className="divide-y divide-[#ece8e4]">
@@ -91,10 +91,10 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
                 <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className="font-medium text-[#111]">{notification.actorName ?? 'System'}</span>
                     <span className="text-[14px] text-[#4b4642]">{notification.label}</span>
-                    {notification.createdAt && <time className="text-[13px] text-[#8c8782]">{formatTime(notification.createdAt)}</time>}
+                    {notification.createdAt && <time className="text-[13px] text-[#6f6964]">{formatTime(notification.createdAt)}</time>}
                 </div>
                 {notificationDetail(notification) && <p className="mt-1 text-[13px] text-[#6f6964]">{notificationDetail(notification)}</p>}
-                <p className="mt-2 text-[12px] text-[#8c8782] italic">{notificationReason(notification)}</p>
+                <p className="mt-2 text-[12px] text-[#6f6964] italic">{notificationReason(notification)}</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                     {reviewHref && (
                         <Link

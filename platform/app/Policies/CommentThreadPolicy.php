@@ -20,7 +20,7 @@ class CommentThreadPolicy
         $canvas->loadMissing('project');
 
         return $canvas->archived_at === null
-            && $canvas->project->archived_at === null
+            && $canvas->project?->archived_at === null
             && $user->can('view', $canvas);
     }
 
@@ -30,7 +30,7 @@ class CommentThreadPolicy
 
         return $commentThread->archived_at === null
             && $commentThread->canvas->archived_at === null
-            && $commentThread->canvas->project->archived_at === null
+            && $commentThread->canvas->project?->archived_at === null
             && $user->can('view', $commentThread);
     }
 
@@ -40,7 +40,7 @@ class CommentThreadPolicy
 
         return $commentThread->archived_at === null
             && $commentThread->canvas->archived_at === null
-            && $commentThread->canvas->project->archived_at === null
+            && $commentThread->canvas->project?->archived_at === null
             && (
                 $commentThread->created_by_user_id === $user->id
                 || $user->can('update', $commentThread->canvas)

@@ -6,6 +6,7 @@ use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Events\CommentUpdated;
 use App\Models\Comment;
+use App\Models\GuestIdentity;
 use App\Models\User;
 use InvalidArgumentException;
 
@@ -13,7 +14,7 @@ class UpdateComment
 {
     public function __construct(private readonly RecordActivity $recordActivity) {}
 
-    public function handle(Comment $comment, User $actor, string $body): Comment
+    public function handle(Comment $comment, User|GuestIdentity $actor, string $body): Comment
     {
         $body = trim($body);
 
@@ -33,16 +34,11 @@ class UpdateComment
             'comment_public_id' => $comment->public_id,
         ]);
 
-        $comment->thread->loadMissing('canvas');
+        $comment->loadMissing('thread.canvas');
         $payload = app(BuildReviewSurfaceState::class)
             ->commentPayload($comment, null);
 
-        CommentUpdated::dispatch(
-            $comment,
-            $comment->thread->public_id,
-            $comment->thread->canvas->public_id,
-            $payload
-        );
+        CommentUpdated::dispatch($comment, $payload);
 
         return $comment->refresh();
     }

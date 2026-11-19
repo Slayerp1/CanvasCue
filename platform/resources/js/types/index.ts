@@ -107,7 +107,7 @@ export interface Activity {
     createdAt: string | null;
     actor: {
         name: string;
-        email: string;
+        email: string | null;
     } | null;
     context?: {
         canvas_title?: string;
@@ -164,7 +164,7 @@ export interface CanvasDetail {
     project: {
         id: string;
         name: string;
-    };
+    } | null;
     workspace: {
         id: string;
         name: string;
@@ -181,7 +181,7 @@ export interface CanvasReview {
     project: {
         id: string;
         name: string;
-    };
+    } | null;
     workspace: {
         id: string;
         name: string;
@@ -216,6 +216,10 @@ export interface CanvasReview {
                 state: 'not_available' | 'available';
                 canAttempt: boolean;
                 src: string | null;
+                /** Separate-origin proxy (ADR-007): exact origin for postMessage checks. */
+                origin?: string | null;
+                /** True when the separate-origin proxy serves both Browse and Comment mode. */
+                preferred?: boolean;
                 reason: string;
                 safeMessage: string;
                 sandbox: string[];
@@ -235,6 +239,14 @@ export interface CanvasReview {
         assignees: ReviewAssignee[];
         availableLabels: Array<{ id: string; name: string; color: string | null }>;
         mentionSuggestions: ReviewMentionSuggestion[];
+        decisions: Array<{
+            id: string;
+            outcome: 'approved' | 'changes_requested';
+            note: string | null;
+            actorName: string;
+            actorType: 'member' | 'guest';
+            createdAt: string;
+        }>;
         capabilities: {
             refreshFixtureIframe: boolean;
             refreshPublicIframe: boolean;
@@ -243,10 +255,13 @@ export interface CanvasReview {
     };
 }
 
+export type ReviewVisibility = 'public' | 'team';
+
 export interface ReviewThread {
     id: string;
     title: string | null;
     status: ReviewThreadStatus;
+    visibility: ReviewVisibility;
     priority: ReviewThreadPriority;
     labels: string[];
     createdAt: string | null;
@@ -294,6 +309,7 @@ export interface ReviewThreadComment {
     deletedAt: string | null;
     isDeleted: boolean;
     kind: string | null;
+    visibility: ReviewVisibility;
     canUpdate: boolean;
     canDelete: boolean;
 }

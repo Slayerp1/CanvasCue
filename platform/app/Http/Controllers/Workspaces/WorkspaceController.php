@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Workspaces;
 
+use App\Domain\Realtime\Contracts\TerminatesRealtimeConnections;
 use App\Http\Controllers\Controller;
 use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class WorkspaceController extends Controller
@@ -44,7 +46,7 @@ class WorkspaceController extends Controller
     /**
      * Delete the workspace.
      */
-    public function destroy(Request $request, Workspace $workspace): RedirectResponse
+    public function destroy(Request $request, Workspace $workspace, TerminatesRealtimeConnections $realtimeConnections): RedirectResponse
     {
         Gate::authorize('delete', $workspace);
 
@@ -55,9 +57,20 @@ class WorkspaceController extends Controller
         }
 
         $activeWorkspaceId = $request->session()->get('active_workspace_id');
+        $formerMembers = DB::transaction(function () use ($workspace) {
+            $members = $workspace->members()->with('user')->get();
 
-        $workspace->members()->delete();
-        $workspace->delete();
+            $workspace->members()->delete();
+            $workspace->delete();
+
+            return $members;
+        });
+
+        $formerMembers
+            ->pluck('user')
+            ->filter()
+            ->unique('id')
+            ->each(fn ($formerMember) => $realtimeConnections->terminate($formerMember));
 
         // If the active workspace was deleted, set the active workspace to the user's next oldest workspace
         if ($activeWorkspaceId === $workspace->public_id || $activeWorkspaceId === $workspace->id) {

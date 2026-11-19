@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\Canvas;
 use App\Models\CommentThread;
+use App\Models\GuestIdentity;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
@@ -120,4 +122,44 @@ test('activity page exposes only safe activity properties', function () {
             ->missing('activities.0.properties.body')
             ->missing('activities.0.properties.internal_user_id')
         );
+});
+
+test('activity page presents guest review decisions without exposing guest email or decision note', function () {
+    [$workspace, , $canvas, $owner] = createCommentableCanvas();
+    $guest = GuestIdentity::query()->create([
+        'canvas_id' => $canvas->id,
+        'display_name' => 'Client Reviewer',
+        'email' => 'private-client@example.test',
+        'browser_token_hash' => hash('sha256', 'guest-activity-test-token'),
+    ]);
+
+    Activity::query()->create([
+        'workspace_id' => $workspace->id,
+        'actor_user_id' => null,
+        'guest_identity_id' => $guest->id,
+        'subject_type' => Canvas::class,
+        'subject_id' => $canvas->id,
+        'event_type' => 'review.changes_requested',
+        'properties' => [
+            'canvas_public_id' => $canvas->public_id,
+            'outcome' => 'changes_requested',
+            'note' => 'Do not expose this decision note.',
+            'guest_email' => $guest->email,
+        ],
+    ]);
+
+    $response = $this->actingAs($owner)->get(route('activity'));
+
+    $response->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('activities.0.label', 'Requested changes on the canvas review')
+        ->where('activities.0.actor.name', 'Client Reviewer')
+        ->where('activities.0.actor.email', null)
+        ->where('activities.0.context.canvas_public_id', $canvas->public_id)
+        ->where('activities.0.properties.outcome', 'changes_requested')
+        ->missing('activities.0.properties.note')
+        ->missing('activities.0.properties.guest_email'));
+
+    expect($response->getContent())
+        ->not->toContain('private-client@example.test')
+        ->not->toContain('Do not expose this decision note.');
 });

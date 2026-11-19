@@ -103,6 +103,12 @@ class Workspace extends Model
         return $this->hasMany(Activity::class);
     }
 
+    /** @return HasMany<ProductAnalyticsEvent, Workspace> */
+    public function productAnalyticsEvents(): HasMany
+    {
+        return $this->hasMany(ProductAnalyticsEvent::class);
+    }
+
     public function hasMember(User $user): bool
     {
         return $this->members()

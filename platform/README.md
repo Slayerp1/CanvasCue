@@ -41,7 +41,9 @@ php artisan migrate
 composer run dev
 ```
 
-This runs Laravel, the queue listener, logs, and Vite together. Reverb, Redis-backed queues, and the renderer worker will be wired in later Phase 0/Phase 5 work.
+This runs Laravel, the queue listener, logs, Vite, Reverb, and the renderer worker together. Configure the Reverb variables in `.env` to exercise realtime delivery. Redis-backed queues, cache, sessions, rate limits, and presence remain required for production-like operation.
+
+Run the isolated two-browser Reverb verification with `npm run test:e2e:realtime`. It uses Laravel on port 8765 and cleans up its temporary database fixtures.
 
 Open `http://127.0.0.1:8000`. `http://localhost:5173` is Vite only and should not be used as the application URL.
 

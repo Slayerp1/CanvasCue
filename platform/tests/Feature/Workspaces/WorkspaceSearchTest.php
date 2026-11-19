@@ -4,6 +4,8 @@ use App\Models\Canvas;
 use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\Project;
+use App\Models\User;
+use App\Models\WorkspaceMember;
 
 test('outsider cannot search in another workspace', function () {
     $ownerA = createOutsider();
@@ -29,7 +31,8 @@ test('workspace search requires minimum query length', function () {
 
     expect($response['projects'])->toBeEmpty()
         ->and($response['canvases'])->toBeEmpty()
-        ->and($response['comment_threads'])->toBeEmpty();
+        ->and($response['comment_threads'])->toBeEmpty()
+        ->and($response['members'])->toBeEmpty();
 });
 
 test('workspace search returns matching projects', function () {
@@ -144,4 +147,163 @@ test('workspace search scopes results strictly to tenant', function () {
         ->json();
 
     expect($response['projects'])->toBeEmpty();
+});
+
+test('workspace search returns member names without email role or internal ids', function () {
+    $owner = createOutsider();
+    $workspace = $owner->workspaceMemberships()->first()->workspace;
+    $member = User::factory()->create([
+        'name' => 'Priya Searchable',
+        'email' => 'private-priya@example.test',
+    ]);
+    $workspace->members()->create([
+        'user_id' => $member->id,
+        'role' => WorkspaceMember::ROLE_MEMBER,
+        'joined_at' => now(),
+    ]);
+
+    $response = $this->actingAs($owner)
+        ->getJson(route('workspaces.search', ['workspace' => $workspace->public_id, 'q' => 'Priya']))
+        ->assertOk();
+
+    $response->assertJsonPath('members.0.id', $member->public_id)
+        ->assertJsonPath('members.0.name', 'Priya Searchable')
+        ->assertJsonMissing(['email' => 'private-priya@example.test'])
+        ->assertJsonMissing(['role' => WorkspaceMember::ROLE_MEMBER]);
+
+    expect($response->json('members.0'))->not->toHaveKeys(['email', 'role', 'user_id', 'workspace_id']);
+});
+
+test('workspace search finds canvas urls and treats wildcard characters literally', function () {
+    $owner = createOutsider();
+    $workspace = $owner->workspaceMemberships()->first()->workspace;
+    $urlCanvas = Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'title' => 'Homepage',
+        'normalized_url' => 'https://example.test/campaign-landing',
+    ]);
+    $literal = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'name' => 'Release _x checklist',
+    ]);
+    Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'name' => 'Release ax checklist',
+    ]);
+
+    $urlResults = $this->actingAs($owner)
+        ->getJson(route('workspaces.search', ['workspace' => $workspace->public_id, 'q' => 'campaign-landing']))
+        ->assertOk()
+        ->json();
+    $literalResults = $this->actingAs($owner)
+        ->getJson(route('workspaces.search', ['workspace' => $workspace->public_id, 'q' => '_x']))
+        ->assertOk()
+        ->json();
+
+    expect($urlResults['canvases'])->toHaveCount(1)
+        ->and($urlResults['canvases'][0]['id'])->toBe($urlCanvas->public_id)
+        ->and($literalResults['projects'])->toHaveCount(1)
+        ->and($literalResults['projects'][0]['id'])->toBe($literal->public_id);
+});
+
+test('workspace search hides restricted project content until current project access exists', function () {
+    $viewer = createOutsider();
+    $workspace = $viewer->workspaceMemberships()->first()->workspace;
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $viewer->id,
+        'name' => 'Secret Launch',
+        'visibility' => Project::VISIBILITY_RESTRICTED,
+    ]);
+    $canvas = Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'created_by_user_id' => $viewer->id,
+        'title' => 'Secret Launch Canvas',
+    ]);
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $viewer->id,
+    ]);
+    Comment::factory()->create([
+        'workspace_id' => $workspace->id,
+        'comment_thread_id' => $thread->id,
+        'author_user_id' => $viewer->id,
+        'body' => 'Secret launch feedback',
+    ]);
+
+    $hidden = $this->actingAs($viewer)
+        ->getJson(route('workspaces.search', ['workspace' => $workspace->public_id, 'q' => 'Secret']))
+        ->assertOk()
+        ->json();
+
+    expect($hidden['projects'])->toBeEmpty()
+        ->and($hidden['canvases'])->toBeEmpty()
+        ->and($hidden['comment_threads'])->toBeEmpty();
+
+    $project->members()->attach($viewer->id);
+    $visible = $this->actingAs($viewer)
+        ->getJson(route('workspaces.search', ['workspace' => $workspace->public_id, 'q' => 'Secret']))
+        ->assertOk()
+        ->json();
+
+    expect($visible['projects'])->toHaveCount(1)
+        ->and($visible['canvases'])->toHaveCount(1)
+        ->and($visible['comment_threads'])->toHaveCount(1);
+});
+
+test('workspace search uses deterministic relevance and bounded pages', function () {
+    $owner = createOutsider();
+    $workspace = $owner->workspaceMemberships()->first()->workspace;
+
+    foreach (['Zed Alpha', 'Alpha Beta', 'Alpha'] as $name) {
+        Project::factory()->create([
+            'workspace_id' => $workspace->id,
+            'created_by_user_id' => $owner->id,
+            'name' => $name,
+        ]);
+    }
+
+    $first = $this->actingAs($owner)
+        ->getJson(route('workspaces.search', [
+            'workspace' => $workspace->public_id,
+            'q' => 'alpha',
+            'page' => 1,
+            'per_page' => 2,
+        ]))
+        ->assertOk()
+        ->json();
+    $second = $this->actingAs($owner)
+        ->getJson(route('workspaces.search', [
+            'workspace' => $workspace->public_id,
+            'q' => 'alpha',
+            'page' => 2,
+            'per_page' => 2,
+        ]))
+        ->assertOk()
+        ->json();
+
+    expect(array_column($first['projects'], 'name'))->toBe(['Alpha', 'Alpha Beta'])
+        ->and($first['meta']['has_more']['projects'])->toBeTrue()
+        ->and(array_column($second['projects'], 'name'))->toBe(['Zed Alpha'])
+        ->and($second['meta'])->toMatchArray(['page' => 2, 'per_page' => 2]);
+});
+
+test('workspace search validates resource bounds', function () {
+    $owner = createOutsider();
+    $workspace = $owner->workspaceMemberships()->first()->workspace;
+
+    $this->actingAs($owner)
+        ->getJson(route('workspaces.search', [
+            'workspace' => $workspace->public_id,
+            'q' => str_repeat('a', 101),
+            'per_page' => 21,
+        ]))
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['q', 'per_page']);
 });

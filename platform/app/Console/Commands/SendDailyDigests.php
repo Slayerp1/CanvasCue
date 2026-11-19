@@ -2,10 +2,10 @@
 
 namespace App\Console\Commands;
 
-use App\Mail\DigestMailable;
+use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
+use App\Jobs\SendUserNotificationDigestJob;
 use App\Models\User;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Mail;
 
 class SendDailyDigests extends Command
 {
@@ -21,27 +21,27 @@ class SendDailyDigests extends Command
      *
      * @var string
      */
-    protected $description = 'Send daily email digests to users who have opted in.';
+    protected $description = 'Dispatch due notification digest jobs for users who have opted in.';
 
     /**
      * Execute the console command.
      */
-    public function handle()
+    public function handle(ResolveEmailDeliveryPreference $preferences): int
     {
-        // Find users with daily preference (this is a simplified example)
-        $users = User::whereJsonContains('notification_preferences->frequency', 'daily')->get();
+        $now = now();
+        $dispatched = 0;
 
-        foreach ($users as $user) {
-            // In a real app we'd fetch unread notifications from database
-            // For now, we'll send a static digest
-            $digests = [
-                'You have 3 new comments in "Homepage Redesign"',
-                'Alice invited you to the "Q3 Marketing" workspace',
-            ];
+        foreach (User::query()->cursor() as $user) {
+            if (! $preferences->digestIsDue($user, $now)) {
+                continue;
+            }
 
-            Mail::to($user->email)->send(new DigestMailable($user, $digests));
+            SendUserNotificationDigestJob::dispatch($user->id);
+            $dispatched++;
         }
 
-        $this->info('Daily digests sent successfully.');
+        $this->info("Dispatched {$dispatched} notification digest job(s).");
+
+        return self::SUCCESS;
     }
 }

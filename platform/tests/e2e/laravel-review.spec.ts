@@ -30,17 +30,50 @@ test.describe('Laravel Review Surface', () => {
             throw e;
         }
 
-        await expect(page.getByTestId('bridge-event')).toContainText('target:ready /bridge-target');
+        await expect(page.getByTestId('bridge-event')).toContainText('/bridge-target');
 
         await page.getByRole('button', { name: 'Toggle browse and comment mode' }).click();
 
         const overlay = page.getByTestId('comment-overlay');
         await expect(overlay).toBeVisible();
-        await overlay.click({ position: { x: 50, y: 50 } });
+        await targetFrame.getByRole('heading', { name: 'Bridge Target Fixture' }).click();
 
         const draftForm = page.getByTestId('draft-anchor-form');
         await expect(draftForm).toBeVisible();
         await expect(page.getByText('Click to draft an anchor')).toBeVisible();
+
+        const commentBody = `Anchored browser comment ${Date.now()}`;
+        await page.getByPlaceholder('Or type your comment here...').fill(commentBody);
+        const commentResponsePromise = page.waitForResponse(
+            (response) => response.url().endsWith(`/canvases/${canvasId}/review/comment-threads`) && response.request().method() === 'POST',
+        );
+        await draftForm.evaluate((form: HTMLFormElement) => form.requestSubmit());
+        expect((await commentResponsePromise).status()).toBeLessThan(400);
+        await expect(page.getByRole('button', { name: '1 comments' })).toBeVisible();
+
+        const savedPin = page.getByRole('button', { name: 'View thread 1' });
+        await expect(savedPin).toHaveCount(1);
+        const pinBeforeScroll = await savedPin.boundingBox();
+        expect(pinBeforeScroll).not.toBeNull();
+        const scrollBefore = await targetFrame.locator('html').evaluate(() => window.scrollY);
+
+        await targetFrame.getByTestId('scroll-button').click();
+        await expect(page.getByTestId('bridge-event')).toContainText('target:scroll');
+
+        const scrollAfter = await targetFrame.locator('html').evaluate(() => window.scrollY);
+        const scrollDelta = scrollAfter - scrollBefore;
+
+        expect(scrollDelta).toBeGreaterThan(100);
+        await expect.poll(async () => (await savedPin.boundingBox())?.y ?? pinBeforeScroll!.y).toBeLessThan(pinBeforeScroll!.y - 100);
+
+        await targetFrame.locator('html').evaluate(() => window.scrollTo(0, 0));
+        await expect.poll(() => targetFrame.locator('html').evaluate(() => window.scrollY)).toBe(0);
+
+        await savedPin.click();
+        const openedThreadCard = savedPin.locator('xpath=..').getByRole('article');
+        await openedThreadCard.hover();
+        await page.mouse.wheel(0, 300);
+        await expect.poll(() => targetFrame.locator('html').evaluate(() => window.scrollY)).toBeGreaterThan(100);
     });
 
     test('ignores bridge messages from an unexpected frame', async ({ page }) => {

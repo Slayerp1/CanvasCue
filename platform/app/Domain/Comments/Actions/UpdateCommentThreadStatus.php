@@ -71,11 +71,7 @@ class UpdateCommentThreadStatus
         $payload = app(BuildReviewSurfaceState::class)
             ->threadPayload($thread, null);
 
-        CommentThreadStatusUpdated::dispatch(
-            $thread,
-            $thread->canvas->public_id,
-            $payload
-        );
+        CommentThreadStatusUpdated::dispatch($thread, $payload);
 
         return $thread->refresh();
     }

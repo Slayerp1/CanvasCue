@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\Canvas;
 use App\Models\Project;
 use App\Models\User;
@@ -61,6 +62,14 @@ test('authorized workspace owner can create, list, and delete canvas reminders',
 
     $createResponse->assertRedirect();
     $this->assertDatabaseCount('canvas_reminders', 2);
+    $scheduledActivity = Activity::query()->where('event_type', 'canvas.reminders_scheduled')->sole();
+    expect($scheduledActivity->properties)->toMatchArray([
+        'reminder_count' => 2,
+        'recipient_count' => 2,
+        'schedule_count' => 1,
+    ])->and(json_encode($scheduledActivity->properties))
+        ->not->toContain('john@example.com')
+        ->not->toContain('doe@example.com');
 
     // 3. List reminders (populated)
     $response = $this
@@ -68,6 +77,9 @@ test('authorized workspace owner can create, list, and delete canvas reminders',
         ->getJson(route('canvases.reminders.index', $canvas->public_id));
 
     $response->assertStatus(200)->assertJsonCount(2);
+
+    expect($response->json()[0]['id'])->not->toBe((string) $canvas->reminders()->oldest('id')->value('id'))
+        ->and($response->json()[0]['canvas_id'])->toBe($canvas->public_id);
 
     $reminderId = $response->json()[0]['id'];
 
@@ -78,6 +90,10 @@ test('authorized workspace owner can create, list, and delete canvas reminders',
 
     $deleteResponse->assertRedirect();
     $this->assertDatabaseCount('canvas_reminders', 1);
+    $deletedActivity = Activity::query()->where('event_type', 'canvas.reminder_deleted')->sole();
+    expect($deletedActivity->properties['reminder_public_id'])->toBe($reminderId)
+        ->and(json_encode($deletedActivity->properties))->not->toContain('john@example.com')
+        ->not->toContain('doe@example.com');
 });
 
 test('outsider cannot view, create, or delete reminders in another workspace canvas', function () {
@@ -118,7 +134,7 @@ test('outsider cannot view, create, or delete reminders in another workspace can
     $this
         ->actingAs($outsider)
         ->withSession(['active_workspace_id' => $outsiderWorkspace->id])
-        ->delete(route('canvases.reminders.destroy', $reminder->id))
+        ->delete(route('canvases.reminders.destroy', $reminder->public_id))
         ->assertStatus(403);
 });
 

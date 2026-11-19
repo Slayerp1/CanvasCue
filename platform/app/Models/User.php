@@ -53,6 +53,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'google_sign_in_enabled' => 'boolean',
             'notification_preferences' => 'array',
+            'notification_digest_sent_at' => 'datetime',
         ];
     }
 

@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Comments;
 
+use App\Models\Comment;
 use App\Models\CommentThread;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreCommentReplyRequest extends FormRequest
 {
@@ -23,6 +25,7 @@ class StoreCommentReplyRequest extends FormRequest
     {
         return [
             'body' => ['required', 'string', 'min:1', 'max:5000'],
+            'visibility' => ['nullable', Rule::in([Comment::VISIBILITY_PUBLIC, Comment::VISIBILITY_TEAM])],
         ];
     }
 }

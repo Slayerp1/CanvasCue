@@ -4,7 +4,7 @@ import Pusher from 'pusher-js';
 declare global {
     interface Window {
         Pusher: typeof Pusher;
-        Echo?: Echo<any>;
+        Echo?: Echo<'reverb'>;
     }
 }
 
@@ -16,7 +16,7 @@ const reverbKey = import.meta.env.VITE_REVERB_APP_KEY;
 // connection when Reverb is not configured; dashboard and comment CRUD must
 // continue working without a websocket server.
 if (reverbKey) {
-    window.Echo = new Echo({
+    const echo = new Echo<'reverb'>({
         broadcaster: 'reverb',
         key: reverbKey,
         wsHost: import.meta.env.VITE_REVERB_HOST,
@@ -25,4 +25,6 @@ if (reverbKey) {
         forceTLS: (import.meta.env.VITE_REVERB_SCHEME ?? 'https') === 'https',
         enabledTransports: ['ws', 'wss'],
     });
+
+    window.Echo = echo;
 }

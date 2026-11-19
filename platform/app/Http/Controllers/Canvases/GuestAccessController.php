@@ -3,10 +3,20 @@
 namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
+use App\Domain\Canvases\Actions\FinishCanvasReview;
+use App\Domain\Canvases\Enums\ReviewAudience;
+use App\Domain\Canvases\Enums\ReviewDecisionOutcome;
+use App\Domain\Canvases\Services\GuestReviewAccess;
+use App\Domain\Comments\Actions\CreateCommentReply;
+use App\Domain\Comments\Actions\CreateCommentThread;
+use App\Domain\Comments\Actions\DeleteComment;
+use App\Domain\Comments\Actions\UpdateComment;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Canvases\StoreReviewDecisionRequest;
+use App\Http\Requests\Comments\StoreGuestCommentReplyRequest;
+use App\Http\Requests\Comments\StoreGuestCommentThreadRequest;
 use App\Models\Canvas;
-use App\Models\CanvasInvitation;
-use App\Models\CanvasShareLink;
+use App\Models\CommentThread;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -16,13 +26,9 @@ use Inertia\Response;
 
 class GuestAccessController extends Controller
 {
-    public function show(Request $request, string $token, BuildReviewSurfaceState $buildReviewSurfaceState): Response|RedirectResponse
+    public function show(Request $request, string $token, BuildReviewSurfaceState $buildReviewSurfaceState, GuestReviewAccess $guestAccess): Response|RedirectResponse
     {
-        $canvas = $this->resolveCanvasFromToken($token);
-
-        if (! $canvas) {
-            abort(404, 'Invalid or expired share link.');
-        }
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
 
         if ($canvas->password_hash && ! $request->session()->has('unlocked_canvas_'.$canvas->id)) {
             return Inertia::render('guest/unlock', [
@@ -34,6 +40,7 @@ class GuestAccessController extends Controller
         $canvas->load([
             'project:id,public_id,workspace_id,name',
             'workspace:id,public_id,name',
+            'versions' => fn ($query) => $query->orderByDesc('version_number'),
             'renderJobs' => fn ($query) => $query
                 ->latest()
                 ->limit(1)
@@ -41,9 +48,20 @@ class GuestAccessController extends Controller
         ]);
 
         $latestRenderJob = $canvas->renderJobs->first();
+        $currentVersion = $canvas->versions->first();
+
+        abort_if($currentVersion === null, 404, 'Version not found.');
 
         // Create a fake guest user for the review state if they identified
-        $guestName = $request->session()->get('guest_name_'.$canvas->id);
+        $invitation = $guestAccess->acceptInvitation($token);
+        $existingIdentity = $guestAccess->identity($request, $canvas);
+        $identity = $guestAccess->identify(
+            $request,
+            $canvas,
+            $existingIdentity?->display_name ?? 'Guest reviewer',
+            $invitation?->email ?? $existingIdentity?->email,
+        );
+        $guestName = $identity->display_name;
 
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
@@ -51,7 +69,9 @@ class GuestAccessController extends Controller
             threadFilter: (string) $request->query('thread_filter', 'all'),
             highlightedThreadId: $request->query('thread') !== null ? (string) $request->query('thread') : null,
             threadSort: (string) $request->query('thread_sort', 'latest'),
-            viewer: null, // Viewer is null for guests right now, or we can adapt BuildReviewSurfaceState
+            viewer: $guestAccess->acceptsGuestComments($canvas) ? $identity : null,
+            version: $currentVersion,
+            audience: ReviewAudience::Guest,
         );
 
         $review['capabilities'] = [
@@ -71,13 +91,23 @@ class GuestAccessController extends Controller
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
-                'project' => [
+                'project' => $canvas->project ? [
                     'id' => $canvas->project->public_id,
                     'name' => $canvas->project->name,
-                ],
+                ] : null,
                 'workspace' => [
                     'id' => $canvas->workspace->public_id,
                     'name' => $canvas->workspace->name,
+                ],
+                'versions' => $canvas->versions->map(fn ($version) => [
+                    'id' => $version->public_id,
+                    'versionNumber' => $version->version_number,
+                    'status' => $version->status,
+                    'createdAt' => $version->created_at?->toISOString(),
+                ])->values()->all(),
+                'currentVersion' => [
+                    'id' => $currentVersion->public_id,
+                    'versionNumber' => $currentVersion->version_number,
                 ],
                 'review' => $review,
             ],
@@ -86,13 +116,9 @@ class GuestAccessController extends Controller
         ]);
     }
 
-    public function unlock(Request $request, string $token): RedirectResponse
+    public function unlock(Request $request, string $token, GuestReviewAccess $guestAccess): RedirectResponse
     {
-        $canvas = $this->resolveCanvasFromToken($token);
-
-        if (! $canvas) {
-            abort(404, 'Invalid or expired share link.');
-        }
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
 
         $request->validate([
             'password' => ['required', 'string'],
@@ -109,54 +135,122 @@ class GuestAccessController extends Controller
         return redirect()->route('guest.canvases.show', ['token' => $token]);
     }
 
-    public function identify(Request $request, string $token): RedirectResponse
+    public function identify(Request $request, string $token, GuestReviewAccess $guestAccess): RedirectResponse
     {
-        $canvas = $this->resolveCanvasFromToken($token);
-
-        if (! $canvas) {
-            abort(404, 'Invalid or expired share link.');
-        }
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
 
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            'email' => ['nullable', 'email:rfc', 'max:255'],
         ]);
 
-        $request->session()->put('guest_name_'.$canvas->id, $request->input('name'));
+        $guestAccess->identify(
+            $request,
+            $canvas,
+            $request->string('name')->toString(),
+            $request->filled('email') ? $request->string('email')->toString() : null,
+        );
 
         return back();
     }
 
-    private function resolveCanvasFromToken(string $token): ?Canvas
-    {
-        $hash = hash('sha256', $token);
+    public function storeThread(
+        StoreGuestCommentThreadRequest $request,
+        string $token,
+        GuestReviewAccess $guestAccess,
+        CreateCommentThread $createCommentThread,
+    ): RedirectResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $identity = $guestAccess->assertCanComment($request, $canvas);
+        $versionId = $request->validated('canvas_version_id');
+        $version = $versionId
+            ? $canvas->versions()->where('public_id', $versionId)->firstOrFail()
+            : $canvas->versions()->orderByDesc('version_number')->first();
 
-        $link = CanvasShareLink::where('token_hash', $hash)
-            ->whereNull('revoked_at')
-            ->where(function ($query) {
-                $query->whereNull('expires_at')
-                    ->orWhere('expires_at', '>', now());
-            })
-            ->first();
+        $createCommentThread->handle(
+            canvas: $canvas,
+            author: $identity,
+            anchor: $request->validated('anchor'),
+            body: $request->validated('body'),
+            title: $request->validated('title'),
+            version: $version,
+        );
 
-        if ($link) {
-            $canvas = Canvas::find($link->canvas_id);
-            if ($canvas && $canvas->guest_access_mode === Canvas::GUEST_ACCESS_LINK) {
-                return $canvas;
-            }
-        }
+        return back()->with('status', 'comment-thread-created');
+    }
 
-        $invitation = CanvasInvitation::where('token_hash', $hash)
-            ->whereNull('revoked_at')
-            ->where('expires_at', '>', now())
-            ->first();
+    public function storeReply(
+        StoreGuestCommentReplyRequest $request,
+        string $token,
+        string $thread,
+        GuestReviewAccess $guestAccess,
+        CreateCommentReply $createCommentReply,
+    ): RedirectResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $identity = $guestAccess->assertCanComment($request, $canvas);
+        $commentThread = $canvas->commentThreads()
+            ->where('public_id', $thread)
+            ->where('visibility', CommentThread::VISIBILITY_PUBLIC)
+            ->firstOrFail();
 
-        if ($invitation) {
-            $canvas = Canvas::find($invitation->canvas_id);
-            if ($canvas && $canvas->guest_access_mode === Canvas::GUEST_ACCESS_INVITED) {
-                return $canvas;
-            }
-        }
+        $createCommentReply->handle($commentThread, $identity, $request->validated('body'));
 
-        return null;
+        return back()->with('status', 'comment-reply-created');
+    }
+
+    public function updateComment(
+        Request $request,
+        string $token,
+        string $comment,
+        GuestReviewAccess $guestAccess,
+        UpdateComment $updateComment,
+    ): RedirectResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $identity = $guestAccess->assertCanComment($request, $canvas);
+        $validated = $request->validate([
+            'body' => ['required', 'string', 'min:1', 'max:5000'],
+        ]);
+
+        $updateComment->handle($guestAccess->ownedComment($canvas, $identity, $comment), $identity, $validated['body']);
+
+        return back()->with('status', 'comment-updated');
+    }
+
+    public function destroyComment(
+        Request $request,
+        string $token,
+        string $comment,
+        GuestReviewAccess $guestAccess,
+        DeleteComment $deleteComment,
+    ): RedirectResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $identity = $guestAccess->assertCanComment($request, $canvas);
+
+        $deleteComment->handle($guestAccess->ownedComment($canvas, $identity, $comment), $identity);
+
+        return back()->with('status', 'comment-deleted');
+    }
+
+    public function finishReview(
+        StoreReviewDecisionRequest $request,
+        string $token,
+        GuestReviewAccess $guestAccess,
+        FinishCanvasReview $finishCanvasReview,
+    ): RedirectResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $identity = $guestAccess->assertCanFinish($request, $canvas);
+        $versionId = $request->validated('canvas_version_id');
+        $version = $versionId
+            ? $canvas->versions()->where('public_id', $versionId)->firstOrFail()
+            : null;
+        $finishCanvasReview->handle(
+            $canvas,
+            $identity,
+            ReviewDecisionOutcome::from($request->validated('decision')),
+            $request->validated('note'),
+            $version,
+        );
+
+        return back()->with('status', 'canvas-review-finished');
     }
 }

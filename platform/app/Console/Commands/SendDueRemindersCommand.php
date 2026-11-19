@@ -30,6 +30,7 @@ class SendDueRemindersCommand extends Command
         $this->info('Finding due reminders...');
 
         $reminders = CanvasReminder::whereNull('sent_at')
+            ->whereNull('cancelled_at')
             ->where('send_at', '<=', now())
             ->with('canvas.project')
             ->get();
@@ -42,9 +43,8 @@ class SendDueRemindersCommand extends Command
 
         foreach ($reminders as $reminder) {
             SendCanvasReminderJob::dispatch($reminder);
-            $this->info("Dispatched reminder to {$reminder->email}");
         }
 
-        $this->info('Done dispatching due reminders.');
+        $this->info("Dispatched {$reminders->count()} due reminder job(s).");
     }
 }

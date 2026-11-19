@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Comments\Actions\CreateCommentThread;
+use App\Domain\Projects\Actions\UpdateProject;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Api\ProjectCanvasesController;
 use App\Http\Controllers\Canvases\CanvasController;
@@ -20,18 +22,25 @@ use App\Http\Controllers\Workspaces\WorkspaceInvitationController;
 use App\Http\Controllers\Workspaces\WorkspaceSwitchController;
 use App\Http\Controllers\WorkspaceSearchController;
 use App\Models\Canvas;
+use App\Models\CanvasInvitation;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 Route::get('/', function () {
     return Inertia::render('welcome');
 })->name('home');
+
+Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])
+    ->middleware(['signed', 'throttle:120,1'])
+    ->name('proxy.resource');
 
 Route::middleware(['auth'])->group(function () {
     Route::get('workspaces/onboarding', function () {
@@ -51,7 +60,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('notifications/read-all', [NotificationsController::class, 'markAllRead'])->name('notifications.read-all');
 
         Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
-        Route::get('_proxy/resource', [ResourceProxyController::class, 'show'])->name('proxy.resource');
         Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
             ->name('canvases.review.comment-threads.store');
         Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
@@ -131,6 +139,21 @@ Route::middleware(['web'])->group(function () {
     Route::get('guest/c/{token}', [GuestAccessController::class, 'show'])->name('guest.canvases.show');
     Route::post('guest/c/{token}/unlock', [GuestAccessController::class, 'unlock'])->name('guest.canvases.unlock');
     Route::post('guest/c/{token}/identify', [GuestAccessController::class, 'identify'])->name('guest.canvases.identify');
+    Route::post('guest/c/{token}/threads', [GuestAccessController::class, 'storeThread'])
+        ->middleware('throttle:10,1')
+        ->name('guest.canvases.comment-threads.store');
+    Route::post('guest/c/{token}/threads/{thread}/comments', [GuestAccessController::class, 'storeReply'])
+        ->middleware('throttle:10,1')
+        ->name('guest.canvases.comment-replies.store');
+    Route::patch('guest/c/{token}/comments/{comment}', [GuestAccessController::class, 'updateComment'])
+        ->middleware('throttle:20,1')
+        ->name('guest.canvases.comments.update');
+    Route::delete('guest/c/{token}/comments/{comment}', [GuestAccessController::class, 'destroyComment'])
+        ->middleware('throttle:20,1')
+        ->name('guest.canvases.comments.destroy');
+    Route::post('guest/c/{token}/finish-review', [GuestAccessController::class, 'finishReview'])
+        ->middleware('throttle:10,1')
+        ->name('guest.canvases.finish-review');
 });
 
 Route::middleware(['web'])->group(function () {
@@ -185,6 +208,157 @@ if (app()->environment('local', 'testing')) {
         return response()->json([
             'canvas_id' => $canvas->public_id,
         ]);
+    });
+
+    Route::post('/_testing/setup-realtime-canvas', function (Request $request) {
+        $owner = User::factory()->create(['name' => 'Realtime E2E Owner']);
+        $reviewer = User::factory()->create(['name' => 'Realtime E2E Reviewer']);
+        $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
+
+        $workspace->members()->createMany([
+            [
+                'user_id' => $owner->id,
+                'role' => WorkspaceMember::ROLE_OWNER,
+                'joined_at' => now(),
+            ],
+            [
+                'user_id' => $reviewer->id,
+                'role' => WorkspaceMember::ROLE_MEMBER,
+                'joined_at' => now(),
+            ],
+        ]);
+
+        $project = Project::factory()->create([
+            'workspace_id' => $workspace->id,
+            'created_by_user_id' => $owner->id,
+            'name' => 'Realtime E2E Project',
+            'visibility' => Project::VISIBILITY_WORKSPACE,
+        ]);
+        $guestToken = Str::random(48);
+        $guestPassword = 'guest-review-secret';
+        $canvas = Canvas::factory()->create([
+            'workspace_id' => $workspace->id,
+            'project_id' => $project->id,
+            'created_by_user_id' => $owner->id,
+            'title' => 'Realtime E2E Canvas',
+            'status' => Canvas::STATUS_ACTIVE,
+            'guest_access_mode' => Canvas::GUEST_ACCESS_INVITED,
+            'guest_commenting_enabled' => true,
+            'password_hash' => Hash::make($guestPassword),
+            'source_url' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
+            'normalized_url' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
+            'settings' => [
+                'review_surface' => [
+                    'iframe' => [
+                        'state' => 'candidate',
+                        'canAttempt' => true,
+                        'src' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
+                        'checkedUrl' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
+                        'reason' => 'realtime_e2e_setup',
+                        'safeMessage' => 'Deterministic fixture compatibility is enabled for this realtime test canvas.',
+                        'sandbox' => ['allow-scripts', 'allow-forms', 'allow-same-origin'],
+                    ],
+                ],
+            ],
+        ]);
+        $invitation = CanvasInvitation::query()->create([
+            'canvas_id' => $canvas->id,
+            'email' => 'guest-e2e@canvascue.test',
+            'token_hash' => hash('sha256', $guestToken),
+            'message' => 'Realtime guest journey invitation.',
+            'invited_by_user_id' => $owner->id,
+            'expires_at' => now()->addDay(),
+        ]);
+
+        Auth::login($owner);
+        $request->session()->regenerate();
+
+        return response()->json([
+            'canvas_id' => $canvas->public_id,
+            'project_id' => $project->public_id,
+            'owner_id' => $owner->public_id,
+            'reviewer_id' => $reviewer->public_id,
+            'invitation_id' => $invitation->public_id,
+            'guest_token' => $guestToken,
+            'guest_password' => $guestPassword,
+        ]);
+    });
+
+    Route::post('/_testing/login-user/{user:public_id}', function (Request $request, User $user) {
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        return response()->noContent();
+    });
+
+    Route::post('/_testing/projects/{project:public_id}/restrict-to-owner', function (
+        Request $request,
+        Project $project,
+        UpdateProject $updateProject,
+    ) {
+        $actor = $request->user();
+
+        abort_unless($actor !== null && $actor->id === $project->created_by_user_id, 403);
+
+        $updateProject->handle($project, $actor, [
+            'name' => $project->name,
+            'description' => $project->description,
+            'color' => $project->color,
+            'visibility' => Project::VISIBILITY_RESTRICTED,
+            'member_ids' => [$actor->public_id],
+        ]);
+
+        return response()->noContent();
+    });
+
+    Route::post('/_testing/canvases/{canvas:public_id}/comment', function (
+        Request $request,
+        Canvas $canvas,
+        CreateCommentThread $createCommentThread,
+    ) {
+        $actor = $request->user();
+
+        abort_unless($actor !== null && $actor->id === $canvas->created_by_user_id, 403);
+
+        $createCommentThread->handle(
+            canvas: $canvas,
+            author: $actor,
+            anchor: [
+                'normalized' => ['x' => 0.25, 'y' => 0.25],
+                'viewport' => ['width' => 1440, 'height' => 900],
+                'route' => ['path' => '/bridge-target', 'title' => 'Bridge Target Fixture'],
+                'scroll' => ['x' => 0, 'y' => 0],
+            ],
+            body: $request->string('body')->toString(),
+        );
+
+        return response()->noContent();
+    });
+
+    Route::post('/_testing/invitations/{invitation:public_id}/revoke', function (Request $request, CanvasInvitation $invitation) {
+        $actor = $request->user();
+
+        abort_unless($actor !== null && $actor->id === $invitation->canvas->created_by_user_id, 403);
+
+        $invitation->forceFill(['revoked_at' => now()])->save();
+
+        return response()->noContent();
+    });
+
+    Route::delete('/_testing/realtime-canvas/{canvas:public_id}', function (Request $request, Canvas $canvas) {
+        $actor = $request->user();
+
+        abort_unless($actor !== null && $actor->id === $canvas->created_by_user_id, 403);
+
+        $workspace = $canvas->workspace;
+        $testUserIds = $workspace->members()->pluck('user_id');
+
+        $workspace->forceDelete();
+        Auth::logout();
+        User::query()->whereIn('id', $testUserIds)->delete();
+        $request->session()->invalidate();
+
+        return response()->noContent();
     });
 }
 

@@ -4,67 +4,86 @@ namespace Tests\Feature\Canvases;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\URL;
 use Tests\TestCase;
 
 class ResourceProxyControllerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guests_cannot_access_proxy(): void
+    public function test_unsigned_requests_cannot_access_proxy(): void
     {
         $response = $this->get(route('proxy.resource', ['url' => 'http://example.com/style.css']));
 
-        $response->assertRedirect(route('login'));
+        $response->assertForbidden();
     }
 
     public function test_missing_url_returns_bad_request(): void
     {
-        $user = createOutsider();
-
-        $response = $this->actingAs($user)
-            ->get(route('proxy.resource'));
+        $response = $this->get($this->signedResourceUrl());
 
         $response->assertStatus(400);
     }
 
     public function test_unsafe_url_returns_forbidden(): void
     {
-        $user = createOutsider();
-
-        $response = $this->actingAs($user)
-            ->get(route('proxy.resource', ['url' => 'http://169.254.169.254/latest/meta-data']));
+        $response = $this->get($this->signedResourceUrl('http://169.254.169.254/latest/meta-data'));
 
         $response->assertStatus(403);
     }
 
     public function test_proxy_fetches_and_returns_safe_resource(): void
     {
-        $user = createOutsider();
-
         Http::fake([
             'example.com/style.css' => Http::response('body { color: red; }', 200, ['Content-Type' => 'text/css']),
         ]);
 
-        $response = $this->actingAs($user)
-            ->get(route('proxy.resource', ['url' => 'http://example.com/style.css']));
+        $response = $this->get($this->signedResourceUrl('http://example.com/style.css'));
 
         $response->assertStatus(200);
+        $response->assertHeader('Access-Control-Allow-Origin', '*');
+        $response->assertHeader('Cross-Origin-Resource-Policy', 'cross-origin');
         $this->assertStringStartsWith('text/css', $response->headers->get('Content-Type'));
         $this->assertEquals('body { color: red; }', $response->getContent());
     }
 
+    public function test_proxy_rewrites_relative_stylesheet_resources_to_signed_urls(): void
+    {
+        Http::fake([
+            'example.com/css/app.css' => Http::response(
+                '@font-face { src: url("../fonts/site.woff2") } .icon { background: url(data:image/png;base64,abc) }',
+                200,
+                ['Content-Type' => 'text/css'],
+            ),
+        ]);
+
+        $response = $this->get($this->signedResourceUrl('http://example.com/css/app.css'));
+
+        $response->assertOk();
+        $response->assertSee('/_proxy/resource?', false);
+        $response->assertSee(urlencode('http://example.com/fonts/site.woff2'), false);
+        $response->assertSee('signature=', false);
+        $response->assertSee('url(data:image/png;base64,abc)', false);
+    }
+
     public function test_proxy_blocks_html_responses(): void
     {
-        $user = createOutsider();
-
         Http::fake([
             'example.com/page' => Http::response('<html></html>', 200, ['Content-Type' => 'text/html; charset=UTF-8']),
         ]);
 
-        $response = $this->actingAs($user)
-            ->get(route('proxy.resource', ['url' => 'http://example.com/page']));
+        $response = $this->get($this->signedResourceUrl('http://example.com/page'));
 
         $response->assertStatus(403);
         $this->assertEquals('HTML proxying not allowed here', $response->getContent());
+    }
+
+    private function signedResourceUrl(?string $url = null): string
+    {
+        return URL::temporarySignedRoute(
+            'proxy.resource',
+            now()->addMinutes(10),
+            array_filter(['url' => $url], fn (?string $value): bool => $value !== null),
+        );
     }
 }

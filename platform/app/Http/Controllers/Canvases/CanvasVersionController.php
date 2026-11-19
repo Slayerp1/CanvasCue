@@ -18,7 +18,7 @@ class CanvasVersionController extends Controller
     ): RedirectResponse {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
-        $createCanvasVersion->execute($canvas);
+        $createCanvasVersion->execute($canvas, $request->user());
 
         return back()->with('status', 'canvas-version-created');
     }

@@ -162,15 +162,15 @@ export default function Dashboard() {
                                     onClick={() => setIsNewCanvasOpen(true)}
                                     className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                 >
-                                    <Globe className="size-4 text-[#8c8782]" />
+                                    <Globe className="size-4 text-[#6f6964]" />
                                     Website
                                 </DropdownMenuItem>
                                 <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
-                                    <ImageIcon className="size-4 text-[#8c8782]" />
+                                    <ImageIcon className="size-4 text-[#6f6964]" />
                                     PDF / Images
                                 </DropdownMenuItem>
                                 <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
-                                    <Mail className="size-4 text-[#8c8782]" />
+                                    <Mail className="size-4 text-[#6f6964]" />
                                     Email
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
@@ -178,7 +178,7 @@ export default function Dashboard() {
                                     className="flex items-center justify-between gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
                                 >
                                     <div className="flex items-center gap-3">
-                                        <Video className="size-4 text-[#8c8782]" />
+                                        <Video className="size-4 text-[#6f6964]" />
                                         Videos
                                     </div>
                                     <span className="rounded-full bg-[#f93c65] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white uppercase">
@@ -195,7 +195,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Archived Projects">
                         <button
                             onClick={() => setIsProjectsExpanded(!isProjectsExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
                             aria-expanded={isProjectsExpanded}
                         >
                             <ChevronDown
@@ -253,7 +253,7 @@ export default function Dashboard() {
                                         >
                                             <Folder className="mr-2.5 size-4 text-gray-500" strokeWidth={2} />
                                             <span className="truncate text-[14px] font-medium text-[#111]">{project.name}</span>
-                                            <span className="ml-1 flex-shrink-0 text-[14px] text-[#8c8782]">({project.canvasCount || 0})</span>
+                                            <span className="ml-1 flex-shrink-0 text-[14px] text-[#6f6964]">({project.canvasCount || 0})</span>
                                             <div className="ml-1.5 inline-flex h-4 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-gray-100 px-1.5 text-xs font-bold text-gray-500">
                                                 Archived
                                             </div>
@@ -270,7 +270,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Canvases">
                         <button
                             onClick={() => setIsUnassignedCanvasesExpanded(!isUnassignedCanvasesExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
                             aria-expanded={isUnassignedCanvasesExpanded}
                         >
                             <ChevronDown
@@ -308,7 +308,7 @@ export default function Dashboard() {
                                                     <CanvasCard
                                                         key={canvas.id}
                                                         canvas={augmentedCanvas as any}
-                                                        onOpen={(c) => router.visit(route('canvases.review', c.id))}
+                                                        onOpen={(c) => window.open(route('canvases.review', c.id), '_blank')}
                                                         onMove={(c) => setSelectedCanvasForMove(c)}
                                                         onArchive={(c) => router.post(route('canvases.archive', c.id))}
                                                         onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
@@ -329,7 +329,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Recent projects">
                         <button
                             onClick={() => setIsCanvasesExpanded(!isCanvasesExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
                             aria-expanded={isCanvasesExpanded}
                         >
                             <ChevronDown
@@ -349,9 +349,9 @@ export default function Dashboard() {
                                                 href={route('projects.show', project.id)}
                                                 className="mb-4 flex w-fit items-center gap-2 text-sm font-medium text-black hover:underline"
                                             >
-                                                <Folder className="size-4 text-[#8c8782]" strokeWidth={2} />
+                                                <Folder className="size-4 text-[#6f6964]" strokeWidth={2} />
                                                 {project.name}{' '}
-                                                <span className="font-normal text-[#8c8782] no-underline hover:no-underline">
+                                                <span className="font-normal text-[#6f6964] no-underline hover:no-underline">
                                                     ({project.canvases.length} {project.canvases.length === 1 ? 'canvas' : 'canvases'})
                                                 </span>
                                             </Link>
@@ -378,7 +378,7 @@ export default function Dashboard() {
                                                         <CanvasCard
                                                             key={canvas.id}
                                                             canvas={augmentedCanvas as any}
-                                                            onOpen={(c) => router.visit(route('canvases.review', c.id))}
+                                                            onOpen={(c) => window.open(route('canvases.review', c.id), '_blank')}
                                                             onMove={(c) => setSelectedCanvasForMove(c)}
                                                             onArchive={(c) => router.post(route('canvases.archive', c.id))}
                                                             onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
@@ -397,7 +397,7 @@ export default function Dashboard() {
                 {/* Empty State if absolutely no canvases */}
                 {allCanvases.length === 0 && (
                     <section className="mt-12" aria-label="Canvases">
-                        <button className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]">
+                        <button className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]">
                             <ChevronDown className="size-3.5 transition-transform group-hover:text-[#111]" style={{ transform: 'rotate(0deg)' }} />
                             CANVASES (0)
                         </button>

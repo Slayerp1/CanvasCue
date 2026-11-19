@@ -5,18 +5,19 @@ namespace App\Events;
 use App\Models\CommentThread;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldRescue;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class CommentThreadStatusUpdated implements ShouldBroadcastNow
+class CommentThreadStatusUpdated implements ShouldBroadcastNow, ShouldDispatchAfterCommit, ShouldRescue
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public function __construct(
         public readonly CommentThread $thread,
-        public readonly string $canvasPublicId,
         public readonly array $payload
     ) {}
 
@@ -28,7 +29,7 @@ class CommentThreadStatusUpdated implements ShouldBroadcastNow
     public function broadcastOn(): array
     {
         return [
-            new PrivateChannel('canvas.'.$this->canvasPublicId),
+            new PresenceChannel('canvas.'.$this->thread->canvas->public_id),
         ];
     }
 
