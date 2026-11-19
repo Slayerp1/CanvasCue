@@ -23,9 +23,10 @@ class CreateCommentReply
         private readonly RecordCommentMentions $recordCommentMentions,
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
         private readonly RecordProductAnalyticsEvent $recordAnalytics,
+        private readonly StoreCommentAttachments $storeAttachments,
     ) {}
 
-    public function handle(CommentThread $thread, User|GuestIdentity $author, string $body, string $visibility = Comment::VISIBILITY_PUBLIC): Comment
+    public function handle(CommentThread $thread, User|GuestIdentity $author, string $body, string $visibility = Comment::VISIBILITY_PUBLIC, array $attachments = []): Comment
     {
         $thread->loadMissing('canvas');
 
@@ -44,7 +45,7 @@ class CreateCommentReply
             throw new InvalidArgumentException('Reply body is required.');
         }
 
-        [$comment, $mentionedUsers, $properties] = DB::transaction(function () use ($thread, $author, $body, $visibility): array {
+        [$comment, $mentionedUsers, $properties] = DB::transaction(function () use ($thread, $author, $body, $visibility, $attachments): array {
             $comment = $thread->comments()->create([
                 'workspace_id' => $thread->workspace_id,
                 'author_user_id' => $author instanceof User ? $author->id : null,
@@ -55,6 +56,10 @@ class CreateCommentReply
                     'kind' => 'thread_reply',
                 ],
             ]);
+
+            if ($attachments !== []) {
+                $this->storeAttachments->handle($comment, $author, $attachments);
+            }
 
             $mentionedUsers = $author instanceof User
                 ? $this->recordCommentMentions->handle($comment, $author)

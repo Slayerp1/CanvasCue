@@ -26,9 +26,10 @@ class CreateCommentThread
         private readonly RecordCommentMentions $recordCommentMentions,
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
         private readonly RecordProductAnalyticsEvent $recordAnalytics,
+        private readonly StoreCommentAttachments $storeAttachments,
     ) {}
 
-    public function handle(Canvas $canvas, User|GuestIdentity $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null, array $labels = [], string $visibility = CommentThread::VISIBILITY_PUBLIC): CommentThread
+    public function handle(Canvas $canvas, User|GuestIdentity $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null, array $labels = [], string $visibility = CommentThread::VISIBILITY_PUBLIC, array $attachments = []): CommentThread
     {
         // Guests can only ever author public feedback; team-only threads are a member capability.
         if ($author instanceof GuestIdentity || ! in_array($visibility, [CommentThread::VISIBILITY_PUBLIC, CommentThread::VISIBILITY_TEAM], true)) {
@@ -49,7 +50,7 @@ class CreateCommentThread
         $version = $version ?? $canvas->versions()->orderByDesc('version_number')->first();
         $cleanLabels = array_values(array_filter(array_unique(array_map('trim', $labels))));
 
-        [$thread, $mentionedUsers, $properties] = DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version, $cleanLabels, $visibility): array {
+        [$thread, $mentionedUsers, $properties] = DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version, $cleanLabels, $visibility, $attachments): array {
             $thread = CommentThread::query()->create([
                 'workspace_id' => $canvas->workspace_id,
                 'project_id' => $canvas->project_id,
@@ -74,6 +75,10 @@ class CreateCommentThread
                     'kind' => 'thread_initial_comment',
                 ],
             ]);
+
+            if ($attachments !== []) {
+                $this->storeAttachments->handle($comment, $author, $attachments);
+            }
 
             $mentionedUsers = $author instanceof User
                 ? $this->recordCommentMentions->handle($comment, $author)

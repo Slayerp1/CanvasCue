@@ -8,6 +8,7 @@ use App\Models\Canvas;
 use App\Models\CanvasReviewDecision;
 use App\Models\CanvasVersion;
 use App\Models\Comment;
+use App\Models\CommentAttachment;
 use App\Models\CommentReaction;
 use App\Models\CommentThread;
 use App\Models\CommentThreadRead;
@@ -166,7 +167,7 @@ class BuildReviewSurfaceState
                 'comments' => fn ($query) => $query
                     ->when($audience->isGuest(), fn ($commentQuery) => $commentQuery->where('visibility', Comment::VISIBILITY_PUBLIC))
                     ->oldest()
-                    ->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions']),
+                    ->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions', 'attachments.asset']),
             ])
             ->limit(500)
             ->get();
@@ -389,6 +390,17 @@ class BuildReviewSurfaceState
             'isDeleted' => $deleted,
             'kind' => data_get($comment->metadata, 'kind'),
             'reactions' => $this->reactionSummary($comment, $viewer),
+            'attachments' => $deleted ? [] : ($comment->relationLoaded('attachments') ? $comment->attachments : $comment->attachments()->with('asset')->get())
+                ->filter(fn (CommentAttachment $attachment): bool => $attachment->asset !== null)
+                ->map(fn (CommentAttachment $attachment): array => [
+                    'id' => $attachment->public_id,
+                    'name' => $attachment->asset->original_name ?: 'attachment',
+                    'size' => (int) $attachment->asset->size_bytes,
+                    'mime' => $attachment->asset->mime_type,
+                    'isImage' => str_starts_with((string) $attachment->asset->mime_type, 'image/'),
+                ])
+                ->values()
+                ->all(),
             'visibility' => $comment->visibility ?? Comment::VISIBILITY_PUBLIC,
             'canUpdate' => $this->viewerCan('update', $comment, $viewer),
             'canDelete' => $this->viewerCan('delete', $comment, $viewer),

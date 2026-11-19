@@ -26,6 +26,7 @@ use App\Domain\Comments\Actions\ToggleCommentReaction;
 use App\Domain\Comments\Actions\UpdateComment;
 use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
+use App\Domain\Comments\Services\AttachmentResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
 use App\Http\Requests\Canvases\StoreReviewDecisionRequest;
@@ -36,6 +37,7 @@ use App\Http\Requests\Comments\UpdateCommentThreadStatusRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadTriageRequest;
 use App\Models\Canvas;
 use App\Models\Comment;
+use App\Models\CommentAttachment;
 use App\Models\CommentReaction;
 use App\Models\CommentThread;
 use App\Models\CommentThreadRead;
@@ -52,6 +54,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CanvasController extends Controller
 {
@@ -434,6 +437,7 @@ HTML;
             title: $request->validated('title'),
             version: $version,
             visibility: $request->validated('visibility') ?? CommentThread::VISIBILITY_PUBLIC,
+            attachments: array_values($request->file('attachments', [])),
         );
 
         return back()->with('status', 'comment-thread-created');
@@ -452,7 +456,7 @@ HTML;
             'creator:id,name',
             'guestIdentity:id,display_name',
             'assignee:id,public_id,name',
-            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions']),
+            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions', 'attachments.asset']),
         ]);
 
         $lastRead = CommentThreadRead::query()
@@ -468,6 +472,18 @@ HTML;
                 unread: $buildReviewSurfaceState->isUnread($commentThread, $request->user(), $lastRead ? Carbon::parse($lastRead) : null),
             ),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Download a comment attachment; members who can view the thread only.
+     */
+    public function downloadCommentAttachment(CommentAttachment $attachment, AttachmentResponse $attachmentResponse): StreamedResponse
+    {
+        $attachment->loadMissing(['comment.thread', 'asset']);
+        abort_if($attachment->comment === null || $attachment->comment->deleted_at !== null, 404);
+        Gate::authorize('view', $attachment->comment->thread);
+
+        return $attachmentResponse->make($attachment);
     }
 
     /**
@@ -515,6 +531,7 @@ HTML;
             author: $request->user(),
             body: $request->validated('body'),
             visibility: $request->validated('visibility') ?? Comment::VISIBILITY_PUBLIC,
+            attachments: array_values($request->file('attachments', [])),
         );
 
         return back()->with('status', 'comment-reply-created');

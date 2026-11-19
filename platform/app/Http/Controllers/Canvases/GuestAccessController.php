@@ -12,12 +12,14 @@ use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Comments\Actions\DeleteComment;
 use App\Domain\Comments\Actions\ToggleCommentReaction;
 use App\Domain\Comments\Actions\UpdateComment;
+use App\Domain\Comments\Services\AttachmentResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreReviewDecisionRequest;
 use App\Http\Requests\Comments\StoreGuestCommentReplyRequest;
 use App\Http\Requests\Comments\StoreGuestCommentThreadRequest;
 use App\Models\Canvas;
 use App\Models\Comment;
+use App\Models\CommentAttachment;
 use App\Models\CommentReaction;
 use App\Models\CommentThread;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +30,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GuestAccessController extends Controller
 {
@@ -179,6 +182,7 @@ class GuestAccessController extends Controller
             body: $request->validated('body'),
             title: $request->validated('title'),
             version: $version,
+            attachments: array_values($request->file('attachments', [])),
         );
 
         return back()->with('status', 'comment-thread-created');
@@ -198,7 +202,12 @@ class GuestAccessController extends Controller
             ->where('visibility', CommentThread::VISIBILITY_PUBLIC)
             ->firstOrFail();
 
-        $createCommentReply->handle($commentThread, $identity, $request->validated('body'));
+        $createCommentReply->handle(
+            $commentThread,
+            $identity,
+            $request->validated('body'),
+            attachments: array_values($request->file('attachments', [])),
+        );
 
         return back()->with('status', 'comment-reply-created');
     }
@@ -234,6 +243,29 @@ class GuestAccessController extends Controller
         $deleteComment->handle($guestAccess->ownedComment($canvas, $identity, $comment), $identity);
 
         return back()->with('status', 'comment-deleted');
+    }
+
+    public function downloadAttachment(
+        Request $request,
+        string $token,
+        string $attachment,
+        GuestReviewAccess $guestAccess,
+        AttachmentResponse $attachmentResponse,
+    ): StreamedResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $guestAccess->assertUnlocked($request, $canvas);
+
+        // Only files on public, non-deleted comments in public threads of this canvas.
+        $target = CommentAttachment::query()
+            ->where('public_id', $attachment)
+            ->whereHas('comment', fn ($query) => $query
+                ->whereNull('deleted_at')
+                ->where('visibility', Comment::VISIBILITY_PUBLIC)
+                ->whereHas('thread', fn ($thread) => $thread->where('canvas_id', $canvas->id)->where('visibility', CommentThread::VISIBILITY_PUBLIC)))
+            ->with('asset')
+            ->firstOrFail();
+
+        return $attachmentResponse->make($target);
     }
 
     public function toggleCommentReaction(

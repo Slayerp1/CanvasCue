@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Comments;
 
 use App\Models\Comment;
+use App\Models\CommentAttachment;
 use App\Models\CommentThread;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -25,6 +26,8 @@ class StoreCommentReplyRequest extends FormRequest
     {
         return [
             'body' => ['required', 'string', 'min:1', 'max:5000'],
+            'attachments' => ['nullable', 'array', 'max:'.CommentAttachment::MAX_FILES],
+            'attachments.*' => ['file', 'max:'.CommentAttachment::MAX_KILOBYTES, 'mimetypes:'.implode(',', CommentAttachment::ALLOWED_MIME_TYPES)],
             'visibility' => ['nullable', Rule::in([Comment::VISIBILITY_PUBLIC, Comment::VISIBILITY_TEAM])],
         ];
     }

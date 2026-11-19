@@ -308,6 +308,14 @@ export interface ReviewMentionSuggestion {
     token: string;
 }
 
+export interface ReviewCommentAttachment {
+    id: string;
+    name: string;
+    size: number;
+    mime: string | null;
+    isImage: boolean;
+}
+
 export interface ReviewCommentReaction {
     emoji: string;
     count: number;
@@ -326,6 +334,7 @@ export interface ReviewThreadComment {
     kind: string | null;
     visibility: ReviewVisibility;
     reactions?: ReviewCommentReaction[];
+    attachments?: ReviewCommentAttachment[];
     canUpdate: boolean;
     canDelete: boolean;
 }

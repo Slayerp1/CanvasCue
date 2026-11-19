@@ -72,6 +72,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('review/comments/{comment:public_id}/reactions', [CanvasController::class, 'toggleCommentReaction'])
             ->middleware('throttle:120,1')
             ->name('review.comments.reactions.toggle');
+        Route::get('review/attachments/{attachment:public_id}', [CanvasController::class, 'downloadCommentAttachment'])
+            ->middleware('throttle:240,1')
+            ->name('review.attachments.show');
         Route::post('canvases/{canvas:public_id}/review/read-all', [CanvasController::class, 'markCanvasThreadsRead'])
             ->middleware('throttle:60,1')
             ->name('canvases.review.read-all');
@@ -164,6 +167,9 @@ Route::middleware(['web'])->group(function () {
     Route::delete('guest/c/{token}/comments/{comment}', [GuestAccessController::class, 'destroyComment'])
         ->middleware('throttle:20,1')
         ->name('guest.canvases.comments.destroy');
+    Route::get('guest/c/{token}/attachments/{attachment}', [GuestAccessController::class, 'downloadAttachment'])
+        ->middleware('throttle:120,1')
+        ->name('guest.canvases.attachments.show');
     Route::post('guest/c/{token}/comments/{comment}/reactions', [GuestAccessController::class, 'toggleCommentReaction'])
         ->middleware('throttle:60,1')
         ->name('guest.canvases.comments.reactions.toggle');

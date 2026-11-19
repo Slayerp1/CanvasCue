@@ -2,7 +2,14 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
-import { appendMention, isThreadOnPage, MentionSuggestions, TeamOnlyToggle } from '@/components/review/thread-parts';
+import {
+    appendMention,
+    AttachmentPicker,
+    firstAttachmentError,
+    isThreadOnPage,
+    MentionSuggestions,
+    TeamOnlyToggle,
+} from '@/components/review/thread-parts';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -27,7 +34,6 @@ import {
     LoaderCircle,
     MessageSquare,
     MousePointer2,
-    Paperclip,
     RefreshCw,
     RotateCcw,
     Send,
@@ -55,6 +61,7 @@ type CommentThreadForm = {
     anchor: FormDataConvertible;
     canvas_version_id: string;
     visibility: ReviewVisibility;
+    attachments: File[];
 };
 type BridgeMessage = {
     channel?: unknown;
@@ -91,6 +98,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         anchor: null,
         canvas_version_id: canvas.currentVersion.id,
         visibility: 'public',
+        attachments: [],
     });
     const [finishDialogOpen, setFinishDialogOpen] = useState(false);
     const reopenForm = useForm();
@@ -1030,6 +1038,11 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                                 {commentThreadForm.errors.body && (
                                                                     <p className="mt-1 mb-2 text-xs text-red-600">{commentThreadForm.errors.body}</p>
                                                                 )}
+                                                                {firstAttachmentError(commentThreadForm.errors) && (
+                                                                    <p className="mt-1 mb-2 text-xs text-red-600" role="alert">
+                                                                        {firstAttachmentError(commentThreadForm.errors)}
+                                                                    </p>
+                                                                )}
                                                                 <div className="mt-2 flex items-center justify-between pt-2 text-[#9ca3af]">
                                                                     <div className="flex gap-4 px-2">
                                                                         <Tag className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
@@ -1040,7 +1053,11 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                                                 onChange={(next) => commentThreadForm.setData('visibility', next)}
                                                                             />
                                                                         )}
-                                                                        <Paperclip className="size-4 cursor-pointer transition-colors hover:text-gray-600" />
+                                                                        <AttachmentPicker
+                                                                            compact
+                                                                            files={commentThreadForm.data.attachments}
+                                                                            onChange={(files) => commentThreadForm.setData('attachments', files)}
+                                                                        />
                                                                     </div>
                                                                     {commentThreadForm.data.body.trim().length > 0 && (
                                                                         <Button

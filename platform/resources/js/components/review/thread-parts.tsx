@@ -1,6 +1,7 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { Button } from '@/components/ui/button';
 import {
+    type ReviewCommentAttachment,
     type ReviewCommentReaction,
     type ReviewMentionSuggestion,
     type ReviewThreadComment,
@@ -10,8 +11,8 @@ import {
 } from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
 import { useForm } from '@inertiajs/react';
-import { Eye, EyeOff, LoaderCircle, Lock, SmilePlus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Eye, EyeOff, FileText, LoaderCircle, Lock, Paperclip, SmilePlus } from 'lucide-react';
+import { useEffect, useId, useState } from 'react';
 
 /*
  * Comment pieces shared by the review page and the review sidebar.
@@ -21,6 +22,7 @@ export type ReplyForm = {
     [key: string]: FormDataConvertible;
     body: string;
     visibility: ReviewVisibility;
+    attachments: File[];
 };
 
 export type CommentEditForm = {
@@ -131,6 +133,9 @@ export function ReviewCommentItem({ comment, guestToken }: { comment: ReviewThre
                 </form>
             ) : (
                 <p className={`mt-1 text-sm ${comment.isDeleted ? 'text-muted-foreground italic' : ''}`}>{comment.body}</p>
+            )}
+            {!comment.isDeleted && (comment.attachments?.length ?? 0) > 0 && (
+                <AttachmentList attachments={comment.attachments ?? []} guestToken={guestToken} />
             )}
             {!comment.isDeleted && <CommentReactions comment={comment} guestToken={guestToken} />}
         </div>
@@ -370,4 +375,145 @@ export function appendMention(currentBody: string, token: string) {
 
 export function escapeRegExp(value: string) {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export const ATTACHMENT_ACCEPT = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/csv';
+export const ATTACHMENT_MAX_FILES = 5;
+const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+export function formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function attachmentUrl(attachmentId: string, guestToken: string | null) {
+    return guestToken
+        ? route('guest.canvases.attachments.show', { token: guestToken, attachment: attachmentId })
+        : route('review.attachments.show', attachmentId);
+}
+
+/** Files on a posted comment: image thumbnails open full size; other files download. */
+export function AttachmentList({ attachments, guestToken }: { attachments: ReviewCommentAttachment[]; guestToken: string | null }) {
+    return (
+        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Attachments">
+            {attachments.map((attachment) => {
+                const url = attachmentUrl(attachment.id, guestToken);
+                return (
+                    <li key={attachment.id}>
+                        {attachment.isImage ? (
+                            <a
+                                href={url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="block overflow-hidden rounded-md border border-[#e7e5e2]"
+                            >
+                                <img src={url} alt={attachment.name} loading="lazy" className="h-16 w-24 object-cover" />
+                            </a>
+                        ) : (
+                            <a
+                                href={url}
+                                className="flex max-w-[220px] items-center gap-1.5 rounded-md border border-[#e7e5e2] bg-white px-2 py-1 text-[12px] text-[#3f3b37] hover:bg-[#f6f5f3]"
+                            >
+                                <FileText className="size-3.5 shrink-0" aria-hidden="true" />
+                                <span className="truncate">{attachment.name}</span>
+                                <span className="shrink-0 text-[#8a847e]">{formatBytes(attachment.size)}</span>
+                            </a>
+                        )}
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
+/**
+ * Paperclip button plus chips for files chosen before posting. Validates type/size/count client-side for fast
+ * feedback; the server re-validates everything from file contents.
+ */
+export function AttachmentPicker({ files, onChange, compact = false }: { files: File[]; onChange: (files: File[]) => void; compact?: boolean }) {
+    const inputId = useId();
+    const [error, setError] = useState<string | null>(null);
+
+    function add(list: FileList | null) {
+        if (!list) return;
+        const allowed = ATTACHMENT_ACCEPT.split(',');
+        const next = [...files];
+        for (const file of Array.from(list)) {
+            if (!allowed.includes(file.type)) {
+                setError(`${file.name}: only images, PDF, text and CSV files are allowed.`);
+                continue;
+            }
+            if (file.size > ATTACHMENT_MAX_BYTES) {
+                setError(`${file.name} is larger than 10 MB.`);
+                continue;
+            }
+            if (next.length >= ATTACHMENT_MAX_FILES) {
+                setError(`Up to ${ATTACHMENT_MAX_FILES} files per comment.`);
+                break;
+            }
+            next.push(file);
+        }
+        onChange(next);
+    }
+
+    return (
+        <div className={compact ? 'contents' : 'grid gap-1'}>
+            <label
+                htmlFor={inputId}
+                title="Attach files"
+                className="inline-flex cursor-pointer items-center rounded p-0.5 text-[#9ca3af] focus-within:ring-2 focus-within:ring-[#2563ff]/40 hover:text-gray-600"
+            >
+                <Paperclip className="size-4" aria-hidden="true" />
+                <span className="sr-only">Attach files</span>
+                <input
+                    id={inputId}
+                    type="file"
+                    multiple
+                    accept={ATTACHMENT_ACCEPT}
+                    className="sr-only"
+                    onChange={(event) => {
+                        setError(null);
+                        add(event.target.files);
+                        event.target.value = '';
+                    }}
+                />
+            </label>
+            {(files.length > 0 || error) && (
+                <div className="col-span-full grid gap-1">
+                    {files.length > 0 && (
+                        <ul className="flex flex-wrap gap-1" aria-label="Files to attach">
+                            {files.map((file, index) => (
+                                <li
+                                    key={`${file.name}-${index}`}
+                                    className="flex max-w-[200px] items-center gap-1 rounded border border-[#e7e5e2] bg-white px-1.5 py-0.5 text-[11px] text-[#3f3b37]"
+                                >
+                                    <span className="truncate">{file.name}</span>
+                                    <button
+                                        type="button"
+                                        aria-label={`Remove ${file.name}`}
+                                        onClick={() => onChange(files.filter((_, i) => i !== index))}
+                                        className="text-[#8a847e] hover:text-[#242424]"
+                                    >
+                                        ×
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                    {error && (
+                        <p className="text-[11px] text-red-600" role="alert">
+                            {error}
+                        </p>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+/** First server validation message for attachments (keys like "attachments" or "attachments.0"). */
+export function firstAttachmentError(errors: Record<string, string | undefined>): string | null {
+    const key = Object.keys(errors).find((name) => name === 'attachments' || name.startsWith('attachments.'));
+    return key ? (errors[key] ?? null) : null;
 }

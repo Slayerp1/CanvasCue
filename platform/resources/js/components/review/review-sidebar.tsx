@@ -1,6 +1,8 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import {
     appendMention,
+    AttachmentPicker,
+    firstAttachmentError,
     isThreadOnPage,
     MentionSuggestions,
     nextThreadStatuses,
@@ -638,7 +640,7 @@ function ThreadDetail({
     onStep: (direction: -1 | 1) => void;
 }) {
     const isTeamThread = thread.visibility === 'team';
-    const replyForm = useForm<ReplyForm>({ body: '', visibility: isTeamThread ? 'team' : 'public' });
+    const replyForm = useForm<ReplyForm>({ body: '', visibility: isTeamThread ? 'team' : 'public', attachments: [] });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
     const triageForm = useForm<ThreadTriageForm>({
         assigned_to_user_id: thread.assignee ? String(thread.assignee.id) : '',
@@ -696,7 +698,7 @@ function ThreadDetail({
             preserveScroll: true,
             // The reply may already be visible via realtime before this request finishes; if the reviewer has
             // started typing the next reply meanwhile, keep that text instead of clearing it.
-            onSuccess: () => replyForm.setData((current) => (current.body === sent ? { ...current, body: '' } : current)),
+            onSuccess: () => replyForm.setData((current) => ({ ...current, attachments: [], body: current.body === sent ? '' : current.body })),
         });
     }
 
@@ -888,10 +890,16 @@ function ThreadDetail({
                     onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
                 />
                 {replyForm.errors.body && <p className="text-[12px] text-red-600">{replyForm.errors.body}</p>}
+                {firstAttachmentError(replyForm.errors) && (
+                    <p className="text-[12px] text-red-600" role="alert">
+                        {firstAttachmentError(replyForm.errors)}
+                    </p>
+                )}
                 <div className="flex items-center gap-2">
                     {!guestToken && !isGuest && !isTeamThread && (
                         <TeamOnlyToggle value={replyForm.data.visibility} onChange={(next) => replyForm.setData('visibility', next)} showLabel />
                     )}
+                    <AttachmentPicker files={replyForm.data.attachments} onChange={(files) => replyForm.setData('attachments', files)} />
                     <Button
                         type="submit"
                         size="sm"
