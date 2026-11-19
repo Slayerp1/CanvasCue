@@ -977,7 +977,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         </Button>
 
                         <p className="text-[14px] leading-tight font-medium text-[#1a1a1a]">Cheers,</p>
-                        <p className="mt-1 text-[14px] leading-tight font-medium text-[#1a1a1a]">Team Pastel</p>
+                        <p className="mt-1 text-[14px] leading-tight font-medium text-[#1a1a1a]">Team CanvasCue</p>
                     </div>
                 </div>
             </div>
