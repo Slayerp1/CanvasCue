@@ -1,10 +1,27 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-11-18 Asia/Kolkata
+**Last updated:** 2026-11-19 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
+
+**2026-11-19: Webhooks and the broken-link scanner** (reference: `docs/WEBHOOKS.md`).
+- **Webhooks** (Settings → Integrations; owners/admins only):
+  - HTTPS-only, SSRF-checked endpoints with an encrypted signing secret shown once.
+  - `X-CanvasCue-Signature: t=..,v1=HMAC-SHA256(t.body)`.
+  - Six events, fired from `RecordActivity` after commit; team-only comments are opt-in.
+  - Retries after 10/60/300 s; the webhook pauses itself after 20 consecutive failures.
+  - Log of the last 50 deliveries (no payloads stored); "Send test".
+  - Files: `Webhook`, `WebhookDelivery`, `Domain/Webhooks/*`, `Jobs/SendWebhook`, `Settings/WebhookController`, `components/settings/webhooks-section.tsx`.
+- **Broken-link scanner** (review sidebar footer; members only):
+  - `Jobs/ScanCanvasLinks` scans the canvas page and the pages that have comments (up to 10 pages and 150 links) through `TargetHttpClient::linkStatus`.
+    - HEAD, falling back to GET; streamed, so no body is downloaded.
+    - Private links are skipped.
+  - Reports 404/410/5xx/unreachable links.
+  - `LinkScanController`: show, store (409 while a scan runs; limiter `link-scan` 20/h), fix (creates a "Broken link" comment pinned to the link's selector, with the suggested URL) and dismiss.
+  - UI: `components/review/link-scan.tsx`.
+- **Parity suite:** 23 passed, 4 pending (native PM-tool exports, Google sign-in, plan limits, billing).
 
 **2026-11-19: Pastel parity pass.**
 - **Parity suite:** `platform/tests/e2e/pastel-parity.spec.ts` with report `docs/PASTEL_PARITY_TEST.md`: 21 passing, 5 pending (broken-link scanner, export integrations, Google sign-in, plus plan limits and billing, which don't apply to self-hosting).
@@ -272,6 +289,7 @@ No JSX structure, CSS, layout, or visual presentation was changed by this implem
 
 ## Migrations added
 
+- `2026_11_20_090000_create_webhooks_tables.php` (`webhooks`, `webhook_deliveries`) and `2026_11_20_100000_create_link_scans_tables.php` (`link_scans`, `link_issues`). Additive; applied to local MySQL.
 `2026_11_19_140000_add_source_asset_to_canvases.php` adds nullable `canvases.source_asset_id` (null on asset delete). Additive; applied to local MySQL.
 
 
@@ -292,6 +310,7 @@ No JSX structure, CSS, layout, or visual presentation was changed by this implem
 
 ## API changes
 
+- Session routes: `webhooks.store|update|destroy|test|deliveries` (under `settings/`), `canvases.link-scan.show|store`, `link-issues.fix|dismiss`. Not part of `/api/v1`.
 - `GET /api/v1/extension/session`, `GET /api/v1/extension/canvases?url=`, `GET|POST /api/v1/extension/canvases/{canvas}/threads` (bearer connection code only). Settings: `GET settings/browser-extension`, `POST settings/browser-extension/connections`, `DELETE settings/browser-extension/connections/{opaque-id}`. Documented in `docs/openapi.yaml` (`ExtensionToken` scheme).
 
 
@@ -676,6 +695,8 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Complex sites can still exceed the proxy MVP's URL rewriting coverage (for example dynamically imported assets or navigation). The browser-extension compatibility layer remains the required fallback rather than weakening sandbox or SSRF controls.
 
 ## Next recommended issue
+
+Remaining Pastel gaps need the user's input. Google sign-in needs Socialite (a new dependency) and Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
 
 See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Half-built UI, bulk actions and AI agent access are done; next on the gap list: outgoing webhooks, per-thread activity history, "Only me" canvases, broken-link scanner. 
 

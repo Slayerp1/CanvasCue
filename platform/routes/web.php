@@ -12,6 +12,7 @@ use App\Http\Controllers\Canvases\CanvasShareController;
 use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
+use App\Http\Controllers\Canvases\LinkScanController;
 use App\Http\Controllers\Canvases\ResourceProxyController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationsController;
@@ -85,6 +86,18 @@ Route::middleware(['auth'])->group(function () {
         Route::post('canvases/{canvas:public_id}/review/comment-threads/bulk', [CanvasController::class, 'bulkUpdateCommentThreads'])
             ->middleware('throttle:30,1')
             ->name('canvases.review.comment-threads.bulk');
+        Route::get('canvases/{canvas:public_id}/link-scan', [LinkScanController::class, 'show'])
+            ->middleware('throttle:60,1')
+            ->name('canvases.link-scan.show');
+        Route::post('canvases/{canvas:public_id}/link-scan', [LinkScanController::class, 'store'])
+            ->middleware('throttle:link-scan')
+            ->name('canvases.link-scan.store');
+        Route::post('link-issues/{linkIssue:public_id}/fix', [LinkScanController::class, 'fix'])
+            ->middleware('throttle:30,1')
+            ->name('link-issues.fix');
+        Route::post('link-issues/{linkIssue:public_id}/dismiss', [LinkScanController::class, 'dismiss'])
+            ->middleware('throttle:60,1')
+            ->name('link-issues.dismiss');
         Route::get('canvases/{canvas:public_id}/viewers', [CanvasController::class, 'viewers'])
             ->middleware('throttle:60,1')
             ->name('canvases.viewers');

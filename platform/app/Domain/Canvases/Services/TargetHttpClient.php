@@ -101,6 +101,67 @@ class TargetHttpClient
     }
 
     /**
+     * Status code of a link (broken-link scanner). HEAD first, GET when HEAD is not supported.
+     * Same SSRF rules as page fetches: validated, IP-pinned, redirects re-validated, short timeouts; bodies are never downloaded.
+     */
+    public function linkStatus(string $url): int
+    {
+        $safeUrl = $this->urlSafety->validate($url);
+
+        for ($redirects = 0; $redirects <= $this->maxRedirects; $redirects++) {
+            $response = $this->quick($safeUrl, 'HEAD');
+            if (in_array($response->status(), [403, 405, 501], true)) {
+                $response = $this->quick($safeUrl, 'GET');
+            }
+            if (! $this->isRedirect($response)) {
+                return $response->status();
+            }
+            $location = $response->header('Location');
+            if (! is_string($location) || trim($location) === '') {
+                return $response->status();
+            }
+            $safeUrl = $this->urlSafety->validate($this->redirectUrl($safeUrl->normalized, $location));
+        }
+
+        throw new UnsafeWebsiteUrlException('too_many_redirects');
+    }
+
+    /**
+     * POST a JSON body to a webhook endpoint. No redirects are followed (a redirect counts as a failed
+     * delivery), the connection is pinned to the validated IP, and the response body is ignored.
+     *
+     * @param  array<string, string>  $headers
+     */
+    public function postJson(string $url, string $body, array $headers): Response
+    {
+        $safeUrl = $this->urlSafety->validate($url);
+
+        return Http::withOptions([
+            'allow_redirects' => false,
+            'curl' => $this->pinnedResolve($safeUrl),
+        ])
+            ->timeout(8)
+            ->connectTimeout(4)
+            ->withHeaders(array_merge(['User-Agent' => 'CanvasCue-Webhooks/1.0', 'Content-Type' => 'application/json'], $headers))
+            ->withBody($body, 'application/json')
+            ->post($safeUrl->normalized);
+    }
+
+    private function quick(SafeWebsiteUrl $url, string $method): Response
+    {
+        // Streamed: only the status line and headers are read, never the body.
+        return Http::withOptions([
+            'allow_redirects' => false,
+            'stream' => true,
+            'curl' => $this->pinnedResolve($url),
+        ])
+            ->timeout(6)
+            ->connectTimeout(3)
+            ->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; CanvasCue/0.1; +link-check)', 'Accept' => '*/*'])
+            ->send($method, $url->normalized);
+    }
+
+    /**
      * @param  array<string, string>  $headers
      */
     private function request(SafeWebsiteUrl $url, array $headers = []): Response

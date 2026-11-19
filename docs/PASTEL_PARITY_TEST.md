@@ -8,7 +8,7 @@
 npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 ```
 
-**Result:** 21 passed, 5 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
+**Result:** 23 passed, 4 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
 
 ## Dashboard
 
@@ -43,7 +43,7 @@ npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 | New version with confirmation and optional name; versions menu; compare | ✅ (naming added 2026-11-19) | passes |
 | "Waiting on N reviewers" reminder linking to Next steps | ✅ (added 2026-11-19) | passes |
 | Suggest text changes in place on the page | ✅ | covered by `TextSuggestionTest` and a browser probe |
-| Broken-link scanner ("Found N issues · Fix broken links") | ❌ Gap | pending |
+| Broken-link scanner ("Found N issues · Fix broken links") | ✅ (added 2026-11-19; server-side, SSRF-safe) | passes; detail in `LinkScanTest` |
 
 ## Settings and integrations
 
@@ -52,6 +52,7 @@ npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 | Profile: avatar, name, email, password, notifications | ✅ | passes |
 | Team: members, invites, asset-download setting | ✅ | passes |
 | Integrations: AI agents (Claude, Cursor, Codex, other), access tokens | ✅ | passes |
-| Export to Jira, Asana, ClickUp, Monday, Trello, Zapier, webhooks | ❌ Gap | pending |
+| Webhooks (signed, retried, delivery log; Zapier/Make via catch hooks) | ✅ (added 2026-11-19) | passes; detail in `WebhookTest` |
+| Native export to Jira, Asana, ClickUp, Monday, Trello | ❌ Gap (needs each service's OAuth app) | pending |
 | Sign in with Google | ❌ Gap (needs Google OAuth credentials) | pending |
 | Billing (plans, card, invoices) | ➖ Not applicable: self-hosted | pending |

@@ -20,13 +20,13 @@
 | 4 | Asset-download permission | Team setting controls whether guests can download files | ✅ Done 2026-11-19 (enforced; Download original button) | — |
 | 5 | AI agent connections (MCP/CLI) | Claude, ChatGPT/Codex, Cursor and other agents read comments and resolve them | ✅ Done 2026-11-19 (ADR-008; `services/mcp`) | — |
 | 6 | Personal access tokens + public API | Tokens for API, MCP and CLI, revocable in settings | ✅ Done 2026-11-19 (Settings → Integrations; `/api/v1`) | — |
-| 7 | Export integrations | Asana, ClickUp, Jira, Monday, Trello, Webhook, Zapier | CSV and PDF export only | P2 |
+| 7 | Export integrations | Asana, ClickUp, Jira, Monday, Trello, Webhook, Zapier | ✅ Webhooks done 2026-11-19 (signed, retried, delivery log; works with Zapier/Make). Native Jira/Asana/ClickUp/Monday/Trello not built | P2 |
 | 8 | Per-thread activity history | Thread shows who created it and every status/assignment change | ✅ Done 2026-11-19 | — |
 | 9 | "Copy as prompt" | Copies a comment with page and element context for AI coding tools | ✅ Done 2026-11-19 | — |
-| 10 | Broken-link scanner | Scans the site, lists links returning 404 with their location, and lets you suggest the correct URL | None | P2 |
+| 10 | Broken-link scanner | Scans the site, lists links returning 404 with their location, and lets you suggest the correct URL | ✅ Done 2026-11-19 (sidebar footer, fix creates a pinned comment; see `docs/WEBHOOKS.md`) | — |
 | 11 | Sub-projects | Nested projects ("Add sub-project") | ✅ Done 2026-11-19 (max 3 levels) | — |
-| 12 | "Only me" canvas access | Only me / Only my team / Anyone with the link | Team or link/invite only; no private canvas | P2 |
-| 13 | Proactive reviewer nudge | Toast on the review page: waiting on N reviewers, with a link to Next Steps | Next Steps panel exists, but no nudge | P2 |
+| 12 | "Only me" canvas access | Only me / Only my team / Anyone with the link | ✅ Done 2026-11-19 | — |
+| 13 | Proactive reviewer nudge | Toast on the review page: waiting on N reviewers, with a link to Next Steps | ✅ Done 2026-11-19 | — |
 | 14 | Sign in with Google | Real Google sign-in | Toggle hidden; OAuth not built (needs Socialite + Google credentials) | P2 |
 | 15 | Version naming + confirm | "New version" asks to confirm and takes an optional name | Creates an unnamed version immediately | P3 |
 | 16 | Plan limits, upgrade, billing | Limit dialog listing active canvases; plans, card, invoices, coupons | Quota enforced with a plain validation error; no billing | P3 (decision) |
@@ -145,7 +145,9 @@ Then add Zapier, then one-click "Create Jira/Asana issue" from a thread. Each is
 - The sidebar footer shows "Found N issues · Fix N broken links".
 - The dialog lists each broken link with its text and status (e.g. 404), shows where it is on a screenshot, and offers Visit link and a field for the correct URL.
 
-**Approach:**
+**Built 2026-11-19:** server-side instead of a renderer job (`ScanCanvasLinks`, `ExtractPageLinks`): links are read from the server-fetched HTML. See `docs/WEBHOOKS.md`.
+
+**Original approach:**
 - Add a renderer job type `link_check`.
 - The renderer collects `<a href>` values on the canvas's pages, and the server checks them with `TargetHttpClient`. That keeps the SSRF rules, uses HEAD then GET, rate-limits, and checks same-site links only by default.
 - Results go into a `link_issues` table.

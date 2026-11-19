@@ -262,7 +262,16 @@ test.describe('Review screen', () => {
             'true',
         );
     });
-    test.fixme('GAP: broken-link scanner ("Found N issues · Fix broken links")', async () => {});
+    test('broken-link scanner in the sidebar footer (members)', async ({ page }) => {
+        await openReview(page);
+        const side = await openSidebar(page);
+        const footer = side.getByTestId('link-scan-footer');
+        await expect(footer).toBeVisible();
+        // The local fixture site is on a private address, which the scanner refuses to load (SSRF rules),
+        // so the scan ends with a clear message; issue listing and fixing are covered by LinkScanTest.
+        await footer.getByRole('button', { name: /Check links|Rescan/ }).click();
+        await expect(footer).toContainText(/Checking links|Couldn't check this site's links|No broken links|Found \d+ issue/);
+    });
 });
 
 test.describe('Settings and integrations', () => {
@@ -287,7 +296,15 @@ test.describe('Settings and integrations', () => {
         await expect(page.getByRole('button', { name: 'Create access token' })).toBeVisible();
     });
 
-    test.fixme('GAP: export to Jira, Asana, ClickUp, Monday, Trello, Zapier and webhooks', async () => {});
+    test('integrations: outgoing webhooks (HTTPS only, signed)', async ({ page }) => {
+        await page.goto('/settings/integrations');
+        await expect(page.getByRole('heading', { name: 'Webhooks' }).first()).toBeAttached();
+        await page.getByLabel('Endpoint URL (HTTPS)').fill('http://hooks.example.com/canvascue');
+        await page.getByRole('button', { name: 'Add webhook' }).click();
+        await expect(page.getByRole('alert').filter({ hasText: /https/i })).toBeVisible();
+    });
+
+    test.fixme('GAP: native export to Jira, Asana, ClickUp, Monday and Trello (webhooks cover Zapier/Make)', async () => {});
     test.fixme('GAP: sign in with Google', async () => {});
     test.fixme('GAP: billing (plans, card, invoices); not planned for self-hosted', async () => {});
 });

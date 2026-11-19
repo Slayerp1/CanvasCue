@@ -128,4 +128,9 @@ class Workspace extends Model
     {
         return filter_var(data_get($this->settings, 'asset_downloads_enabled', true), FILTER_VALIDATE_BOOLEAN);
     }
+
+    public function webhooks(): HasMany
+    {
+        return $this->hasMany(Webhook::class);
+    }
 }

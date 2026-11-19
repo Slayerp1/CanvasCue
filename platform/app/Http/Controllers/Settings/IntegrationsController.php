@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
+use App\Models\Webhook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -39,6 +40,8 @@ class IntegrationsController extends Controller
                     'expiresAt' => $token->expires_at?->toISOString(),
                 ])->all(),
             'appUrl' => rtrim($request->getSchemeAndHttpHost(), '/'),
+            'webhooks' => $this->webhooksFor($request),
+            'webhookEvents' => Webhook::EVENTS,
         ]);
     }
 
@@ -77,5 +80,28 @@ class IntegrationsController extends Controller
     private static function labelOf(PersonalAccessToken $token): string
     {
         return str_starts_with($token->name, self::TOKEN_NAME.':') ? substr($token->name, strlen(self::TOKEN_NAME) + 1) : 'Token';
+    }
+
+    /**
+     * The current workspace's webhooks, for owners and admins (null hides the section).
+     *
+     * @return array{workspaceId: string, workspaceName: string, items: list<array<string, mixed>>}|null
+     */
+    private function webhooksFor(Request $request): ?array
+    {
+        $membership = $request->user()->workspaceMemberships()
+            ->when($request->session()->get('active_workspace_id'), fn ($query, $id) => $query->where('workspace_id', $id))
+            ->with('workspace')
+            ->first();
+        $workspace = $membership?->workspace;
+        if ($workspace === null || ! $request->user()->canManageWorkspace($workspace)) {
+            return null;
+        }
+
+        return [
+            'workspaceId' => $workspace->public_id,
+            'workspaceName' => $workspace->name,
+            'items' => $workspace->webhooks()->latest()->get()->map(fn (Webhook $webhook): array => WebhookController::payload($webhook))->all(),
+        ];
     }
 }

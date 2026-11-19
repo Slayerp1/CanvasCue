@@ -2,6 +2,7 @@
 
 namespace App\Domain\Activity\Actions;
 
+use App\Domain\Webhooks\DispatchWebhooks;
 use App\Models\Activity;
 use App\Models\GuestIdentity;
 use App\Models\User;
@@ -14,7 +15,7 @@ class RecordActivity
      */
     public function handle(int $workspaceId, User|GuestIdentity|null $actor, Model $subject, string $eventType, array $properties = []): Activity
     {
-        return Activity::query()->create([
+        $activity = Activity::query()->create([
             'workspace_id' => $workspaceId,
             'actor_user_id' => $actor instanceof User ? $actor->id : null,
             'guest_identity_id' => $actor instanceof GuestIdentity ? $actor->id : null,
@@ -23,5 +24,10 @@ class RecordActivity
             'event_type' => $eventType,
             'properties' => $properties,
         ]);
+
+        // Outgoing webhooks (queued after commit); never let them break the action itself.
+        rescue(fn () => app(DispatchWebhooks::class)->forActivity($activity), report: true);
+
+        return $activity;
     }
 }

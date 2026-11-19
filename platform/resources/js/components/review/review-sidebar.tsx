@@ -1,5 +1,6 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { BulkActionsPanel, BulkSelectionContext, useBulkSelection } from '@/components/review/bulk-actions';
+import { LinkScanFooter } from '@/components/review/link-scan';
 import { NextStepsPanel } from '@/components/review/next-steps-panel';
 import {
     appendMention,
@@ -607,6 +608,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                     )}
                                 </div>
                             </BulkSelectionContext.Provider>
+                            {!props.isGuest && props.siteUrl && <LinkScanFooter canvasId={props.canvasId} onCommentCreated={onSelectThread} />}
                         </>
                     )}
                 </>

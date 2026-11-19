@@ -1,5 +1,6 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import HeadingSmall from '@/components/heading-small';
+import { WebhooksSection, type WebhookItem } from '@/components/settings/webhooks-section';
 import { Button } from '@/components/ui/button';
 import SettingsLayout from '@/layouts/settings/layout';
 import { Head, Link, router } from '@inertiajs/react';
@@ -66,7 +67,17 @@ function CopyButton({ text, label }: { text: string; label: string }) {
     );
 }
 
-export default function Integrations({ tokens, appUrl }: { tokens: AccessToken[]; appUrl: string }) {
+export default function Integrations({
+    tokens,
+    appUrl,
+    webhooks,
+    webhookEvents,
+}: {
+    tokens: AccessToken[];
+    appUrl: string;
+    webhooks: { workspaceId: string; workspaceName: string; items: WebhookItem[] } | null;
+    webhookEvents: Record<string, string>;
+}) {
     const [agent, setAgent] = useState<Agent>('claude');
     const [label, setLabel] = useState('My AI agent');
     const [write, setWrite] = useState(true);
@@ -258,6 +269,15 @@ export default function Integrations({ tokens, appUrl }: { tokens: AccessToken[]
                             </ul>
                         )}
                     </section>
+
+                    {webhooks && (
+                        <WebhooksSection
+                            workspaceId={webhooks.workspaceId}
+                            workspaceName={webhooks.workspaceName}
+                            items={webhooks.items}
+                            events={webhookEvents}
+                        />
+                    )}
 
                     <section className="space-y-2">
                         <HeadingSmall title="Browser extension" description="Review pages behind a login from your own browser." />
