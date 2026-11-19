@@ -15,7 +15,7 @@
 | # | Gap | Pastel | CanvasCue today | Priority |
 |---|---|---|---|---|
 | 1 | In-place text suggestions | Edit the page's text directly; save as a suggestion | ✅ Done 2026-11-19 (live preview on the page; old/new text in the thread) | — |
-| 2 | Bulk actions on comments | Select many, then change status / assign / visibility / delete | None | **P1** |
+| 2 | Bulk actions on comments | Select many, then change status / assign / visibility / delete | ✅ Done 2026-11-19 | — |
 | 3 | "Previously viewed" in Share | Lists who opened the canvas and when | ✅ Done 2026-11-19 | — |
 | 4 | Asset-download permission | Team setting controls whether guests can download files | ✅ Done 2026-11-19 (enforced; Download original button) | — |
 | 5 | AI agent connections (MCP/CLI) | Claude, ChatGPT/Codex, Cursor and other agents read comments and resolve them | None (only the browser-extension API) | **P1** |
@@ -215,7 +215,7 @@ Also fixed while doing this:
 ## 5. Recommended order
 
 1. ~~Fix or hide the half-built items (§4)~~ (done 2026-11-19).
-2. **Bulk actions.**
+2. ~~Bulk actions~~ (done 2026-11-19).
 3. **In-place text suggestions.**
 4. **Per-thread activity and "Copy as prompt".**
 5. **Outgoing webhooks**, then personal access tokens and the MCP server for AI agents (needs an ADR).

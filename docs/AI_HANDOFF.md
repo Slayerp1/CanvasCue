@@ -6,6 +6,15 @@
 
 ## Outcome
 
+**2026-11-19: bulk comment actions.**
+- **UI:** a "Select comments" button in the sidebar turns cards into checkboxes (`BulkSelectionContext`). `BulkActionsPanel` offers select all/clear, change status, assign, visibility (Everyone/Team only), and Delete with a confirmation.
+- **Endpoint:** `POST canvases/{canvas}/review/comment-threads/bulk` (`BulkUpdateCommentThreads`, max 200 ids). Each thread is authorized with the `update` policy, and only threads of that canvas are touched. It returns `{updated, skipped, notAllowed, invalidTransition}`.
+- **Status changes** reuse `UpdateCommentThreadStatus`; moves that aren't allowed directly are skipped and reported, not forced.
+- **New actions:**
+  - `UpdateCommentThreadVisibility`: the first comment follows; replies keep their own visibility, so a team reply never becomes public.
+  - `ArchiveCommentThread`: "Delete" sets `archived_at`.
+- **Archived threads:** a new `CommentThread` global scope `SCOPE_ACTIVE` hides them from every query and route binding. Comment numbering ignores the scope, so deleting never renumbers the rest.
+
 **2026-11-19: half-built features fixed** (see `docs/PASTEL_GAP_ANALYSIS.md` §4):
 - **Text suggestions:** bridge `editableText`, `suggest:preview` and `suggest:clear`; comment `metadata.suggestion`; `TextSuggestion` in thread parts.
 - **Sub-projects:** migration `2026_11_19_170000_add_parent_project_to_projects`; `Project::parent/children/depth`, `MAX_DEPTH = 3`; `StoreProjectRequest` parent validation; sidebar tree and project-page breadcrumbs/children.
@@ -364,6 +373,11 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Tests run and results
 
+- 2026-11-19 bulk actions:
+  - `BulkCommentActionsTest` (7): each action, skipped transitions, per-thread permission, cross-workspace 403 and foreign ids ignored, delete archives and keeps numbers, team-only hides from guests, validation.
+  - `php artisan test`: 478 passed. Prettier, `tsc` and build pass.
+  - Browser: select 2 → resolve ("2 updated"), then delete 1 with confirmation; no errors. Suites: review 2/2, accessibility 7/7, realtime 5/5.
+
 - 2026-11-19 half-built fixes:
   - `php artisan test`: 471 passed. New: `CanvasViewersTest` (3), `SubProjectTest` (5, incl. the dashboard access fix), `TextSuggestionTest` (3), and 2 download tests in `AssetCanvasTest`.
   - Pint, Prettier, `tsc` and build pass.
@@ -626,7 +640,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Section 4 (half-built UI) is done; next are bulk actions and AI agent connections. 
+See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Section 4 (half-built UI) and bulk actions are done; next is AI agent connections (needs an ADR). 
 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 

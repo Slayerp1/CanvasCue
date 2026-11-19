@@ -21,6 +21,7 @@ use App\Domain\Canvases\Services\ProxyPreviewRenderer;
 use App\Domain\Canvases\Services\QuotaExceeded;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
+use App\Domain\Comments\Actions\BulkUpdateCommentThreads;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Comments\Actions\DeleteComment;
@@ -774,6 +775,38 @@ HTML;
         $reopenCanvasReview->handle($canvas, $request->user());
 
         return back()->with('status', 'canvas-review-reopened');
+    }
+
+    /**
+     * Bulk actions from the sidebar's selection mode: change status, assign, set visibility, or delete.
+     * Every thread is authorized individually; the response says how many were updated or skipped.
+     */
+    public function bulkUpdateCommentThreads(Request $request, Canvas $canvas, BulkUpdateCommentThreads $bulkUpdate): JsonResponse
+    {
+        Gate::forUser($request->user())->authorize('view', $canvas);
+
+        $validated = $request->validate([
+            'thread_ids' => ['required', 'array', 'min:1', 'max:'.BulkUpdateCommentThreads::MAX_THREADS],
+            'thread_ids.*' => ['string', 'max:64'],
+            'action' => ['required', Rule::in(['status', 'assign', 'visibility', 'delete'])],
+            'status' => ['required_if:action,status', 'nullable', Rule::in(CommentThread::STATUSES)],
+            'assignee_id' => ['nullable', 'string', 'max:64'],
+            'visibility' => ['required_if:action,visibility', 'nullable', Rule::in([CommentThread::VISIBILITY_PUBLIC, CommentThread::VISIBILITY_TEAM])],
+        ]);
+
+        $assignee = null;
+        if ($validated['action'] === 'assign' && ! empty($validated['assignee_id'])) {
+            $assignee = User::query()->where('public_id', $validated['assignee_id'])->first();
+            if ($assignee === null || ! $assignee->belongsToWorkspace($canvas->workspace)) {
+                throw ValidationException::withMessages(['assignee_id' => 'Choose a member of this workspace.']);
+            }
+        }
+
+        return response()->json($bulkUpdate->handle($canvas, $request->user(), $validated['thread_ids'], $validated['action'], [
+            'status' => $validated['status'] ?? null,
+            'assignee' => $assignee,
+            'visibility' => $validated['visibility'] ?? null,
+        ]));
     }
 
     /**

@@ -1,4 +1,5 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { BulkActionsPanel, BulkSelectionContext, useBulkSelection } from '@/components/review/bulk-actions';
 import { NextStepsPanel } from '@/components/review/next-steps-panel';
 import {
     appendMention,
@@ -44,6 +45,7 @@ import {
     Search,
     Send,
     Smartphone,
+    SquareCheck,
     Tablet,
     X,
 } from 'lucide-react';
@@ -114,6 +116,23 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const { threads, statusFilter, onStatusFilterChange, currentPath, activeThreadId, onSelectThread, onClose } = props;
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<SortMode>('page');
+    // Bulk actions: selection mode and the selected thread ids.
+    const [selecting, setSelecting] = useState(false);
+    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+    const selectionValue = useMemo(
+        () => ({
+            active: selecting,
+            selected: selectedIds as ReadonlySet<string>,
+            toggle: (id: string) =>
+                setSelectedIds((current) => {
+                    const next = new Set(current);
+                    if (next.has(id)) next.delete(id);
+                    else next.add(id);
+                    return next;
+                }),
+        }),
+        [selecting, selectedIds],
+    );
     const [currentPageOnly, setCurrentPageOnly] = useState(false);
     const [authorFilter, setAuthorFilter] = useState<string[]>([]);
     const [labelFilter, setLabelFilter] = useState<string[]>([]);
@@ -501,8 +520,40 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                             )}
                                         </DropdownMenuContent>
                                     </DropdownMenu>
+                                    {!props.isGuest && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            aria-pressed={selecting}
+                                            aria-label="Select comments"
+                                            title="Select comments"
+                                            onClick={() => {
+                                                setSelecting((current) => !current);
+                                                setSelectedIds(new Set());
+                                            }}
+                                            className={cn('h-7 px-2', selecting && 'bg-[#e9f3f1] text-[#0F766E]')}
+                                        >
+                                            <SquareCheck className="size-3.5" />
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
+
+                            {selecting && (
+                                <BulkActionsPanel
+                                    canvasId={props.canvasId}
+                                    selectedIds={[...selectedIds].filter((id) => visible.some((thread) => thread.id === id))}
+                                    visibleIds={visible.map((thread) => thread.id)}
+                                    assignees={props.assignees}
+                                    onSelectAll={() => setSelectedIds(new Set(visible.map((thread) => thread.id)))}
+                                    onClear={() => setSelectedIds(new Set())}
+                                    onClose={() => {
+                                        setSelecting(false);
+                                        setSelectedIds(new Set());
+                                    }}
+                                />
+                            )}
 
                             <label className="flex items-center gap-2 border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#4b4642]">
                                 <input
@@ -514,34 +565,41 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                 Show comments on current page only
                             </label>
 
-                            <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-2">
-                                {threads.length === 0 ? (
-                                    <EmptyState
-                                        title="No comments yet"
-                                        body="Switch to Comment mode and click anywhere on the page to leave feedback."
-                                    />
-                                ) : visible.length === 0 ? (
-                                    <EmptyState
-                                        title="No comments match"
-                                        body="Try other statuses or clear the filters."
-                                        action={
-                                            <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
-                                                Clear filters
-                                            </Button>
-                                        }
-                                    />
-                                ) : sort === 'page' ? (
-                                    <PageGroups threads={visible} currentPath={currentPath} onSelect={onSelectThread} filtersActive={filtersActive} />
-                                ) : (
-                                    <ul className="grid min-w-0 gap-1.5">
-                                        {visible.map((thread) => (
-                                            <li key={thread.id}>
-                                                <ThreadCard thread={thread} onSelect={onSelectThread} />
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </div>
+                            <BulkSelectionContext.Provider value={selectionValue}>
+                                <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-2">
+                                    {threads.length === 0 ? (
+                                        <EmptyState
+                                            title="No comments yet"
+                                            body="Switch to Comment mode and click anywhere on the page to leave feedback."
+                                        />
+                                    ) : visible.length === 0 ? (
+                                        <EmptyState
+                                            title="No comments match"
+                                            body="Try other statuses or clear the filters."
+                                            action={
+                                                <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                                                    Clear filters
+                                                </Button>
+                                            }
+                                        />
+                                    ) : sort === 'page' ? (
+                                        <PageGroups
+                                            threads={visible}
+                                            currentPath={currentPath}
+                                            onSelect={onSelectThread}
+                                            filtersActive={filtersActive}
+                                        />
+                                    ) : (
+                                        <ul className="grid min-w-0 gap-1.5">
+                                            {visible.map((thread) => (
+                                                <li key={thread.id}>
+                                                    <ThreadCard thread={thread} onSelect={onSelectThread} />
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </div>
+                            </BulkSelectionContext.Provider>
                         </>
                     )}
                 </>
@@ -609,12 +667,30 @@ function PageGroups({
 
 function ThreadCard({ thread, onSelect }: { thread: ReviewThread; onSelect: (id: string) => void }) {
     const DeviceIcon = deviceIcon(thread);
+    const selection = useBulkSelection();
+    const isSelected = selection.selected.has(thread.id);
     return (
         <button
             type="button"
-            onClick={() => onSelect(thread.id)}
-            className="flex w-full items-start gap-2.5 rounded-lg border border-[#ebe9e6] bg-white p-2.5 text-left shadow-xs transition-colors hover:border-[#d6d3cf] focus-visible:ring-2 focus-visible:ring-[#0F766E]/40 focus-visible:outline-none"
+            role={selection.active ? 'checkbox' : undefined}
+            aria-checked={selection.active ? isSelected : undefined}
+            onClick={() => (selection.active ? selection.toggle(thread.id) : onSelect(thread.id))}
+            className={cn(
+                'flex w-full items-start gap-2.5 rounded-lg border bg-white p-2.5 text-left shadow-xs transition-colors hover:border-[#d6d3cf] focus-visible:ring-2 focus-visible:ring-[#0F766E]/40 focus-visible:outline-none',
+                isSelected ? 'border-[#0F766E] bg-[#f6fbfa]' : 'border-[#ebe9e6]',
+            )}
         >
+            {selection.active && (
+                <span
+                    aria-hidden="true"
+                    className={cn(
+                        'mt-1 grid size-4 shrink-0 place-items-center rounded border text-[10px] font-bold text-white',
+                        isSelected ? 'border-[#0F766E] bg-[#0F766E]' : 'border-[#c9c5c0] bg-white',
+                    )}
+                >
+                    {isSelected ? '✓' : ''}
+                </span>
+            )}
             <NumberBadge thread={thread} />
             <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5 text-[13px]">

@@ -67,8 +67,15 @@ class CommentThread extends Model
         ];
     }
 
+    /** Name of the global scope that hides archived ("deleted") threads everywhere. */
+    public const SCOPE_ACTIVE = 'active';
+
     protected static function booted(): void
     {
+        // Archived threads ("Delete" in bulk actions) are hidden from every query, route binding included.
+        // Their rows stay for audit history; use withoutGlobalScope(SCOPE_ACTIVE) to reach them.
+        static::addGlobalScope(self::SCOPE_ACTIVE, fn ($query) => $query->whereNull($query->qualifyColumn('archived_at')));
+
         static::creating(function (CommentThread $commentThread): void {
             $commentThread->public_id ??= (string) Str::ulid();
             $commentThread->status ??= self::STATUS_OPEN;

@@ -141,7 +141,9 @@ class BuildReviewSurfaceState
     ): array {
         // Permanent, per-canvas comment numbers (creation order) among threads this audience may see,
         // so a pin keeps its number regardless of sorting or filtering and guests see no gaps.
+        // Archived threads keep their numbers, so deleting one never renumbers the rest.
         $numbers = $canvas->commentThreads()
+            ->withoutGlobalScope(CommentThread::SCOPE_ACTIVE)
             ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
             ->orderBy('id')
             ->pluck('id')
@@ -341,6 +343,7 @@ class BuildReviewSurfaceState
     public function threadNumber(CommentThread $thread, ReviewAudience $audience = ReviewAudience::Team): int
     {
         return CommentThread::query()
+            ->withoutGlobalScope(CommentThread::SCOPE_ACTIVE)
             ->where('canvas_id', $thread->canvas_id)
             ->where('id', '<=', $thread->id)
             ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
