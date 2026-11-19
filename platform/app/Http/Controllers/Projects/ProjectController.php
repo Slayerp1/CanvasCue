@@ -60,11 +60,8 @@ class ProjectController extends Controller
                     'id' => $canvas->public_id,
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
-                    'thumbnailUrl' => $canvas->thumbnailAsset
-                        ? ($canvas->thumbnailAsset->disk === 'public'
-                            ? "/storage/{$canvas->thumbnailAsset->path}"
-                            : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                        : null,
+                    'thumbnailUrl' => $canvas->thumbnailUrl(),
+                    'canvasType' => $canvas->type,
                     'status' => $canvas->status,
                     'versionsCount' => $canvas->versions_count ?? 1,
                     'commentsCount' => $canvas->comment_threads_count ?? 0,

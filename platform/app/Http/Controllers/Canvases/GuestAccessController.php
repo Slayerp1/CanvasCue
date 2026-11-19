@@ -6,6 +6,7 @@ use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\FinishCanvasReview;
 use App\Domain\Canvases\Enums\ReviewAudience;
 use App\Domain\Canvases\Enums\ReviewDecisionOutcome;
+use App\Domain\Canvases\Services\CanvasAssetResponse;
 use App\Domain\Canvases\Services\GuestReviewAccess;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
@@ -97,6 +98,8 @@ class GuestAccessController extends Controller
             'canvas' => [
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
+                'type' => $canvas->type,
+                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('guest.canvases.asset', $token, false)),
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
@@ -267,6 +270,15 @@ class GuestAccessController extends Controller
             ->firstOrFail();
 
         return $attachmentResponse->make($target);
+    }
+
+    /** The image/PDF reviewed on this guest link's canvas. */
+    public function asset(Request $request, string $token, GuestReviewAccess $guestAccess, CanvasAssetResponse $assetResponse): StreamedResponse
+    {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $guestAccess->assertUnlocked($request, $canvas);
+
+        return $assetResponse->make($canvas);
     }
 
     public function threadScreenshot(

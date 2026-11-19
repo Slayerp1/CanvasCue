@@ -15,6 +15,7 @@ use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
 use App\Domain\Canvases\Actions\StoreLocalFixtureIframeCompatibility;
 use App\Domain\Canvases\Enums\ReviewAudience;
 use App\Domain\Canvases\Enums\ReviewDecisionOutcome;
+use App\Domain\Canvases\Services\CanvasAssetResponse;
 use App\Domain\Canvases\Services\ProxyPreviewRenderer;
 use App\Domain\Canvases\Services\QuotaExceeded;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
@@ -136,7 +137,7 @@ class CanvasController extends Controller
         $latestRenderJob = $canvas->renderJobs->first();
 
         $storedIframe = data_get($canvas->settings, 'review_surface.iframe');
-        if (! is_array($storedIframe) && ! app()->runningUnitTests()) {
+        if (! is_array($storedIframe) && $canvas->type === Canvas::TYPE_WEBSITE && ! app()->runningUnitTests()) {
             try {
                 $appOrigin = $request->getSchemeAndHttpHost();
                 $isLocalFixture = str_contains($canvas->normalized_url, '127.0.0.1:8787') || str_contains($canvas->normalized_url, 'localhost:8787') || str_contains($canvas->normalized_url, '127.0.0.1:8788') || str_contains($canvas->normalized_url, 'localhost:8788');
@@ -190,6 +191,8 @@ class CanvasController extends Controller
             'canvas' => [
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
+                'type' => $canvas->type,
+                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('canvases.asset', $canvas->public_id, false)),
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,

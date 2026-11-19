@@ -1,12 +1,14 @@
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useState } from 'react';
+import { FormEventHandler, useEffect, useState } from 'react';
 
 interface NewCanvasDialogProps {
     open: boolean;
     onClose: () => void;
     projects: Array<{ id: string; name: string; canCreateCanvas: boolean }>;
+    /** Which tab the dialog opens on. */
+    initialKind?: 'website' | 'file';
 }
 
 type NewCanvasForm = {
@@ -14,8 +16,15 @@ type NewCanvasForm = {
     source_url: string;
 };
 
-export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProps) {
+const ACCEPTED_FILES = 'image/png,image/jpeg,image/gif,image/webp,application/pdf';
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+export function NewCanvasDialog({ open, onClose, projects, initialKind = 'website' }: NewCanvasDialogProps) {
     const currentWorkspace = usePage().props.currentWorkspace as { id: string } | null;
+    const [kind, setKind] = useState<'website' | 'file'>(initialKind);
+    useEffect(() => {
+        if (open) setKind(initialKind);
+    }, [open, initialKind]);
 
     const {
         data,
@@ -32,11 +41,39 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
 
     const [errors, setErrors] = useState<Record<string, string>>({});
 
+    const uploadForm = useForm<{ title: string; file: File | null }>({ title: '', file: null });
+
     const handleClose = () => {
         reset();
         clearErrors();
+        uploadForm.reset();
+        uploadForm.clearErrors();
         setErrors({});
+        setKind('website');
         onClose();
+    };
+
+    const submitUpload: FormEventHandler = (e) => {
+        e.preventDefault();
+        const file = uploadForm.data.file;
+        if (!file) {
+            setErrors({ file: 'Choose an image or PDF to upload.' });
+            return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+            setErrors({ file: 'Files can be up to 25 MB.' });
+            return;
+        }
+        if (!currentWorkspace?.id) {
+            setErrors({ file: 'Workspace context is missing.' });
+            return;
+        }
+        setErrors({});
+        uploadForm.post(route('workspaces.canvases.upload', currentWorkspace.id), {
+            forceFormData: true,
+            preserveScroll: true,
+            onSuccess: handleClose,
+        });
     };
 
     const handleSubmit: FormEventHandler = (e) => {
@@ -72,54 +109,143 @@ export function NewCanvasDialog({ open, onClose, projects }: NewCanvasDialogProp
     return (
         <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
             <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] bg-[#fbfaf9] p-0 shadow-xl sm:max-w-[480px]">
-                <form onSubmit={handleSubmit} className="px-10 pt-12 pb-10 text-center">
-                    <DialogTitle className="mb-6 text-base font-medium text-black">Create a website canvas</DialogTitle>
-                    <div className="space-y-1.5 text-left">
-                        <Label htmlFor="nc-source-url" className="mb-1.5 block text-left text-base font-medium text-gray-900">
-                            Enter a website URL
-                        </Label>
-                        <div className="relative">
-                            <input
-                                id="nc-source-url"
-                                type="url"
-                                placeholder="example-website.com"
-                                value={data.source_url}
-                                onChange={(e) => {
-                                    setData('source_url', e.target.value);
-                                    if (errors.source_url) setErrors((prev) => ({ ...prev, source_url: '' }));
-                                }}
-                                className={`w-full rounded-lg border ${errors.source_url ? 'border-red-500' : 'border-[#a8b1db]'} bg-white py-3 pr-12 pl-3.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none`}
-                                required
-                                autoFocus
-                            />
+                <div className="px-10 pt-10 text-center">
+                    <DialogTitle className="mb-4 text-base font-medium text-black">
+                        {kind === 'website' ? 'Create a website canvas' : 'Create an image or PDF canvas'}
+                    </DialogTitle>
+                    <div
+                        role="radiogroup"
+                        aria-label="Canvas type"
+                        className="mx-auto mb-2 inline-flex rounded-lg border border-[#e2e0dd] bg-white p-0.5"
+                    >
+                        {(
+                            [
+                                ['website', 'Website'],
+                                ['file', 'Image or PDF'],
+                            ] as const
+                        ).map(([value, label]) => (
                             <button
-                                type="submit"
-                                disabled={processing || !data.source_url.trim()}
-                                className={`absolute top-1/2 right-2 -translate-y-1/2 p-1 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${data.source_url.trim() ? 'text-[#2563ff] hover:text-[#2563ff]/80 focus:text-[#2563ff]' : 'text-[#a8b1db]'}`}
+                                key={value}
+                                type="button"
+                                role="radio"
+                                aria-checked={kind === value}
+                                onClick={() => {
+                                    setKind(value);
+                                    setErrors({});
+                                }}
+                                className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
+                                    kind === value ? 'bg-[#2563ff] text-white' : 'text-[#6b6661] hover:text-[#242424]'
+                                }`}
                             >
-                                <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    width="24"
-                                    height="24"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="1.5"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className="size-6"
-                                >
-                                    <circle cx="12" cy="12" r="10" />
-                                    <path d="M8 12h8" />
-                                    <path d="m12 16 4-4-4-4" />
-                                </svg>
+                                {label}
                             </button>
-                        </div>
-                        {(errors.source_url || serverErrors.source_url) && (
-                            <p className="mt-2 text-[12px] text-red-600">{errors.source_url || serverErrors.source_url}</p>
-                        )}
+                        ))}
                     </div>
-                </form>
+                </div>
+                {kind === 'file' ? (
+                    <form onSubmit={submitUpload} className="px-10 pt-4 pb-10 text-left">
+                        <Label htmlFor="nc-file" className="mb-1.5 block text-base font-medium text-gray-900">
+                            Upload an image or PDF
+                        </Label>
+                        <label
+                            htmlFor="nc-file"
+                            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#a8b1db] bg-white px-4 py-6 text-center text-[13px] text-[#6b6661] focus-within:ring-2 focus-within:ring-[#2563ff]/30 hover:border-[#2563ff]"
+                        >
+                            <span className="font-medium text-[#242424]">{uploadForm.data.file ? uploadForm.data.file.name : 'Choose a file'}</span>
+                            <span className="mt-1 text-[12px]">PNG, JPEG, GIF, WebP or PDF · up to 25 MB</span>
+                            <input
+                                id="nc-file"
+                                type="file"
+                                accept={ACCEPTED_FILES}
+                                className="sr-only"
+                                onChange={(e) => {
+                                    uploadForm.setData('file', e.target.files?.[0] ?? null);
+                                    setErrors({});
+                                }}
+                            />
+                        </label>
+                        <Label htmlFor="nc-file-title" className="mt-4 mb-1.5 block text-[13px] font-medium text-gray-900">
+                            Canvas name <span className="font-normal text-[#8a847e]">(optional)</span>
+                        </Label>
+                        <input
+                            id="nc-file-title"
+                            type="text"
+                            maxLength={160}
+                            value={uploadForm.data.title}
+                            onChange={(e) => uploadForm.setData('title', e.target.value)}
+                            placeholder="Uses the file name if left empty"
+                            className="w-full rounded-lg border border-[#a8b1db] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                        />
+                        {(errors.file || uploadForm.errors.file || uploadForm.errors.title) && (
+                            <p role="alert" className="mt-2 text-[12px] text-red-600">
+                                {errors.file || uploadForm.errors.file || uploadForm.errors.title}
+                            </p>
+                        )}
+                        {uploadForm.progress && (
+                            <progress
+                                className="mt-3 h-1.5 w-full"
+                                max={100}
+                                value={uploadForm.progress.percentage ?? 0}
+                                aria-label="Upload progress"
+                            />
+                        )}
+                        <button
+                            type="submit"
+                            disabled={uploadForm.processing || !uploadForm.data.file}
+                            className="mt-4 h-10 w-full rounded-lg bg-[#2563ff] text-[14px] font-medium text-white hover:bg-[#1a4bce] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                            {uploadForm.processing ? 'Uploading…' : 'Create canvas'}
+                        </button>
+                    </form>
+                ) : (
+                    <form onSubmit={handleSubmit} className="px-10 pt-4 pb-10 text-center">
+                        <div className="space-y-1.5 text-left">
+                            <Label htmlFor="nc-source-url" className="mb-1.5 block text-left text-base font-medium text-gray-900">
+                                Enter a website URL
+                            </Label>
+                            <div className="relative">
+                                <input
+                                    id="nc-source-url"
+                                    type="url"
+                                    placeholder="example-website.com"
+                                    value={data.source_url}
+                                    onChange={(e) => {
+                                        setData('source_url', e.target.value);
+                                        if (errors.source_url) setErrors((prev) => ({ ...prev, source_url: '' }));
+                                    }}
+                                    className={`w-full rounded-lg border ${errors.source_url ? 'border-red-500' : 'border-[#a8b1db]'} bg-white py-3 pr-12 pl-3.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none`}
+                                    required
+                                    autoFocus
+                                />
+                                <button
+                                    type="submit"
+                                    disabled={processing || !data.source_url.trim()}
+                                    className={`absolute top-1/2 right-2 -translate-y-1/2 p-1 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${data.source_url.trim() ? 'text-[#2563ff] hover:text-[#2563ff]/80 focus:text-[#2563ff]' : 'text-[#a8b1db]'}`}
+                                >
+                                    <svg
+                                        xmlns="http://www.w3.org/2000/svg"
+                                        width="24"
+                                        height="24"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="size-6"
+                                    >
+                                        <circle cx="12" cy="12" r="10" />
+                                        <path d="M8 12h8" />
+                                        <path d="m12 16 4-4-4-4" />
+                                    </svg>
+                                </button>
+                            </div>
+                            {(errors.source_url || serverErrors.source_url) && (
+                                <p className="mt-2 text-[12px] text-red-600">{errors.source_url || serverErrors.source_url}</p>
+                            )}
+                        </div>
+                    </form>
+                )}
             </DialogContent>
         </Dialog>
     );

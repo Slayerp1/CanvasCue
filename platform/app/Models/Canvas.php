@@ -17,6 +17,21 @@ class Canvas extends Model
 
     public const TYPE_WEBSITE = 'website';
 
+    public const TYPE_IMAGE = 'image';
+
+    public const TYPE_PDF = 'pdf';
+
+    /** Uploaded-file canvas types, keyed by the sniffed MIME type of the upload. */
+    public const ASSET_MIME_TYPES = [
+        'image/png' => self::TYPE_IMAGE,
+        'image/jpeg' => self::TYPE_IMAGE,
+        'image/gif' => self::TYPE_IMAGE,
+        'image/webp' => self::TYPE_IMAGE,
+        'application/pdf' => self::TYPE_PDF,
+    ];
+
+    public const ASSET_MAX_KILOBYTES = 25600;
+
     public const STATUS_DRAFT = 'draft';
 
     public const STATUS_ACTIVE = 'active';
@@ -42,6 +57,7 @@ class Canvas extends Model
         'status',
         'created_by_user_id',
         'thumbnail_asset_id',
+        'source_asset_id',
         'guest_access_mode',
         'guest_commenting_enabled',
         'password_hash',
@@ -144,5 +160,31 @@ class Canvas extends Model
     public function reviewDecisions(): HasMany
     {
         return $this->hasMany(CanvasReviewDecision::class);
+    }
+
+    /** The uploaded image or PDF reviewed by an image/PDF canvas (private disk). */
+    public function sourceAsset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'source_asset_id');
+    }
+
+    public function isAssetCanvas(): bool
+    {
+        return in_array($this->type, [self::TYPE_IMAGE, self::TYPE_PDF], true);
+    }
+
+    /** Dashboard thumbnail URL: public renderer thumbnails directly, private assets via the authorized route. */
+    public function thumbnailUrl(): ?string
+    {
+        $asset = $this->thumbnailAsset;
+        if ($asset === null) {
+            return null;
+        }
+
+        $url = $asset->disk === 'public'
+            ? "/storage/{$asset->path}"
+            : route('canvases.asset', $this->public_id, false);
+
+        return $url.'?v='.$asset->updated_at?->timestamp;
     }
 }

@@ -18,7 +18,7 @@ class UpdateCanvasDetails
         User $actor,
         User $owner,
         string $title,
-        SafeWebsiteUrl $url,
+        ?SafeWebsiteUrl $url,
         string $notificationPreference,
     ): void {
         DB::transaction(function () use ($canvas, $actor, $owner, $title, $url, $notificationPreference): void {
@@ -26,12 +26,13 @@ class UpdateCanvasDetails
             $previousOwnerId = $canvas->created_by_user_id;
             $previousNormalizedUrl = $canvas->normalized_url;
 
-            $canvas->update([
+            $canvas->update(array_filter([
                 'title' => $title,
-                'source_url' => $url->original,
-                'normalized_url' => $url->normalized,
+                // Null for image/PDF canvases, which keep their uploaded file.
+                'source_url' => $url?->original,
+                'normalized_url' => $url?->normalized,
                 'created_by_user_id' => $owner->id,
-            ]);
+            ], fn ($value) => $value !== null));
 
             CanvasUserNotification::updateOrCreate(
                 ['canvas_id' => $canvas->id, 'user_id' => $actor->id],
@@ -41,7 +42,7 @@ class UpdateCanvasDetails
             $events = array_filter([
                 $previousTitle !== $title ? 'canvas.renamed' : null,
                 $previousOwnerId !== $owner->id ? 'canvas.owner_changed' : null,
-                $previousNormalizedUrl !== $url->normalized ? 'canvas.source_changed' : null,
+                $url !== null && $previousNormalizedUrl !== $url->normalized ? 'canvas.source_changed' : null,
             ]);
 
             foreach ($events as $event) {

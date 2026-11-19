@@ -21,7 +21,7 @@ enum ProductAnalyticsEventName: string
                 'has_more' => ['required', 'boolean'],
             ],
             self::CanvasCreated => [
-                'canvas_type' => ['required', 'string', 'in:website'],
+                'canvas_type' => ['required', 'string', 'in:website,image,pdf'],
             ],
             self::CommentThreadCreated, self::CommentReplyCreated => [
                 'actor_type' => ['required', 'string', 'in:member,guest'],

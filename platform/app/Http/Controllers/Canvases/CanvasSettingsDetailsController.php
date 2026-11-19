@@ -51,18 +51,22 @@ class CanvasSettingsDetailsController extends Controller
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'source_url' => ['required', 'string'],
+            // Image/PDF canvases have no website URL to change.
+            'source_url' => [$canvas->isAssetCanvas() ? 'nullable' : 'required', 'string'],
             'owner_id' => ['required', 'string', 'exists:users,public_id'],
             'notification_preference' => ['required', 'string', 'in:all,replies'],
         ]);
 
         // Validate URL Safety
-        try {
-            $safeUrl = $websiteUrlSafety->validate($validated['source_url']);
-        } catch (UnsafeWebsiteUrlException $exception) {
-            throw ValidationException::withMessages([
-                'source_url' => 'This website URL is not safe to review.',
-            ]);
+        $safeUrl = null;
+        if (! $canvas->isAssetCanvas()) {
+            try {
+                $safeUrl = $websiteUrlSafety->validate($validated['source_url']);
+            } catch (UnsafeWebsiteUrlException $exception) {
+                throw ValidationException::withMessages([
+                    'source_url' => 'This website URL is not safe to review.',
+                ]);
+            }
         }
 
         // Find Owner User

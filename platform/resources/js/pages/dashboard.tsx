@@ -7,6 +7,7 @@ import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { canvasDomain } from '@/lib/canvas-type';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArchiveRestore,
@@ -41,6 +42,7 @@ export default function Dashboard() {
                 id: string;
                 title: string;
                 normalizedUrl: string;
+                canvasType?: string;
                 thumbnailUrl?: string;
                 status: string;
                 archivedAt: string | null;
@@ -53,6 +55,7 @@ export default function Dashboard() {
             id: string;
             title: string;
             normalizedUrl: string;
+            canvasType?: string;
             thumbnailUrl?: string;
             status: string;
             archivedAt: string | null;
@@ -76,7 +79,7 @@ export default function Dashboard() {
                     projectColor: project.color,
                     source_url: canvas.normalizedUrl,
                     thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                    domain: new URL(canvas.normalizedUrl).hostname,
+                    domain: canvasDomain(canvas),
                     commentsCount: 0,
                     createdAt: canvas.createdAt ?? '',
                 })),
@@ -88,7 +91,7 @@ export default function Dashboard() {
                 projectColor: undefined,
                 source_url: canvas.normalizedUrl,
                 thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                domain: new URL(canvas.normalizedUrl).hostname,
+                domain: canvasDomain(canvas),
                 commentsCount: 0,
                 createdAt: canvas.createdAt ?? '',
             })),
@@ -99,6 +102,7 @@ export default function Dashboard() {
     const [isUnassignedCanvasesExpanded, setIsUnassignedCanvasesExpanded] = useState(true);
     const [isProjectsExpanded, setIsProjectsExpanded] = useState(true);
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+    const [newCanvasKind, setNewCanvasKind] = useState<'website' | 'file'>('website');
 
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
@@ -159,13 +163,22 @@ export default function Dashboard() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-[180px] p-2" sideOffset={8}>
                                 <DropdownMenuItem
-                                    onClick={() => setIsNewCanvasOpen(true)}
+                                    onClick={() => {
+                                        setNewCanvasKind('website');
+                                        setIsNewCanvasOpen(true);
+                                    }}
                                     className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                 >
                                     <Globe className="size-4 text-[#6f6964]" />
                                     Website
                                 </DropdownMenuItem>
-                                <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        setNewCanvasKind('file');
+                                        setIsNewCanvasOpen(true);
+                                    }}
+                                    className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                >
                                     <ImageIcon className="size-4 text-[#6f6964]" />
                                     PDF / Images
                                 </DropdownMenuItem>
@@ -300,7 +313,7 @@ export default function Dashboard() {
                                                     projectColor: undefined,
                                                     source_url: canvas.normalizedUrl,
                                                     thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                                    domain: new URL(canvas.normalizedUrl).hostname,
+                                                    domain: canvasDomain(canvas),
                                                     commentsCount: 0,
                                                     createdAt: canvas.createdAt ?? '',
                                                 };
@@ -370,7 +383,7 @@ export default function Dashboard() {
                                                         projectColor: project.color,
                                                         source_url: canvas.normalizedUrl,
                                                         thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                                        domain: new URL(canvas.normalizedUrl).hostname,
+                                                        domain: canvasDomain(canvas),
                                                         commentsCount: 0,
                                                         createdAt: canvas.createdAt ?? '',
                                                     };
@@ -422,7 +435,7 @@ export default function Dashboard() {
             </button>
 
             {/* New Canvas Modal */}
-            <NewCanvasDialog open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projects={projects} />
+            <NewCanvasDialog open={isNewCanvasOpen} initialKind={newCanvasKind} onClose={() => setIsNewCanvasOpen(false)} projects={projects} />
 
             {/* Move Canvas Modal */}
             <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />

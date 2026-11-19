@@ -1,6 +1,7 @@
 import AppLogoIcon from '@/components/app-logo-icon';
 import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
+import { AssetReviewSurface } from '@/components/review/asset-review-surface';
 import { ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
 import {
     appendMention,
@@ -116,6 +117,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const pendingWheelDelta = useRef({ x: 0, y: 0 });
     const connectedFrameSrcRef = useRef<string | null>(null);
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
+    // Where the draft popover sits in the review frame when that differs from the anchor (image/PDF canvases).
+    const [draftFramePoint, setDraftFramePoint] = useState<{ x: number; y: number } | null>(null);
     const [anchorPositions, setAnchorPositions] = useState<Record<string, AnchorPosition>>({});
     // True once the frame's bridge has reported live pin positions; older bridges never do.
     const [liveAnchorsSupported, setLiveAnchorsSupported] = useState(false);
@@ -164,7 +167,9 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     // Exact origin for postMessage in both directions; the legacy sandboxed proxy has an opaque ("null") origin.
     const proxyMessageOrigin = proxyOrigin ?? 'null';
     const proxyTargetOrigin = proxyOrigin ?? '*';
-    const frameSrc = useProxyFrame ? proxyFrameSrc : (canvas.review.target.iframe.src ?? proxyFrameSrc);
+    // Image/PDF canvases review an uploaded file, never a website frame.
+    const assetSource = canvas.asset ?? null;
+    const frameSrc = assetSource ? null : useProxyFrame ? proxyFrameSrc : (canvas.review.target.iframe.src ?? proxyFrameSrc);
     const frameUsesProxy = proxyFrameSrc !== null && frameSrc === proxyFrameSrc;
     const frameSandbox = frameUsesProxy ? canvas.review.target.proxy.sandbox : canvas.review.target.iframe.sandbox;
     const canRenderTargetFrame = frameSrc !== null;
@@ -406,6 +411,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 };
 
                 setDraftAnchor(nextDraftAnchor);
+                setDraftFramePoint(null);
                 setActiveThreadId(null);
                 commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
                 return; // don't update general bridge state for a click
@@ -584,6 +590,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         };
 
         setDraftAnchor(nextDraftAnchor);
+        setDraftFramePoint(null);
         setActiveThreadId(null);
         commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
     }
@@ -815,7 +822,44 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                 </div>
 
                                 <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
-                                    {canRenderTargetFrame ? (
+                                    {assetSource?.kind === 'image' ? (
+                                        <AssetReviewSurface
+                                            asset={assetSource}
+                                            title={canvas.title}
+                                            mode={mode}
+                                            threads={liveThreads}
+                                            statusFilter={statusFilter}
+                                            activeThreadId={activeThreadId}
+                                            draft={draftAnchor}
+                                            canComment={!isFinished}
+                                            onDraft={({ anchor, framePoint }) => {
+                                                setDraftAnchor(anchor);
+                                                setDraftFramePoint(framePoint);
+                                                setActiveThreadId(null);
+                                                commentThreadForm.setData('anchor', draftAnchorToFormPayload(anchor));
+                                            }}
+                                            onSelectThread={(threadId) => {
+                                                setCommentsOpen(true);
+                                                setActiveThreadId(threadId);
+                                                setDraftAnchor(null);
+                                            }}
+                                        />
+                                    ) : assetSource?.kind === 'pdf' ? (
+                                        <div role="status" className="grid max-w-sm gap-3 text-[13px] text-[#6b6661]">
+                                            <p className="text-[15px] font-medium text-[#242424]">{assetSource.name ?? 'PDF document'}</p>
+                                            <p>
+                                                The in-app PDF viewer is not available yet. Comments on PDF pages will appear here once it is enabled.
+                                            </p>
+                                            <a
+                                                href={assetSource.url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="font-medium text-[#2563ff] underline"
+                                            >
+                                                Open the PDF
+                                            </a>
+                                        </div>
+                                    ) : canRenderTargetFrame ? (
                                         <iframe
                                             ref={targetFrameRef}
                                             key={frameUsesProxy ? 'proxy-frame' : 'direct-frame'}
@@ -978,7 +1022,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                             onWheel={forwardTargetWheel}
                                             style={{
                                                 cursor: 'auto',
-                                                pointerEvents: bridgeState.status === 'connected' ? 'none' : 'auto',
+                                                pointerEvents: bridgeState.status === 'connected' || assetSource ? 'none' : 'auto',
                                             }}
                                         >
                                             <div className="bg-primary text-primary-foreground absolute top-4 left-4 rounded-full px-3 py-1 text-xs font-medium">
@@ -988,8 +1032,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                 <div
                                                     className="pointer-events-auto absolute z-40"
                                                     style={{
-                                                        left: `${draftAnchor.normalized.x * 100}%`,
-                                                        top: `${draftAnchor.normalized.y * 100}%`,
+                                                        left: `${(draftFramePoint ?? draftAnchor.normalized).x * 100}%`,
+                                                        top: `${(draftFramePoint ?? draftAnchor.normalized).y * 100}%`,
                                                     }}
                                                     onClick={(e) => e.stopPropagation()}
                                                 >
@@ -997,10 +1041,10 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                     <div
                                                         className="absolute w-[min(340px,calc(100vw-3rem))] overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white shadow-[0_12px_40px_rgb(0,0,0,0.12)]"
                                                         style={{
-                                                            left: draftAnchor.normalized.x > 0.72 ? 'auto' : '1.5rem',
-                                                            right: draftAnchor.normalized.x > 0.72 ? '1.5rem' : 'auto',
-                                                            top: draftAnchor.normalized.y > 0.65 ? 'auto' : '-20px',
-                                                            bottom: draftAnchor.normalized.y > 0.65 ? '1.5rem' : 'auto',
+                                                            left: (draftFramePoint ?? draftAnchor.normalized).x > 0.72 ? 'auto' : '1.5rem',
+                                                            right: (draftFramePoint ?? draftAnchor.normalized).x > 0.72 ? '1.5rem' : 'auto',
+                                                            top: (draftFramePoint ?? draftAnchor.normalized).y > 0.65 ? 'auto' : '-20px',
+                                                            bottom: (draftFramePoint ?? draftAnchor.normalized).y > 0.65 ? '1.5rem' : 'auto',
                                                         }}
                                                     >
                                                         <form data-testid="draft-anchor-form" onSubmit={submitCommentThread}>

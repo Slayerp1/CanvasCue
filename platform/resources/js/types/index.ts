@@ -88,6 +88,7 @@ export interface Canvas {
     id: string;
     title: string;
     normalizedUrl: string;
+    canvasType?: string;
     status: string;
     archivedAt: string | null;
     createdAt: string | null;
@@ -172,9 +173,20 @@ export interface CanvasDetail {
     renderJobs: RenderJob[];
 }
 
+export interface CanvasAssetSource {
+    kind: 'image' | 'pdf';
+    url: string;
+    name: string | null;
+    width: number | null;
+    height: number | null;
+}
+
 export interface CanvasReview {
     id: string;
     title: string;
+    type?: string;
+    /** Image/PDF canvases: the uploaded file to review instead of a website. */
+    asset?: CanvasAssetSource | null;
     status: string;
     sourceUrl: string;
     normalizedUrl: string;

@@ -4,6 +4,7 @@ use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Projects\Actions\UpdateProject;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Api\ProjectCanvasesController;
+use App\Http\Controllers\Canvases\AssetCanvasController;
 use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
@@ -109,6 +110,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('workspaces/{workspace:public_id}/canvases', [CanvasController::class, 'storeGlobal'])->name('workspaces.canvases.store');
         Route::get('projects/{project:public_id}/canvases', [ProjectCanvasesController::class, 'index'])->name('projects.canvases.index');
         Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
+        // Image and PDF canvases (uploaded file instead of a website URL).
+        Route::post('workspaces/{workspace:public_id}/canvases/upload', [AssetCanvasController::class, 'storeGlobal'])
+            ->middleware('throttle:20,1')
+            ->name('workspaces.canvases.upload');
+        Route::post('projects/{project:public_id}/canvases/upload', [AssetCanvasController::class, 'store'])
+            ->middleware('throttle:20,1')
+            ->name('projects.canvases.upload');
         Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
         Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
         Route::patch('canvases/{canvas:public_id}/move', [CanvasController::class, 'move'])->name('canvases.move');
@@ -153,6 +161,9 @@ Route::middleware(['web', 'active_workspace'])->group(function () {
     // Canvas public access via project visibility
     Route::get('canvases/{canvas:public_id}', [CanvasController::class, 'show'])->name('canvases.show');
     Route::get('canvases/{canvas:public_id}/review', [CanvasController::class, 'review'])->name('canvases.review');
+    Route::get('canvases/{canvas:public_id}/asset', [AssetCanvasController::class, 'show'])
+        ->middleware('throttle:240,1')
+        ->name('canvases.asset');
     Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
 });
 
@@ -173,6 +184,9 @@ Route::middleware(['web'])->group(function () {
     Route::delete('guest/c/{token}/comments/{comment}', [GuestAccessController::class, 'destroyComment'])
         ->middleware('throttle:20,1')
         ->name('guest.canvases.comments.destroy');
+    Route::get('guest/c/{token}/asset', [GuestAccessController::class, 'asset'])
+        ->middleware('throttle:240,1')
+        ->name('guest.canvases.asset');
     Route::get('guest/c/{token}/attachments/{attachment}', [GuestAccessController::class, 'downloadAttachment'])
         ->middleware('throttle:120,1')
         ->name('guest.canvases.attachments.show');

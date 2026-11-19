@@ -8,6 +8,7 @@ import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { canvasDomain } from '@/lib/canvas-type';
 import { type ProjectDetail } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -914,7 +915,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         projectColor: project.color,
                                         source_url: canvas.normalizedUrl,
                                         thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                        domain: new URL(canvas.normalizedUrl).hostname,
+                                        domain: canvasDomain(canvas),
                                         commentsCount: 0,
                                         createdAt: canvas.createdAt ?? '',
                                     }}

@@ -7,7 +7,6 @@ use App\Models\Project;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -105,12 +104,8 @@ class DashboardController extends Controller
                         'projectId' => $project->public_id,
                         'title' => $canvas->title,
                         'normalizedUrl' => $canvas->normalized_url,
-                        'thumbnailUrl' => $canvas->thumbnailAsset
-                            ? (($canvas->thumbnailAsset->disk === 'public'
-                                ? "/storage/{$canvas->thumbnailAsset->path}"
-                                : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                                .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
-                            : null,
+                        'thumbnailUrl' => $canvas->thumbnailUrl(),
+                        'canvasType' => $canvas->type,
                         'status' => $canvas->status,
                         'versionsCount' => $canvas->versions_count ?? 1,
                         'archivedAt' => $canvas->archived_at?->toISOString(),
@@ -163,12 +158,8 @@ class DashboardController extends Controller
                     'projectId' => null,
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
-                    'thumbnailUrl' => $canvas->thumbnailAsset
-                        ? (($canvas->thumbnailAsset->disk === 'public'
-                            ? "/storage/{$canvas->thumbnailAsset->path}"
-                            : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                            .'?v='.$canvas->thumbnailAsset->updated_at?->timestamp)
-                        : null,
+                    'thumbnailUrl' => $canvas->thumbnailUrl(),
+                    'canvasType' => $canvas->type,
                     'status' => $canvas->status,
                     'versionsCount' => $canvas->versions_count ?? 1,
                     'archivedAt' => $canvas->archived_at?->toISOString(),

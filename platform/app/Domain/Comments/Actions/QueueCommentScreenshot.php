@@ -4,6 +4,7 @@ namespace App\Domain\Comments\Actions;
 
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
+use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\RenderJob;
 
@@ -27,7 +28,7 @@ class QueueCommentScreenshot
         $origin = $this->origin((string) $canvas?->normalized_url);
         $document = data_get($thread->anchor, 'document');
 
-        if ($canvas === null || $origin === null || ! is_array($document)) {
+        if ($canvas === null || $canvas->type !== Canvas::TYPE_WEBSITE || $origin === null || ! is_array($document)) {
             return null;
         }
 

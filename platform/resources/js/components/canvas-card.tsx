@@ -9,12 +9,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { type MockCanvas } from '@/data/mock-canvases';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
+import { canvasDomain, isAssetCanvasType } from '@/lib/canvas-type';
 import {
     Archive,
     ArchiveRestore,
     Check,
     Copy,
     ExternalLink,
+    FileText,
     FolderInput,
     LoaderCircle,
     MessageSquare,
@@ -144,11 +146,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 setInitialOwnerId(ownerId);
                 setInitialNotificationPreference(notificationPreference);
                 setDisplayedTitle(title);
-                try {
-                    setDisplayedDomain(new URL(sourceUrl).hostname);
-                } catch {
-                    setDisplayedDomain(sourceUrl);
-                }
+                setDisplayedDomain(canvasDomain({ normalizedUrl: sourceUrl, canvasType: canvas.canvasType }));
                 setSuccessMsg('Canvas settings saved successfully!');
                 setTimeout(() => {
                     setIsSaving(false);
@@ -194,6 +192,11 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     className={`absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover transition-opacity duration-300 ${isImageLoaded ? 'opacity-100' : 'opacity-0'}`}
                                 />
                             </>
+                        ) : canvas.canvasType === 'pdf' ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-slate-500">
+                                <FileText className="mb-2 size-8 text-[#2563ff]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="text-[12px] font-medium text-slate-500 select-none">PDF document</span>
+                            </div>
                         ) : (
                             <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-sm text-slate-500">
                                 <LoaderCircle className="mb-2 size-6 animate-spin text-slate-400" strokeWidth={2.5} />
@@ -469,7 +472,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                 className="h-10 text-sm focus-visible:ring-[#2563ff]"
                                             />
                                         </div>
-                                        <div>
+                                        <div hidden={isAssetCanvasType(canvas.canvasType)}>
                                             <Label className="mb-1.5 block text-left text-sm font-medium text-gray-900">Canvas website URL</Label>
                                             <Input
                                                 value={sourceUrl}
