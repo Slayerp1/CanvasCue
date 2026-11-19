@@ -1,5 +1,6 @@
 import { STATUS_META } from '@/components/review/review-sidebar';
 import type { CanvasAssetSource, ReviewDraftAnchor, ReviewThread, ReviewThreadStatus } from '@/types';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 
 export type AssetDraft = { anchor: ReviewDraftAnchor; framePoint: { x: number; y: number } };
@@ -17,31 +18,32 @@ interface AssetReviewSurfaceProps {
     onSelectThread: (threadId: string) => void;
 }
 
-/** Page key for anchors on an image canvas (PDF pages use "/page/N"). */
+/** Page key for anchors on an image canvas. */
 export const IMAGE_PAGE_PATH = '/';
+/** Page key for anchors on page N of a PDF canvas. */
+export const pdfPagePath = (pageNumber: number) => `/page/${pageNumber}`;
+
+/** PDFs longer than this show the first pages and a note. */
+const MAX_PDF_PAGES = 200;
+
+type PageSize = { width: number; height: number };
 
 /**
- * Review surface for image canvases: the uploaded image, scrollable, with comment pins placed
- * relative to the image itself so they stay put at any zoom or viewport size.
+ * Review surface for image and PDF canvases. Comment pins are placed relative to the image or the
+ * PDF page they were left on, so they stay put at any zoom or window size.
  */
-export function AssetReviewSurface({
-    asset,
-    title,
-    mode,
-    threads,
-    statusFilter,
-    activeThreadId,
-    draft,
-    canComment,
-    onDraft,
-    onSelectThread,
-}: AssetReviewSurfaceProps) {
+export function AssetReviewSurface(props: AssetReviewSurfaceProps) {
+    const { asset, activeThreadId } = props;
     const rootRef = useRef<HTMLDivElement>(null);
-    const pageRef = useRef<HTMLDivElement>(null);
-    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-    const [natural, setNatural] = useState<{ width: number; height: number } | null>(
-        asset.width && asset.height ? { width: asset.width, height: asset.height } : null,
-    );
+    const [rootWidth, setRootWidth] = useState(0);
+
+    useEffect(() => {
+        const element = rootRef.current;
+        if (!element) return;
+        const observer = new ResizeObserver(([entry]) => setRootWidth(entry.contentRect.width));
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
 
     // Bring the selected thread's pin into view.
     useEffect(() => {
@@ -51,37 +53,24 @@ export function AssetReviewSurface({
             ?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
     }, [activeThreadId]);
 
-    function handleClick(event: React.MouseEvent<HTMLDivElement>) {
-        if (mode !== 'comment' || !canComment || status !== 'ready' || !pageRef.current || !rootRef.current) return;
-        const rect = pageRef.current.getBoundingClientRect();
-        const x = clamp01((event.clientX - rect.left) / Math.max(1, rect.width));
-        const y = clamp01((event.clientY - rect.top) / Math.max(1, rect.height));
-        const rootRect = rootRef.current.getBoundingClientRect();
-        const size = natural ?? { width: Math.round(rect.width), height: Math.round(rect.height) };
-
-        onDraft({
-            anchor: {
-                normalized: { x: round4(x), y: round4(y) },
-                viewport: { width: clampSize(size.width), height: clampSize(size.height) },
-                route: { path: IMAGE_PAGE_PATH, title: asset.name ?? title },
-                scroll: null,
-            },
-            framePoint: {
-                x: clamp01((event.clientX - rootRect.left) / Math.max(1, rootRect.width)),
-                y: clamp01((event.clientY - rootRect.top) / Math.max(1, rootRect.height)),
-            },
-        });
-    }
-
     return (
         <div ref={rootRef} data-testid="asset-surface" className="absolute inset-0 overflow-auto bg-[#f4f3f1]">
+            {asset.kind === 'pdf' ? <PdfPages {...props} rootRef={rootRef} rootWidth={rootWidth} /> : <ImagePage {...props} rootRef={rootRef} />}
+        </div>
+    );
+}
+
+type InnerProps = AssetReviewSurfaceProps & { rootRef: React.RefObject<HTMLDivElement | null> };
+
+function ImagePage(props: InnerProps) {
+    const { asset, title } = props;
+    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [natural, setNatural] = useState<PageSize | null>(asset.width && asset.height ? { width: asset.width, height: asset.height } : null);
+
+    return (
+        <>
             <div className="flex min-h-full items-start justify-center p-6">
-                <div
-                    ref={pageRef}
-                    className="relative inline-block max-w-full bg-white shadow-sm"
-                    style={{ cursor: mode === 'comment' && canComment ? 'crosshair' : 'default' }}
-                    onClick={handleClick}
-                >
+                <AnnotatedPage {...props} path={IMAGE_PAGE_PATH} pageTitle={asset.name ?? title} size={natural} ready={status === 'ready'}>
                     <img
                         src={asset.url}
                         alt={asset.name ? `${title} (${asset.name})` : title}
@@ -94,62 +83,236 @@ export function AssetReviewSurface({
                         onError={() => setStatus('error')}
                         className="block h-auto max-w-full select-none"
                     />
-
-                    {status === 'ready' &&
-                        threads.map((thread) => {
-                            if (!statusFilter.includes(thread.status) && activeThreadId !== thread.id) return null;
-                            if ((thread.anchor.route.path ?? IMAGE_PAGE_PATH) !== IMAGE_PAGE_PATH) return null;
-                            const isActive = activeThreadId === thread.id;
-                            return (
-                                <button
-                                    key={thread.id}
-                                    type="button"
-                                    data-pin-id={thread.id}
-                                    aria-label={`View thread ${thread.number ?? ''}`.trim()}
-                                    aria-pressed={isActive}
-                                    title={thread.firstComment?.body ?? thread.title ?? undefined}
-                                    onClick={(event) => {
-                                        event.stopPropagation();
-                                        onSelectThread(thread.id);
-                                    }}
-                                    className={`absolute z-10 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-md transition-transform hover:scale-110 focus-visible:outline-none ${
-                                        isActive ? 'z-20 scale-110 ring-4 ring-white' : 'ring-2 ring-white/90'
-                                    } ${thread.status === 'resolved' && !isActive ? 'opacity-75' : ''}`}
-                                    style={{
-                                        left: `${thread.anchor.normalized.x * 100}%`,
-                                        top: `${thread.anchor.normalized.y * 100}%`,
-                                        backgroundColor: STATUS_META[thread.status].color,
-                                    }}
-                                >
-                                    {thread.number ?? '•'}
-                                </button>
-                            );
-                        })}
-
-                    {draft && (draft.route.path ?? IMAGE_PAGE_PATH) === IMAGE_PAGE_PATH && (
-                        <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute z-20 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#2563ff] ring-4 ring-white"
-                            style={{ left: `${draft.normalized.x * 100}%`, top: `${draft.normalized.y * 100}%` }}
-                        />
-                    )}
-                </div>
+                </AnnotatedPage>
             </div>
+            {status === 'loading' && <Notice>Loading image…</Notice>}
+            {status === 'error' && <Notice error>This image could not be loaded. Try reloading the page.</Notice>}
+        </>
+    );
+}
 
-            {status === 'loading' && (
-                <p role="status" className="absolute inset-x-0 top-8 text-center text-[13px] text-[#6b6661]">
-                    Loading image…
-                </p>
-            )}
-            {status === 'error' && (
-                <p
-                    role="alert"
-                    className="absolute inset-x-0 top-8 mx-auto max-w-sm rounded-md border bg-white p-3 text-center text-[13px] text-red-700"
-                >
-                    This image could not be loaded. Try reloading the page.
+function PdfPages(props: InnerProps & { rootWidth: number }) {
+    const { asset, title, rootWidth } = props;
+    const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+    const [sizes, setSizes] = useState<PageSize[]>([]);
+    const [error, setError] = useState(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        let loaded: PDFDocumentProxy | null = null;
+        (async () => {
+            try {
+                const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
+                pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+                // No eval and no XFA forms: the PDF is untrusted user content.
+                loaded = await pdfjs.getDocument({ url: asset.url, withCredentials: true, isEvalSupported: false, enableXfa: false }).promise;
+                const count = Math.min(loaded.numPages, MAX_PDF_PAGES);
+                const pageSizes: PageSize[] = [];
+                for (let number = 1; number <= count; number++) {
+                    const page = await loaded.getPage(number);
+                    const viewport = page.getViewport({ scale: 1 });
+                    pageSizes.push({ width: Math.round(viewport.width), height: Math.round(viewport.height) });
+                }
+                if (cancelled) return;
+                setSizes(pageSizes);
+                setDoc(loaded);
+            } catch {
+                if (!cancelled) setError(true);
+            }
+        })();
+        return () => {
+            cancelled = true;
+            loaded?.destroy();
+        };
+    }, [asset.url]);
+
+    if (error) return <Notice error>This PDF could not be opened. Try reloading the page.</Notice>;
+    if (!doc) return <Notice>Loading PDF…</Notice>;
+
+    return (
+        <div className="flex flex-col items-center gap-6 p-6">
+            {sizes.map((size, index) => {
+                const number = index + 1;
+                // Fit the frame, but never upscale past 1.5× the page's natural size.
+                const displayWidth = Math.max(200, Math.min(size.width * 1.5, (rootWidth || size.width) - 48));
+                return (
+                    <div key={number} className="grid justify-items-center gap-1.5">
+                        <AnnotatedPage
+                            {...props}
+                            path={pdfPagePath(number)}
+                            pageTitle={`${asset.name ?? title} · page ${number}`}
+                            size={size}
+                            ready
+                            style={{ width: displayWidth, aspectRatio: `${size.width} / ${size.height}` }}
+                        >
+                            <PdfCanvas doc={doc} pageNumber={number} displayWidth={displayWidth} label={`Page ${number} of ${asset.name ?? title}`} />
+                        </AnnotatedPage>
+                        <span className="text-[12px] text-[#8a847e]">
+                            Page {number} of {doc.numPages}
+                        </span>
+                    </div>
+                );
+            })}
+            {doc.numPages > MAX_PDF_PAGES && (
+                <p className="text-[13px] text-[#6b6661]">
+                    Showing the first {MAX_PDF_PAGES} of {doc.numPages} pages.{' '}
+                    <a href={asset.url} target="_blank" rel="noreferrer" className="text-[#2563ff] underline">
+                        Open the full PDF
+                    </a>
                 </p>
             )}
         </div>
+    );
+}
+
+/** Renders one PDF page into a canvas once it comes near the viewport, re-rendering when the width changes. */
+function PdfCanvas({ doc, pageNumber, displayWidth, label }: { doc: PDFDocumentProxy; pageNumber: number; displayWidth: number; label: string }) {
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const [visible, setVisible] = useState(false);
+
+    useEffect(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && setVisible(true), { rootMargin: '800px 0px' });
+        observer.observe(canvas);
+        return () => observer.disconnect();
+    }, []);
+
+    useEffect(() => {
+        if (!visible) return;
+        let task: { cancel: () => void; promise: Promise<void> } | null = null;
+        let cancelled = false;
+        (async () => {
+            const page = await doc.getPage(pageNumber);
+            if (cancelled || !canvasRef.current) return;
+            const scale = (displayWidth / page.getViewport({ scale: 1 }).width) * Math.min(2, window.devicePixelRatio || 1);
+            const viewport = page.getViewport({ scale });
+            const canvas = canvasRef.current;
+            canvas.width = Math.floor(viewport.width);
+            canvas.height = Math.floor(viewport.height);
+            const context = canvas.getContext('2d');
+            if (!context) return;
+            task = page.render({ canvasContext: context, viewport });
+            await task.promise.catch(() => undefined);
+        })();
+        return () => {
+            cancelled = true;
+            task?.cancel();
+        };
+    }, [doc, pageNumber, displayWidth, visible]);
+
+    return <canvas ref={canvasRef} role="img" aria-label={label} data-page={pageNumber} className="block h-full w-full" />;
+}
+
+/** One image or PDF page with its pins, draft marker and click-to-comment handling. */
+function AnnotatedPage({
+    children,
+    path,
+    pageTitle,
+    size,
+    ready,
+    style,
+    mode,
+    canComment,
+    threads,
+    statusFilter,
+    activeThreadId,
+    draft,
+    onDraft,
+    onSelectThread,
+    rootRef,
+}: InnerProps & {
+    children: React.ReactNode;
+    path: string;
+    pageTitle: string;
+    size: PageSize | null;
+    ready: boolean;
+    style?: React.CSSProperties;
+}) {
+    const pageRef = useRef<HTMLDivElement>(null);
+
+    function handleClick(event: React.MouseEvent<HTMLDivElement>) {
+        if (mode !== 'comment' || !canComment || !ready || !pageRef.current || !rootRef.current) return;
+        const rect = pageRef.current.getBoundingClientRect();
+        const x = clamp01((event.clientX - rect.left) / Math.max(1, rect.width));
+        const y = clamp01((event.clientY - rect.top) / Math.max(1, rect.height));
+        const rootRect = rootRef.current.getBoundingClientRect();
+        const natural = size ?? { width: Math.round(rect.width), height: Math.round(rect.height) };
+
+        onDraft({
+            anchor: {
+                normalized: { x: round4(x), y: round4(y) },
+                viewport: { width: clampSize(natural.width), height: clampSize(natural.height) },
+                route: { path, title: pageTitle.slice(0, 255) },
+                scroll: null,
+            },
+            framePoint: {
+                x: clamp01((event.clientX - rootRect.left) / Math.max(1, rootRect.width)),
+                y: clamp01((event.clientY - rootRect.top) / Math.max(1, rootRect.height)),
+            },
+        });
+    }
+
+    return (
+        <div
+            ref={pageRef}
+            className="relative inline-block max-w-full bg-white shadow-sm"
+            style={{ ...style, cursor: mode === 'comment' && canComment ? 'crosshair' : 'default' }}
+            onClick={handleClick}
+        >
+            {children}
+
+            {ready &&
+                threads.map((thread) => {
+                    if (!statusFilter.includes(thread.status) && activeThreadId !== thread.id) return null;
+                    if ((thread.anchor.route.path ?? IMAGE_PAGE_PATH) !== path) return null;
+                    const isActive = activeThreadId === thread.id;
+                    return (
+                        <button
+                            key={thread.id}
+                            type="button"
+                            data-pin-id={thread.id}
+                            aria-label={`View thread ${thread.number ?? ''}`.trim()}
+                            aria-pressed={isActive}
+                            title={thread.firstComment?.body ?? thread.title ?? undefined}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onSelectThread(thread.id);
+                            }}
+                            className={`absolute z-10 flex size-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-md transition-transform hover:scale-110 focus-visible:outline-none ${
+                                isActive ? 'z-20 scale-110 ring-4 ring-white' : 'ring-2 ring-white/90'
+                            } ${thread.status === 'resolved' && !isActive ? 'opacity-75' : ''}`}
+                            style={{
+                                left: `${thread.anchor.normalized.x * 100}%`,
+                                top: `${thread.anchor.normalized.y * 100}%`,
+                                backgroundColor: STATUS_META[thread.status].color,
+                            }}
+                        >
+                            {thread.number ?? '•'}
+                        </button>
+                    );
+                })}
+
+            {draft && (draft.route.path ?? IMAGE_PAGE_PATH) === path && (
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute z-20 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#2563ff] ring-4 ring-white"
+                    style={{ left: `${draft.normalized.x * 100}%`, top: `${draft.normalized.y * 100}%` }}
+                />
+            )}
+        </div>
+    );
+}
+
+function Notice({ children, error = false }: { children: React.ReactNode; error?: boolean }) {
+    return error ? (
+        <p role="alert" className="absolute inset-x-0 top-8 mx-auto max-w-sm rounded-md border bg-white p-3 text-center text-[13px] text-red-700">
+            {children}
+        </p>
+    ) : (
+        <p role="status" className="absolute inset-x-0 top-8 text-center text-[13px] text-[#6b6661]">
+            {children}
+        </p>
     );
 }
 

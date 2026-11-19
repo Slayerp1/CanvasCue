@@ -829,7 +829,9 @@ function ThreadDetail({
                     <div className="min-w-0 rounded-md border border-[#ebe9e6] bg-[#fafaf9] p-2.5 text-[12px] text-[#6b6661]">
                         <div className="mb-1 font-medium text-[#242424]">Comment left on</div>
                         <div className="truncate" title={thread.anchor.route.path ?? undefined}>
-                            {thread.anchor.route.path ?? 'Unknown page'}
+                            {/^\/page\/\d+$/.test(thread.anchor.route.path ?? '')
+                                ? `Page ${thread.anchor.route.path!.slice(6)}`
+                                : (thread.anchor.route.path ?? 'Unknown page')}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5">
                             <DeviceIcon className="size-3.5" aria-hidden="true" />

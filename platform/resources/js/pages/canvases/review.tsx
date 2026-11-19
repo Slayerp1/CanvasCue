@@ -822,7 +822,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                 </div>
 
                                 <div className="relative grid flex-1 place-items-center overflow-hidden p-8 text-center">
-                                    {assetSource?.kind === 'image' ? (
+                                    {assetSource ? (
                                         <AssetReviewSurface
                                             asset={assetSource}
                                             title={canvas.title}
@@ -844,21 +844,6 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                 setDraftAnchor(null);
                                             }}
                                         />
-                                    ) : assetSource?.kind === 'pdf' ? (
-                                        <div role="status" className="grid max-w-sm gap-3 text-[13px] text-[#6b6661]">
-                                            <p className="text-[15px] font-medium text-[#242424]">{assetSource.name ?? 'PDF document'}</p>
-                                            <p>
-                                                The in-app PDF viewer is not available yet. Comments on PDF pages will appear here once it is enabled.
-                                            </p>
-                                            <a
-                                                href={assetSource.url}
-                                                target="_blank"
-                                                rel="noreferrer"
-                                                className="font-medium text-[#2563ff] underline"
-                                            >
-                                                Open the PDF
-                                            </a>
-                                        </div>
                                     ) : canRenderTargetFrame ? (
                                         <iframe
                                             ref={targetFrameRef}

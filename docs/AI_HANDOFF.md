@@ -6,6 +6,8 @@
 
 ## Outcome
 
+**2026-11-19: PDF viewer.** After the user approved it, `pdfjs-dist@4.10.38` (Apache-2.0, pinned exactly, recorded in `docs/THIRD_PARTY_SOFTWARE.md`) renders PDF canvases in `AssetReviewSurface`. Every page is laid out at its real aspect ratio and drawn into a canvas when it scrolls near the viewport. Pins anchor to normalized points on their page (`route.path` `/page/N`, viewport = page size in points). The sidebar labels them "Page N". PDF.js is a separate chunk loaded only on PDF canvases, with eval and XFA disabled. The "Open the PDF" placeholder is gone.
+
 **2026-11-19: Chrome extension (Phase 8 fallback).** `services/browser-extension` is a dependency-free Manifest V3 extension with no build step. Reviewers comment on pages in their own logged-in browser; CanvasCue never fetches the page.
 
 - **Connection.** User menu → **Browser extension** (`/settings/browser-extension`, `Settings\BrowserExtensionController`) creates connection codes. They are Sanctum tokens named `browser-extension` with only the `extension` ability, stored hashed, expiring after 90 days, revocable, and listed by HMAC-derived opaque ids (no sequential ids). `User` now uses `HasApiTokens`.
@@ -338,6 +340,8 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Tests run and results
 
+- 2026-11-19 PDF viewer browser probe (Playwright, dev server, 3-page PDF uploaded via the dashboard), all 8 checks passed: dashboard card, 3 pages laid out, page 2 painted by PDF.js, comment pinned on page 2 at the click point (0.300, 0.599), pin unchanged at a narrower window, after reload the pin opens the thread labelled "Page 2", no page or console errors. Full `php artisan test`: 447 passed; Pint, Prettier, `tsc` and build pass; `npm audit` reports nothing for pdfjs-dist.
+
 - 2026-11-19 extension: `tests/Feature/Extension/ExtensionApiTest.php` (7 tests: hashed, scoped, expiring codes with opaque ids; missing, foreign-ability and revoked tokens rejected; no cross-user revoke; origin matching with lookalike/scheme/`javascript:` rejection and cross-workspace exclusion; read/create limited to own canvases, with 403 cross-workspace; validation; image canvases 404). Extension helper tests: `npm test` in `services/browser-extension`, 7 passed. End-to-end: `node services/browser-extension/test/e2e/authenticated-site.e2e.mjs`, run with the dev server up, loads the extension into Chromium against a cookie-login fixture on 127.0.0.1:8789. It passed 14 of 14 checks: code creation, bad-code refusal, connect, canvas lookup, overlay start, pin at the click point, anchor saved with path and selector but no text, pin follows scroll, overlay returns after reload, link back to CanvasCue, per-page filtering, and a revoked code returning 401. Its test copy pre-grants host access and opens the shadow root, because automation cannot click Chrome's permission prompt or see inside a closed shadow root. Full `php artisan test`: 447 passed; Pint, Prettier, `tsc` and build pass.
 
 
@@ -555,7 +559,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Extension: replies, status changes and attachments happen in CanvasCue via the "Open thread" link. Canvases cannot be created from the extension. Intranet hosts that `WebsiteUrlSafety` blocks cannot become canvases, so the extension can't review them yet; that needs a decision on extension-only canvases the server never fetches. Not yet done: Firefox, Web Store packaging, extension icons, and live updates in the overlay, which refreshes on load and after posting.
 
 
-- PDF canvases show a placeholder until a PDF renderer is added. The plan is `pdfjs-dist` (Apache-2.0, pinned, worker via Vite `?url`, `isEvalSupported: false`), with pins per page via `route.path` `/page/N`. That needs approval to add the dependency. PDF canvases have no dashboard thumbnail, and new versions of image/PDF canvases cannot upload a replacement file yet.
+- PDF canvases have no dashboard thumbnail (the card shows a "PDF document" placeholder). Only the first 200 pages are shown, with a link to the full file. New versions of image/PDF canvases cannot upload a replacement file yet. On first use after the package install, the Vite dev server optimises `pdfjs-dist` and reloads the page once.
 
 
 - Comment screenshots need a reachable public page. Sites that block headless browsers (for example Medium, HTTP 403) and login-only pages produce no screenshot. The capture is of the live page at processing time, not the reviewer's exact DOM state. `jobs/next` has no ordering or fairness between thumbnail and screenshot jobs.
@@ -577,7 +581,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Approve adding `pdfjs-dist` so PDF canvases get their viewer (design in Known limitations). Then decide whether the extension may create extension-only canvases for intranet hosts. 
+Decide whether the extension may create extension-only canvases for intranet hosts. 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
 ## Required handoff format
