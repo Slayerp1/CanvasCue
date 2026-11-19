@@ -265,6 +265,8 @@ export interface ReviewThread {
     replyCount: number;
     /** True when someone else commented after the viewer last opened this thread (members only). */
     unread?: boolean;
+    /** Public ids of users @mentioned in this thread (members only; empty for guests). */
+    mentionedUserIds?: string[];
     title: string | null;
     status: ReviewThreadStatus;
     visibility: ReviewVisibility;

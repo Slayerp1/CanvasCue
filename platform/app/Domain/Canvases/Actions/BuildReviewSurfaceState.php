@@ -165,7 +165,7 @@ class BuildReviewSurfaceState
                 'comments' => fn ($query) => $query
                     ->when($audience->isGuest(), fn ($commentQuery) => $commentQuery->where('visibility', Comment::VISIBILITY_PUBLIC))
                     ->oldest()
-                    ->with(['author:id,name', 'guestIdentity:id,display_name']),
+                    ->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id']),
             ])
             ->limit(500)
             ->get();
@@ -226,6 +226,15 @@ class BuildReviewSurfaceState
             'createdAt' => $thread->created_at?->toISOString(),
             'updatedAt' => $thread->updated_at?->toISOString(),
             'replyCount' => max(0, $comments->count() - 1),
+            // Who is @mentioned in this thread (public ids). Members only: guests get no team directory.
+            'mentionedUserIds' => $audience->isGuest()
+                ? []
+                : $comments
+                    ->flatMap(fn (Comment $comment) => $comment->mentions->map(fn ($mention) => $mention->mentionedUser?->public_id))
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all(),
             'creator' => [
                 'name' => $thread->creator?->name ?? $thread->guestIdentity?->display_name ?? 'Unknown user',
             ],

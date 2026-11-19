@@ -449,7 +449,7 @@ HTML;
             'creator:id,name',
             'guestIdentity:id,display_name',
             'assignee:id,public_id,name',
-            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name']),
+            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id']),
         ]);
 
         $lastRead = CommentThreadRead::query()

@@ -59,6 +59,14 @@ const STATUS_ORDER: ReviewThreadStatus[] = ['open', 'in_progress', 'in_review', 
 export const statusFilterDefault: ReviewThreadStatus[] = ['open', 'in_progress', 'in_review'];
 
 type SortMode = 'newest' | 'oldest' | 'page';
+type Timeframe = 'any' | 'day' | 'week' | 'month';
+
+const TIMEFRAME_MS: Record<Exclude<Timeframe, 'any'>, number> = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 };
+
+function withinTimeframe(iso: string | null, timeframe: Exclude<Timeframe, 'any'>): boolean {
+    if (!iso) return false;
+    return Date.now() - new Date(iso).getTime() <= TIMEFRAME_MS[timeframe];
+}
 
 type ReviewSidebarProps = {
     threads: ReviewThread[];
@@ -104,6 +112,8 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const [authorFilter, setAuthorFilter] = useState<string[]>([]);
     const [labelFilter, setLabelFilter] = useState<string[]>([]);
     const [readFilter, setReadFilter] = useState<Array<'unread' | 'read'>>([]);
+    const [timeframe, setTimeframe] = useState<Timeframe>('any');
+    const [mentionFilter, setMentionFilter] = useState<string[]>([]);
     const [tab, setTab] = useState<'comments' | 'activity'>('comments');
     const [confirmReadAll, setConfirmReadAll] = useState(false);
     const tracksReads = !props.isGuest;
@@ -143,6 +153,8 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
             if (authorFilter.length > 0 && !authorFilter.includes(thread.creator.name)) return false;
             if (labelFilter.length > 0 && !thread.labels.some((label) => labelFilter.includes(label))) return false;
             if (readFilter.length === 1 && (readFilter[0] === 'unread') !== Boolean(thread.unread)) return false;
+            if (timeframe !== 'any' && !withinTimeframe(thread.createdAt, timeframe)) return false;
+            if (mentionFilter.length > 0 && !(thread.mentionedUserIds ?? []).some((id) => mentionFilter.includes(id))) return false;
             if (term === '') return true;
             return (
                 thread.creator.name.toLowerCase().includes(term) ||
@@ -152,10 +164,18 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         });
         const byDate = (a: ReviewThread, b: ReviewThread) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
         return sort === 'oldest' ? filtered.sort(byDate) : filtered.sort((a, b) => byDate(b, a));
-    }, [threads, statusFilter, currentPageOnly, currentPath, authorFilter, labelFilter, readFilter, search, sort]);
+    }, [threads, statusFilter, currentPageOnly, currentPath, authorFilter, labelFilter, readFilter, timeframe, mentionFilter, search, sort]);
 
+    const activeFilterCount = authorFilter.length + labelFilter.length + readFilter.length + mentionFilter.length + (timeframe === 'any' ? 0 : 1);
     const activeThread = activeThreadId ? (threads.find((thread) => thread.id === activeThreadId) ?? null) : null;
-    const filtersActive = search !== '' || currentPageOnly || authorFilter.length > 0 || labelFilter.length > 0 || readFilter.length > 0;
+    const filtersActive =
+        search !== '' ||
+        currentPageOnly ||
+        authorFilter.length > 0 ||
+        labelFilter.length > 0 ||
+        readFilter.length > 0 ||
+        timeframe !== 'any' ||
+        mentionFilter.length > 0;
 
     function toggleStatus(status: ReviewThreadStatus) {
         onStatusFilterChange(statusFilter.includes(status) ? statusFilter.filter((s) => s !== status) : [...statusFilter, status]);
@@ -167,6 +187,8 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         setAuthorFilter([]);
         setLabelFilter([]);
         setReadFilter([]);
+        setTimeframe('any');
+        setMentionFilter([]);
         onStatusFilterChange(STATUS_ORDER);
     }
 
@@ -355,15 +377,10 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
-                                                className={cn(
-                                                    'h-7 gap-1.5 px-2 text-[13px]',
-                                                    (authorFilter.length > 0 || labelFilter.length > 0 || readFilter.length > 0) && 'text-[#2563ff]',
-                                                )}
+                                                className={cn('h-7 gap-1.5 px-2 text-[13px]', activeFilterCount > 0 && 'text-[#2563ff]')}
                                             >
                                                 <Filter className="size-3.5" /> Filter
-                                                {authorFilter.length + labelFilter.length + readFilter.length > 0 && (
-                                                    <span>({authorFilter.length + labelFilter.length + readFilter.length})</span>
-                                                )}
+                                                {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
                                             </Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
@@ -402,6 +419,42 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                                     {author}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuLabel>Timeframe</DropdownMenuLabel>
+                                            <DropdownMenuRadioGroup value={timeframe} onValueChange={(value) => setTimeframe(value as Timeframe)}>
+                                                <DropdownMenuRadioItem value="any" onSelect={(event) => event.preventDefault()}>
+                                                    Any time
+                                                </DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="day" onSelect={(event) => event.preventDefault()}>
+                                                    Last 24 hours
+                                                </DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="week" onSelect={(event) => event.preventDefault()}>
+                                                    Last 7 days
+                                                </DropdownMenuRadioItem>
+                                                <DropdownMenuRadioItem value="month" onSelect={(event) => event.preventDefault()}>
+                                                    Last 30 days
+                                                </DropdownMenuRadioItem>
+                                            </DropdownMenuRadioGroup>
+                                            {props.mentionSuggestions.length > 0 && (
+                                                <>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuLabel>Mentioning</DropdownMenuLabel>
+                                                    {props.mentionSuggestions.map((person) => (
+                                                        <DropdownMenuCheckboxItem
+                                                            key={person.id}
+                                                            checked={mentionFilter.includes(person.id)}
+                                                            onSelect={(event) => event.preventDefault()}
+                                                            onCheckedChange={(checked) =>
+                                                                setMentionFilter((current) =>
+                                                                    checked ? [...current, person.id] : current.filter((id) => id !== person.id),
+                                                                )
+                                                            }
+                                                        >
+                                                            {person.name}
+                                                        </DropdownMenuCheckboxItem>
+                                                    ))}
+                                                </>
+                                            )}
                                             {labels.length > 0 && (
                                                 <>
                                                     <DropdownMenuSeparator />
