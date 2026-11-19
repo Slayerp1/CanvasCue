@@ -227,6 +227,7 @@ class BuildReviewSurfaceState
                 : array_values(array_filter($thread->labels ?? [], static fn ($label): bool => is_string($label) && $label !== '')),
             'createdAt' => $thread->created_at?->toISOString(),
             'updatedAt' => $thread->updated_at?->toISOString(),
+            'hasScreenshot' => $thread->screenshot_asset_id !== null,
             'replyCount' => max(0, $comments->count() - 1),
             // Who is @mentioned in this thread (public ids). Members only: guests get no team directory.
             'mentionedUserIds' => $audience->isGuest()

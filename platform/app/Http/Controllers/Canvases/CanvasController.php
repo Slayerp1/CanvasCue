@@ -499,6 +499,16 @@ HTML;
     }
 
     /**
+     * The renderer's "Comment left on" screenshot for a thread the member can view.
+     */
+    public function commentThreadScreenshot(CommentThread $commentThread, AttachmentResponse $attachmentResponse): StreamedResponse
+    {
+        Gate::authorize('view', $commentThread);
+
+        return $attachmentResponse->screenshot($commentThread->screenshotAsset);
+    }
+
+    /**
      * Toggle the current member's emoji reaction on a comment they can see.
      */
     public function toggleCommentReaction(Request $request, Comment $comment, ToggleCommentReaction $toggle): JsonResponse

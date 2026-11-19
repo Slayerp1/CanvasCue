@@ -37,6 +37,7 @@ class CommentThread extends Model
     ];
 
     protected $fillable = [
+        'screenshot_asset_id',
         'public_id',
         'workspace_id',
         'project_id',
@@ -128,5 +129,11 @@ class CommentThread extends Model
     public function firstComment(): HasOne
     {
         return $this->hasOne(Comment::class)->oldestOfMany();
+    }
+
+    /** "Comment left on" screenshot captured by the renderer (private disk). */
+    public function screenshotAsset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'screenshot_asset_id');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Comments\Services;
 
+use App\Models\Asset;
 use App\Models\CommentAttachment;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -31,5 +32,19 @@ class AttachmentResponse
             ],
             $inline ? 'inline' : 'attachment',
         );
+    }
+
+    /** Streams a renderer-captured comment screenshot (always a JPEG on the private disk). */
+    public function screenshot(?Asset $asset): StreamedResponse
+    {
+        abort_if($asset === null || ! Storage::disk($asset->disk)->exists($asset->path), 404);
+
+        return Storage::disk($asset->disk)->response($asset->path, 'comment-screenshot.jpg', [
+            'Content-Type' => 'image/jpeg',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+            'Cache-Control' => 'private, max-age=3600',
+            'Referrer-Policy' => 'no-referrer',
+        ], 'inline');
     }
 }

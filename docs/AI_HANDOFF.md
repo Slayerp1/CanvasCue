@@ -6,6 +6,9 @@
 
 ## Outcome
 
+**2026-11-19: comment screenshots ("Comment left on").** When a member or guest creates a thread whose anchor has a document point, `App\Domain\Comments\Actions\QueueCommentScreenshot` queues a `comment_screenshot` render job. It is queued only when `services.renderer.token` is configured and the canvas origin plus the comment's page path passes `WebsiteUrlSafety`; local fixtures and private hosts are skipped. The renderer (`services/renderer/src/index.ts`, `src/clip.ts`) scrolls the point to mid-viewport, draws a pin, and uploads a 720×480 JPEG clip. `RendererJobController::uploadAsset` stores comment screenshots through `StoreCommentScreenshot` on the private `local` disk at a server-chosen path, links them via `comment_threads.screenshot_asset_id`, and replaces any earlier capture. `MarkRenderJobSucceeded` now applies assets and titles only for thumbnail jobs, so a screenshot job can never overwrite the canvas thumbnail or title. `Canvas::renderJobs()` returns thumbnail jobs only, keeping the website-check status unaffected. The sidebar's "Comment left on" card shows the image when `hasScreenshot` is true.
+
+
 The user lifted the earlier "no visual UI change" constraint on 2026-11-18. UI work may now change presentation, while keeping the security invariants and Radix-based wrappers.
 
 First UI slice after the freeze, built on backend work that already existed:
@@ -191,6 +194,9 @@ No JSX structure, CSS, layout, or visual presentation was changed by this implem
 
 ## Migrations added
 
+`2026_11_19_130000_add_screenshot_to_comment_threads.php` adds nullable `comment_threads.screenshot_asset_id` (null on asset delete) and nullable `render_jobs.comment_thread_id` (cascade). Additive; applied to local MySQL.
+
+
 `2026_08_08_120000_add_visibility_to_comments_and_threads.php` adds indexed, non-null `visibility` columns to `comment_threads` and `comments`. Existing and new records default to `public`; `team` is available for server-side private discussion. The migration is additive and its rollback was verified on an isolated SQLite database. It was applied to the local development database.
 
 `2026_08_08_130000_create_guest_identities_and_guest_authorship.php` creates `guest_identities`, adds nullable guest authorship to threads/comments, and makes registered-user authorship nullable. Its down migration refuses to discard guest-authored feedback. Fresh migration, empty-data rollback, and reapply passed; it was applied locally.
@@ -204,6 +210,11 @@ No JSX structure, CSS, layout, or visual presentation was changed by this implem
 `2026_08_09_120000_create_product_analytics_events_table.php` creates anonymous workspace-level event storage with public ULID, allowlisted event name/properties, occurrence/expiry datetimes, tenant/event/time indexes, expiry index, and cascade deletion with the workspace. It intentionally has no actor, guest, email, IP, user-agent, session, URL, or target entity columns. Fresh migration, rollback, and reapply passed on isolated SQLite; the final `DATETIME` form applied to local MySQL as batch 7.
 
 ## API changes
+
+- `GET review/comment-threads/{thread}/screenshot` (`review.comment-threads.screenshot`): thread `view` policy; JPEG with `nosniff` and a sandbox CSP.
+- `GET guest/c/{token}/threads/{thread}/screenshot` (`guest.canvases.threads.screenshot`): public threads of the link's canvas only; otherwise 404.
+- Renderer `upload-asset` now accepts JPEG only, and returns 409 for comment-screenshot jobs that are not running.
+
 
 No production REST or web endpoint changed in the Phase 7 slice. Existing activity and notification Inertia responses can now include review-decision events. The activity actor email contract is nullable for guest actors; no visual component structure or styling changed.
 
@@ -301,6 +312,9 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Canvas events store only `canvas_type`; comment and reply events store only `actor_type`; review events store only `actor_type` and the allowlisted outcome. Titles, URLs, anchors, routes, bodies, notes, identities, and entity identifiers never reach analytics properties.
 
 ## Tests run and results
+
+- 2026-11-19 comment screenshots: `tests/Feature/Comments/CommentScreenshotTest.php` (8 tests: queueing, unsafe-host skip, private server-side storage, thumbnail/title not hijacked, replacement, 409 when not running, cross-workspace 403, guest public-only and other-canvas 404). Full `php artisan test` serially: 427 passed. `--parallel` shows 4 pre-existing failures in `RefreshPublicIframeCompatibilityTest`, which calls a helper defined only in `CanvasShareTest`/`CanvasShowTest`. Renderer `vitest`: 8 passed (`clip.test.ts`). Pint, Prettier, `tsc` and `npm run build` pass. Manual: a real renderer run captured example.com with the pin, and the sidebar showed the 720×480 image. Medium returns HTTP 403 to headless Chromium, so its job failed safely with a recorded message.
+
 
 - Initial TDD run of the new tests — failed as expected: 13 failures because channel classes and after-commit contracts did not exist.
 - `php artisan test tests/Feature/Broadcasting tests/Unit/Events tests/Feature/Comments` — passed: 55 tests, 407 assertions.
@@ -506,6 +520,9 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Final focused proxy regression passed: 12 tests, 67 assertions. Targeted Pint and `git diff --check` passed.
 
 ## Known limitations
+
+- Comment screenshots need a reachable public page. Sites that block headless browsers (for example Medium, HTTP 403) and login-only pages produce no screenshot. The capture is of the live page at processing time, not the reviewer's exact DOM state. `jobs/next` has no ordering or fairness between thumbnail and screenshot jobs.
+
 
 - New 2026-11-18 UI: no Playwright coverage yet for the finish-review dialog or the team-only toggles (backend covered by `tests/Feature/Comments/TeamCommentVisibilityTest.php`). Changing a thread's visibility after creation is not supported.
 - Live cursors and a visible reconnect-state indicator are not implemented (optional Phase 5 enhancements). Guests do not appear in presence because they cannot join the member-only canvas channel.

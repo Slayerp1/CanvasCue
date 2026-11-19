@@ -837,6 +837,22 @@ function ThreadDetail({
                             <span className="text-[#a8a29e]">·</span>
                             {thread.anchor.viewport.width}×{thread.anchor.viewport.height}
                         </div>
+                        {thread.hasScreenshot && (
+                            <a
+                                href={screenshotUrl(thread.id, guestToken)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-2 block overflow-hidden rounded border border-[#e2e0dd] bg-white focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
+                                aria-label="Open screenshot of where this comment was left"
+                            >
+                                <img
+                                    src={screenshotUrl(thread.id, guestToken)}
+                                    alt={`Screenshot of ${thread.anchor.route.path ?? 'the page'} around comment #${thread.number ?? ''}`}
+                                    loading="lazy"
+                                    className="block aspect-[3/2] w-full object-cover"
+                                />
+                            </a>
+                        )}
                     </div>
 
                     {!isGuest && (
@@ -981,4 +997,10 @@ function shortDate(iso: string | null) {
     if (!iso) return '';
     const date = new Date(iso);
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+function screenshotUrl(threadId: string, guestToken: string | null) {
+    return guestToken
+        ? route('guest.canvases.threads.screenshot', { token: guestToken, thread: threadId })
+        : route('review.comment-threads.screenshot', threadId);
 }

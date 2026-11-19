@@ -93,9 +93,10 @@ class Canvas extends Model
     }
 
     /** @return HasMany<RenderJob, Canvas> */
+    /** Website check / thumbnail jobs. Comment screenshot jobs are internal and excluded. */
     public function renderJobs(): HasMany
     {
-        return $this->hasMany(RenderJob::class);
+        return $this->hasMany(RenderJob::class)->where('type', RenderJob::TYPE_THUMBNAIL);
     }
 
     /** @return HasMany<CanvasVersion, Canvas> */

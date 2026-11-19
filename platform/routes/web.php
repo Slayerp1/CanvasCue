@@ -75,6 +75,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('review/attachments/{attachment:public_id}', [CanvasController::class, 'downloadCommentAttachment'])
             ->middleware('throttle:240,1')
             ->name('review.attachments.show');
+        Route::get('review/comment-threads/{commentThread:public_id}/screenshot', [CanvasController::class, 'commentThreadScreenshot'])
+            ->middleware('throttle:240,1')
+            ->name('review.comment-threads.screenshot');
         Route::get('canvases/{canvas:public_id}/review/next-steps', [CanvasController::class, 'nextSteps'])
             ->middleware('throttle:60,1')
             ->name('canvases.review.next-steps');
@@ -173,6 +176,9 @@ Route::middleware(['web'])->group(function () {
     Route::get('guest/c/{token}/attachments/{attachment}', [GuestAccessController::class, 'downloadAttachment'])
         ->middleware('throttle:120,1')
         ->name('guest.canvases.attachments.show');
+    Route::get('guest/c/{token}/threads/{thread}/screenshot', [GuestAccessController::class, 'threadScreenshot'])
+        ->middleware('throttle:120,1')
+        ->name('guest.canvases.threads.screenshot');
     Route::post('guest/c/{token}/comments/{comment}/reactions', [GuestAccessController::class, 'toggleCommentReaction'])
         ->middleware('throttle:60,1')
         ->name('guest.canvases.comments.reactions.toggle');

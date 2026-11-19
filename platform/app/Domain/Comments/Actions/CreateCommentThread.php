@@ -27,6 +27,7 @@ class CreateCommentThread
         private readonly NotifyCommentThreadParticipants $notifyCommentThreadParticipants,
         private readonly RecordProductAnalyticsEvent $recordAnalytics,
         private readonly StoreCommentAttachments $storeAttachments,
+        private readonly QueueCommentScreenshot $queueScreenshot,
     ) {}
 
     public function handle(Canvas $canvas, User|GuestIdentity $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null, array $labels = [], string $visibility = CommentThread::VISIBILITY_PUBLIC, array $attachments = []): CommentThread
@@ -110,6 +111,12 @@ class CreateCommentThread
             }
         } catch (Throwable $exception) {
             report($exception);
+        }
+
+        try {
+            $this->queueScreenshot->handle($thread);
+        } catch (Throwable $exception) {
+            report($exception); // screenshots are best-effort context
         }
 
         $payload = app(BuildReviewSurfaceState::class)

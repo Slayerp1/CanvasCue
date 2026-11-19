@@ -24,6 +24,11 @@ class MarkRenderJobSucceeded
             'finished_at' => now(),
         ])->save();
 
+        // Comment screenshots are stored and linked server-side at upload; nothing else to apply.
+        if ($renderJob->type !== RenderJob::TYPE_THUMBNAIL) {
+            return $renderJob;
+        }
+
         if ($assetData = Arr::get($result, 'asset')) {
             $asset = Asset::create([
                 'workspace_id' => $renderJob->workspace_id,

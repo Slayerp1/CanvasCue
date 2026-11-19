@@ -269,6 +269,27 @@ class GuestAccessController extends Controller
         return $attachmentResponse->make($target);
     }
 
+    public function threadScreenshot(
+        Request $request,
+        string $token,
+        string $thread,
+        GuestReviewAccess $guestAccess,
+        AttachmentResponse $attachmentResponse,
+    ): StreamedResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $guestAccess->assertUnlocked($request, $canvas);
+
+        // Only public threads of this canvas.
+        $target = CommentThread::query()
+            ->where('public_id', $thread)
+            ->where('canvas_id', $canvas->id)
+            ->where('visibility', CommentThread::VISIBILITY_PUBLIC)
+            ->with('screenshotAsset')
+            ->firstOrFail();
+
+        return $attachmentResponse->screenshot($target->screenshotAsset);
+    }
+
     public function toggleCommentReaction(
         Request $request,
         string $token,

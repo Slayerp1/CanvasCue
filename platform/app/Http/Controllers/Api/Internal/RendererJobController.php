@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Internal;
 use App\Domain\Canvases\Actions\MarkRenderJobFailed;
 use App\Domain\Canvases\Actions\MarkRenderJobRunning;
 use App\Domain\Canvases\Actions\MarkRenderJobSucceeded;
+use App\Domain\Comments\Actions\StoreCommentScreenshot;
 use App\Http\Controllers\Controller;
 use App\Models\RenderJob;
 use Illuminate\Http\JsonResponse;
@@ -32,13 +33,20 @@ class RendererJobController extends Controller
         ]);
     }
 
-    public function uploadAsset(Request $request, RenderJob $job): JsonResponse
+    public function uploadAsset(Request $request, RenderJob $job, StoreCommentScreenshot $storeScreenshot): JsonResponse
     {
         $request->validate([
-            'file' => ['required', 'file', 'image', 'max:10240'], // 10MB max
+            'file' => ['required', 'file', 'mimes:jpg,jpeg', 'max:10240'], // 10MB max
         ]);
 
         $file = $request->file('file');
+
+        if ($job->type === RenderJob::TYPE_COMMENT_SCREENSHOT) {
+            abort_if($job->status !== RenderJob::STATUS_RUNNING, 409);
+            $asset = $storeScreenshot->handle($job, $file);
+
+            return response()->json(['asset' => ['id' => $asset->public_id, 'linked' => true]]);
+        }
 
         $path = $file->storeAs(
             "thumbnails/{$job->workspace->public_id}",

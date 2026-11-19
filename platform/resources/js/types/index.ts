@@ -264,6 +264,7 @@ export interface ReviewThread {
     /** Permanent per-canvas comment number (creation order); stable across sorting and filtering. */
     number?: number | null;
     updatedAt?: string | null;
+    hasScreenshot?: boolean;
     replyCount: number;
     /** True when someone else commented after the viewer last opened this thread (members only). */
     unread?: boolean;
