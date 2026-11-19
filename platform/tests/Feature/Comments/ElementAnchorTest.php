@@ -32,11 +32,11 @@ test('comment threads keep the element anchor alongside the viewport point', fun
     $anchor = CommentThread::query()->sole()->anchor;
 
     expect($anchor['strategy'])->toBe('element_offset')
-        ->and($anchor['element'])->toBe(['selector' => '#title', 'offset' => ['x' => 0.3926, 'y' => 0.5], 'text' => 'UsePastel'])
-        ->and($anchor['document'])->toBe(['x' => 561, 'y' => 301])
-        ->and($anchor['normalized'])->toBe(['x' => 0.4424, 'y' => 0.2038])
+        ->and($anchor['element'])->toEqual(['selector' => '#title', 'offset' => ['x' => 0.3926, 'y' => 0.5], 'text' => 'UsePastel'])
+        ->and($anchor['document'])->toEqual(['x' => 561, 'y' => 301])
+        ->and($anchor['normalized'])->toEqual(['x' => 0.4424, 'y' => 0.2038])
         ->and($anchor['route']['path'])->toBe('/blog/post')
-        ->and($anchor['scroll'])->toBe(['x' => 0, 'y' => 120]);
+        ->and($anchor['scroll'])->toEqual(['x' => 0, 'y' => 120]);
 
     $this->actingAs($member)
         ->get(route('canvases.review', $canvas->public_id))
@@ -107,7 +107,8 @@ test('threads carry permanent numbers, reply counts and the reviewer client cont
                 return $byId[$first->public_id]['number'] === 1
                     && $byId[$first->public_id]['replyCount'] === 1
                     && collect($threads)->pluck('number')->sort()->values()->all() === [1, 2]
-                    && $byId[$first->public_id]['anchor']['client'] === ['browser' => 'Edge 154', 'os' => 'Windows 10+', 'device' => 'desktop'];
+                    // MySQL JSON columns reorder keys, so compare without key order.
+                    && $byId[$first->public_id]['anchor']['client'] == ['browser' => 'Edge 154', 'os' => 'Windows 10+', 'device' => 'desktop'];
             }));
     }
 });
