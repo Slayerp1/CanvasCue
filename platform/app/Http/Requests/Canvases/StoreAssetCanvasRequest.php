@@ -22,6 +22,8 @@ class StoreAssetCanvasRequest extends StoreCanvasRequest
                 'max:'.Canvas::ASSET_MAX_KILOBYTES,
                 'mimetypes:'.implode(',', array_keys(Canvas::ASSET_MIME_TYPES)),
             ],
+            // Optional page-1 preview for PDFs, rendered in the uploader's browser.
+            'thumbnail' => ['nullable', 'file', 'max:2048', 'mimetypes:image/jpeg,image/png'],
         ];
     }
 

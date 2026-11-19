@@ -36,7 +36,6 @@ async function render() {
 
   [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const origin = originOf(activeTab?.url);
-  $('open-app').href = `${status.appUrl}/dashboard`;
   if (!origin) {
     $('page').textContent = 'Open a website in this tab to leave feedback on it.';
     $('start').disabled = true;
@@ -53,7 +52,8 @@ async function render() {
 
   const list = $('canvas-list');
   list.replaceChildren();
-  $('no-canvas').hidden = canvases.length > 0;
+  $('create-form').hidden = canvases.length > 0;
+  if (canvases.length === 0) await prepareCreateForm();
   canvases.forEach((canvas, index) => {
     const label = document.createElement('label');
     label.className = 'canvas';
@@ -77,6 +77,27 @@ async function render() {
   });
   selected = canvases[0] ?? null;
   $('start').disabled = !selected?.canComment;
+  $('start').hidden = canvases.length === 0;
+  $('extension-only-note').hidden = !selected?.extensionOnly;
+}
+
+async function prepareCreateForm() {
+  $('create-title').value = (activeTab?.title || new URL(activeTab.url).host).slice(0, 160);
+  const select = $('create-workspace');
+  select.replaceChildren();
+  try {
+    const { workspaces = [] } = await send('workspaces');
+    for (const workspace of workspaces) {
+      const option = document.createElement('option');
+      option.value = workspace.id;
+      option.textContent = workspace.name;
+      select.append(option);
+    }
+    $('create').disabled = workspaces.length === 0;
+    if (workspaces.length === 0) say('You need a CanvasCue workspace to create canvases.');
+  } catch (error) {
+    say(error.message);
+  }
 }
 
 $('connect-form').addEventListener('submit', async (event) => {
@@ -109,6 +130,21 @@ $('start').addEventListener('click', async () => {
     window.close();
   } catch (error) {
     say(error.message);
+  }
+});
+
+$('create-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  say('');
+  $('create').disabled = true;
+  try {
+    const { canvas } = await send('createCanvas', { url: activeTab.url, title: $('create-title').value.trim(), workspace: $('create-workspace').value });
+    say(canvas.extensionOnly ? 'Canvas created. CanvasCue can\'t load this site, so it is reviewed only with this extension.' : 'Canvas created.', true);
+    await render();
+  } catch (error) {
+    say(error.message);
+  } finally {
+    $('create').disabled = false;
   }
 });
 

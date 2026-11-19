@@ -23,6 +23,7 @@ class CanvasVersion extends Model
         'created_by_user_id',
         'source_url',
         'normalized_url',
+        'source_asset_id',
         'status',
         'review_finished_at',
     ];
@@ -76,5 +77,11 @@ class CanvasVersion extends Model
     public function reviewDecisions(): HasMany
     {
         return $this->hasMany(CanvasReviewDecision::class);
+    }
+
+    /** The file this version reviews (image/PDF canvases). */
+    public function sourceAsset(): BelongsTo
+    {
+        return $this->belongsTo(Asset::class, 'source_asset_id');
     }
 }

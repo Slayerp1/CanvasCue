@@ -4,6 +4,7 @@
   "private": true,
   "description": "CanvasCue Manifest V3 extension (no build step, no runtime dependencies).",
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "package": "node scripts/package.mjs"
   }
 }

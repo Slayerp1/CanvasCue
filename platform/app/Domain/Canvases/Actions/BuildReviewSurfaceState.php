@@ -550,6 +550,20 @@ class BuildReviewSurfaceState
         $isLocalFixture = in_array($targetHost, ['127.0.0.1', 'localhost'], true);
         $proxyOrigin = app(ReviewProxyOrigin::class);
 
+        // Extension-only canvases (intranet/private sites) are never fetched by the server.
+        if (! $canvas->serverMayFetch()) {
+            return [
+                'state' => 'not_available',
+                'canAttempt' => false,
+                'src' => null,
+                'origin' => null,
+                'preferred' => false,
+                'reason' => 'extension_only',
+                'safeMessage' => 'This site is reviewed with the CanvasCue browser extension.',
+                'sandbox' => [],
+            ];
+        }
+
         // ADR-007: serve the site from its own capability origin, for both Browse and Comment mode.
         // Only reached after the calling controller authorized this viewer for the canvas.
         if ($proxyOrigin->enabled() && ! $isLocalFixture) {

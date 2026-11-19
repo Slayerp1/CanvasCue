@@ -1,5 +1,7 @@
+import { AssetReviewSurface } from '@/components/review/asset-review-surface';
+import { statusFilterDefault } from '@/components/review/review-sidebar';
 import { Button } from '@/components/ui/button';
-import { type CanvasReview, type ViewportPreset } from '@/types';
+import { type CanvasAssetSource, type CanvasReview, type ViewportPreset } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, MousePointer2, Smartphone } from 'lucide-react';
 import { useState } from 'react';
@@ -10,15 +12,37 @@ interface CanvasCompareProps {
         id: string;
         versionNumber: number;
         review: CanvasReview['review'];
+        asset?: CanvasAssetSource | null;
     };
     compareVersion: {
         id: string;
         versionNumber: number;
         review: CanvasReview['review'];
+        asset?: CanvasAssetSource | null;
     };
 }
 
-function PreviewIframe({ state, title }: { state: CanvasReview['review']; title: string }) {
+function PreviewIframe({ state, title, asset }: { state: CanvasReview['review']; title: string; asset?: CanvasAssetSource | null }) {
+    // Image/PDF canvases: show that version's file with its pins, read-only.
+    if (asset) {
+        return (
+            <div className="relative h-full w-full">
+                <AssetReviewSurface
+                    asset={{ ...asset, hasThumbnail: true }}
+                    title={title}
+                    mode="browse"
+                    threads={state.threads}
+                    statusFilter={[...statusFilterDefault, 'resolved']}
+                    activeThreadId={null}
+                    draft={null}
+                    canComment={false}
+                    onDraft={() => undefined}
+                    onSelectThread={() => undefined}
+                />
+            </div>
+        );
+    }
+
     // iframe.state: 'not_enabled' | 'candidate' | 'blocked' | 'unknown'
     // proxy.state:  'not_available' | 'available'
     const iframeCanRender = state.target.iframe.state === 'candidate' && state.target.iframe.canAttempt;
@@ -148,7 +172,7 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                             minHeight: '800px',
                         }}
                     >
-                        <PreviewIframe state={baseVersion.review} title={`Version ${baseVersion.versionNumber} preview`} />
+                        <PreviewIframe state={baseVersion.review} asset={baseVersion.asset} title={`Version ${baseVersion.versionNumber} preview`} />
                     </div>
                 </div>
 
@@ -165,7 +189,11 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                             minHeight: '800px',
                         }}
                     >
-                        <PreviewIframe state={compareVersion.review} title={`Version ${compareVersion.versionNumber} preview`} />
+                        <PreviewIframe
+                            state={compareVersion.review}
+                            asset={compareVersion.asset}
+                            title={`Version ${compareVersion.versionNumber} preview`}
+                        />
                     </div>
                 </div>
             </main>

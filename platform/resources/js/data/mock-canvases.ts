@@ -11,6 +11,7 @@ export interface MockCanvas {
     thumbnailUrl?: string;
     normalizedUrl?: string;
     canvasType?: string;
+    extensionOnly?: boolean;
     statuses?: {
         resolved: number;
         active: number;

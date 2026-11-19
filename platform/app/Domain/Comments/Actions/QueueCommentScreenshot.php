@@ -28,7 +28,7 @@ class QueueCommentScreenshot
         $origin = $this->origin((string) $canvas?->normalized_url);
         $document = data_get($thread->anchor, 'document');
 
-        if ($canvas === null || $canvas->type !== Canvas::TYPE_WEBSITE || $origin === null || ! is_array($document)) {
+        if ($canvas === null || ! $canvas->serverMayFetch() || $origin === null || ! is_array($document)) {
             return null;
         }
 

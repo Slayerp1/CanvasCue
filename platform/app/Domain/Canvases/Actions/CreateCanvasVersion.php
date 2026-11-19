@@ -3,18 +3,23 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Models\Asset;
 use App\Models\Canvas;
 use App\Models\CanvasVersion;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class CreateCanvasVersion
 {
     public function __construct(private readonly RecordActivity $recordActivity) {}
 
-    public function execute(Canvas $canvas, User $actor, bool $recordActivity = true): CanvasVersion
+    /**
+     * @param  Asset|null  $sourceAsset  Replacement file for an image/PDF canvas; becomes the canvas's current file.
+     */
+    public function execute(Canvas $canvas, User $actor, bool $recordActivity = true, ?Asset $sourceAsset = null): CanvasVersion
     {
-        return DB::transaction(function () use ($canvas, $actor, $recordActivity): CanvasVersion {
+        return DB::transaction(function () use ($canvas, $actor, $recordActivity, $sourceAsset): CanvasVersion {
             Canvas::query()->lockForUpdate()->findOrFail($canvas->getKey());
             $latestVersion = $canvas->versions()->max('version_number') ?? 0;
 
@@ -25,8 +30,26 @@ class CreateCanvasVersion
                 'created_by_user_id' => $actor->id,
                 'source_url' => $canvas->source_url,
                 'normalized_url' => $canvas->normalized_url,
+                'source_asset_id' => $sourceAsset?->id ?? $canvas->source_asset_id,
                 'status' => Canvas::STATUS_ACTIVE,
             ]);
+
+            if ($sourceAsset !== null) {
+                $oldThumbnail = $canvas->type === Canvas::TYPE_PDF ? $canvas->thumbnailAsset : null;
+                $canvas->forceFill([
+                    'source_asset_id' => $sourceAsset->id,
+                    // Images are their own thumbnail; a PDF's page-1 thumbnail is regenerated from the new file.
+                    'thumbnail_asset_id' => $canvas->type === Canvas::TYPE_IMAGE ? $sourceAsset->id : null,
+                ])->save();
+
+                // The old PDF's page-1 thumbnail no longer matches; remove it (it is never a version's file).
+                if ($oldThumbnail !== null && $oldThumbnail->disk !== 'public') {
+                    $path = $oldThumbnail->path;
+                    $disk = $oldThumbnail->disk;
+                    $oldThumbnail->forceDelete();
+                    DB::afterCommit(fn () => Storage::disk($disk)->delete($path));
+                }
+            }
 
             if ($recordActivity) {
                 $this->recordActivity->handle(

@@ -46,6 +46,21 @@ async function tabSession(tabId) {
   return (await chrome.storage.session.get(key))[key] ?? null;
 }
 
+// The overlay may only reply to or change threads that belong to the canvas its tab was started with.
+async function rememberThreads(tabId, threads, append = false) {
+  const key = `threads:${tabId}`;
+  const ids = (Array.isArray(threads) ? threads : []).map((thread) => thread?.id).filter(Boolean);
+  const existing = append ? (await chrome.storage.session.get(key))[key] ?? [] : [];
+  await chrome.storage.session.set({ [key]: [...new Set([...existing, ...ids])] });
+}
+
+async function assertTabThread(sender, threadId) {
+  if (!sender.tab || !(await tabSession(sender.tab.id))) throw new Error('No canvas for this tab.');
+  const key = `threads:${sender.tab.id}`;
+  const ids = (await chrome.storage.session.get(key))[key] ?? [];
+  if (!ids.includes(threadId)) throw new Error('That comment is not on this canvas.');
+}
+
 async function inject(tabId) {
   await chrome.scripting.executeScript({ target: { tabId }, files: ['src/lib/anchor.js', 'src/content.js'] });
 }
@@ -83,6 +98,17 @@ const handlers = {
     return api(`/canvases?url=${encodeURIComponent(url)}`);
   },
 
+  async workspaces(_message, sender) {
+    if (!fromPopup(sender)) throw new Error('Not allowed.');
+    return api('/session');
+  },
+
+  async createCanvas({ url, title, workspace }, sender) {
+    if (!fromPopup(sender)) throw new Error('Not allowed.');
+    if (!originOf(url)) throw new Error('Only http and https pages can become canvases.');
+    return api('/canvases', { method: 'POST', body: { url, title: title ? String(title).slice(0, 160) : null, workspace } });
+  },
+
   async start({ tabId, canvas }, sender) {
     if (!fromPopup(sender)) throw new Error('Not allowed.');
     if (!Number.isInteger(tabId) || !canvas?.id) throw new Error('Pick a canvas first.');
@@ -107,20 +133,37 @@ const handlers = {
   async threads(_message, sender) {
     const canvas = sender.tab ? await tabSession(sender.tab.id) : null;
     if (!canvas) throw new Error('No canvas for this tab.');
-    return api(`/canvases/${encodeURIComponent(canvas.id)}/threads`);
+    const data = await api(`/canvases/${encodeURIComponent(canvas.id)}/threads`);
+    await rememberThreads(sender.tab.id, data.threads);
+    return data;
+  },
+
+  async reply({ threadId, body, visibility }, sender) {
+    await assertTabThread(sender, threadId);
+    return api(`/threads/${encodeURIComponent(threadId)}/replies`, {
+      method: 'POST',
+      body: { body: String(body || '').slice(0, 10000), visibility: visibility === 'team' ? 'team' : 'public' },
+    });
+  },
+
+  async setStatus({ threadId, status }, sender) {
+    await assertTabThread(sender, threadId);
+    return api(`/threads/${encodeURIComponent(threadId)}/status`, { method: 'PATCH', body: { status: String(status) } });
   },
 
   async createThread({ body, anchor, visibility }, sender) {
     const canvas = sender.tab ? await tabSession(sender.tab.id) : null;
     if (!canvas) throw new Error('No canvas for this tab.');
-    return api(`/canvases/${encodeURIComponent(canvas.id)}/threads`, {
+    const data = await api(`/canvases/${encodeURIComponent(canvas.id)}/threads`, {
       method: 'POST',
       body: { body: String(body || '').slice(0, 10000), anchor, visibility: visibility === 'team' ? 'team' : 'public' },
     });
+    await rememberThreads(sender.tab.id, [data.thread], true);
+    return data;
   },
 
   async stop(_message, sender) {
-    if (sender.tab) await chrome.storage.session.remove(SESSION_PREFIX + sender.tab.id);
+    if (sender.tab) await chrome.storage.session.remove([SESSION_PREFIX + sender.tab.id, `threads:${sender.tab.id}`]);
     return { stopped: true };
   },
 };
@@ -150,4 +193,4 @@ chrome.tabs.onUpdated.addListener(async (tabId, change, tab) => {
   }
 });
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(SESSION_PREFIX + tabId));
+chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove([SESSION_PREFIX + tabId, `threads:${tabId}`]));

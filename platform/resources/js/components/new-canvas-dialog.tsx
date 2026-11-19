@@ -1,7 +1,8 @@
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { renderPdfThumbnail } from '@/lib/pdf';
 import { useForm, usePage } from '@inertiajs/react';
-import { FormEventHandler, useEffect, useState } from 'react';
+import { FormEventHandler, useEffect, useRef, useState } from 'react';
 
 interface NewCanvasDialogProps {
     open: boolean;
@@ -41,7 +42,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
 
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    const uploadForm = useForm<{ title: string; file: File | null }>({ title: '', file: null });
+    const uploadForm = useForm<{ title: string; file: File | null; thumbnail: File | null }>({ title: '', file: null, thumbnail: null });
 
     const handleClose = () => {
         reset();
@@ -51,6 +52,18 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
         setErrors({});
         setKind('website');
         onClose();
+    };
+
+    // Page 1 of a PDF becomes its dashboard thumbnail. Best effort: the upload works without it.
+    const pendingThumbnail = useRef<{ file: File; promise: Promise<File | null> } | null>(null);
+    const [preparing, setPreparing] = useState(false);
+
+    const attachPdfThumbnail = (file: File) => {
+        const promise = renderPdfThumbnail(file.arrayBuffer())
+            .then((blob) => new File([blob], 'thumbnail.jpg', { type: 'image/jpeg' }))
+            // Unreadable or encrypted PDFs simply get no thumbnail.
+            .catch(() => null);
+        pendingThumbnail.current = { file, promise };
     };
 
     const submitUpload: FormEventHandler = (e) => {
@@ -69,10 +82,19 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
             return;
         }
         setErrors({});
-        uploadForm.post(route('workspaces.canvases.upload', currentWorkspace.id), {
-            forceFormData: true,
-            preserveScroll: true,
-            onSuccess: handleClose,
+        const workspaceId = currentWorkspace.id;
+        const pending = pendingThumbnail.current?.file === file ? pendingThumbnail.current.promise : null;
+        setPreparing(pending !== null);
+        // Wait up to 5 seconds for the page-1 preview; the upload never depends on it.
+        const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
+        void Promise.race([pending ?? Promise.resolve(null), timeout]).then((thumbnail) => {
+            setPreparing(false);
+            uploadForm.transform((data) => ({ ...data, thumbnail }));
+            uploadForm.post(route('workspaces.canvases.upload', workspaceId), {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: handleClose,
+            });
         });
     };
 
@@ -159,7 +181,10 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                 accept={ACCEPTED_FILES}
                                 className="sr-only"
                                 onChange={(e) => {
-                                    uploadForm.setData('file', e.target.files?.[0] ?? null);
+                                    const file = e.target.files?.[0] ?? null;
+                                    uploadForm.setData((data) => ({ ...data, file, thumbnail: null }));
+                                    pendingThumbnail.current = null;
+                                    if (file?.type === 'application/pdf') attachPdfThumbnail(file);
                                     setErrors({});
                                 }}
                             />
@@ -191,10 +216,10 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                         )}
                         <button
                             type="submit"
-                            disabled={uploadForm.processing || !uploadForm.data.file}
+                            disabled={preparing || uploadForm.processing || !uploadForm.data.file}
                             className="mt-4 h-10 w-full rounded-lg bg-[#2563ff] text-[14px] font-medium text-white hover:bg-[#1a4bce] disabled:cursor-not-allowed disabled:opacity-50"
                         >
-                            {uploadForm.processing ? 'Uploading…' : 'Create canvas'}
+                            {preparing ? 'Preparing preview…' : uploadForm.processing ? 'Uploading…' : 'Create canvas'}
                         </button>
                     </form>
                 ) : (

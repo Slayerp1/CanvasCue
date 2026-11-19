@@ -127,7 +127,7 @@ test('the review page describes the asset, and comments on it never queue websit
         ->assertInertia(fn (Assert $page) => $page
             ->where('canvas.type', 'image')
             ->where('canvas.asset.kind', 'image')
-            ->where('canvas.asset.url', "/canvases/{$canvas->public_id}/asset")
+            ->where('canvas.asset.url', "/canvases/{$canvas->public_id}/asset?version=1")
             ->where('canvas.asset.width', 1200));
 
     $this->actingAs($owner)->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
@@ -160,7 +160,7 @@ test('guests reach the asset only through their own canvas link', function () {
     $this->get('/guest/c/web-guest/asset')->assertNotFound();
     $this->get('/guest/c/not-a-token/asset')->assertNotFound();
     $this->get('/guest/c/img-guest')
-        ->assertInertia(fn (Assert $page) => $page->where('canvas.asset.url', '/guest/c/img-guest/asset'));
+        ->assertInertia(fn (Assert $page) => $page->where('canvas.asset.url', '/guest/c/img-guest/asset?version=1'));
 });
 
 test('image canvases show on the dashboard and can be renamed without a website URL', function () {
@@ -170,7 +170,7 @@ test('image canvases show on the dashboard and can be renamed without a website 
 
     $this->actingAs($owner)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
         ->where('unassignedCanvases.0.canvasType', 'image')
-        ->where('unassignedCanvases.0.thumbnailUrl', fn (string $url) => str_starts_with($url, "/canvases/{$canvas->public_id}/asset?v=")));
+        ->where('unassignedCanvases.0.thumbnailUrl', fn (string $url) => str_starts_with($url, "/canvases/{$canvas->public_id}/thumbnail?v=")));
 
     $this->actingAs($owner)->postJson(route('canvases.settings-details.update', $canvas->public_id), [
         'title' => 'Renamed board',
@@ -180,4 +180,106 @@ test('image canvases show on the dashboard and can be renamed without a website 
 
     expect($canvas->fresh()->title)->toBe('Renamed board')
         ->and($canvas->fresh()->normalized_url)->toBe('');
+});
+
+test('a PDF uploaded with a page-1 preview gets it as a private dashboard thumbnail', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+
+    $this->actingAs($owner)->post(route('workspaces.canvases.upload', $workspace->public_id), [
+        'file' => pdfUpload(),
+        'thumbnail' => UploadedFile::fake()->image('thumbnail.jpg', 400, 520),
+    ])->assertSessionHasNoErrors();
+
+    $canvas = Canvas::query()->where('type', Canvas::TYPE_PDF)->sole();
+    $thumbnail = $canvas->thumbnailAsset;
+    expect($thumbnail)->not->toBeNull()
+        ->and($thumbnail->disk)->toBe('local')
+        ->and($thumbnail->mime_type)->toBe('image/jpeg')
+        ->and($canvas->thumbnailUrl())->toStartWith("/canvases/{$canvas->public_id}/thumbnail?v=");
+
+    $this->actingAs($owner)->get(route('canvases.thumbnail', $canvas->public_id))
+        ->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeader('X-Content-Type-Options', 'nosniff');
+    $this->actingAs(createOutsider())->get(route('canvases.thumbnail', $canvas->public_id))->assertForbidden();
+});
+
+test('editors can add a PDF thumbnail later; others and disguised files cannot', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    uploadCanvas($this, $owner, $workspace, pdfUpload());
+    $canvas = Canvas::query()->where('type', Canvas::TYPE_PDF)->sole();
+    expect($canvas->thumbnail_asset_id)->toBeNull();
+
+    $this->actingAs(createOutsider())
+        ->post(route('canvases.thumbnail.store', $canvas->public_id), ['thumbnail' => UploadedFile::fake()->image('t.jpg', 10, 10)])
+        ->assertForbidden();
+    $this->actingAs($owner)
+        ->postJson(route('canvases.thumbnail.store', $canvas->public_id), ['thumbnail' => realUpload('t.jpg', '<html><script>alert(1)</script>')])
+        ->assertUnprocessable();
+
+    $this->actingAs($owner)
+        ->postJson(route('canvases.thumbnail.store', $canvas->public_id), ['thumbnail' => UploadedFile::fake()->image('t.png', 300, 400)])
+        ->assertCreated();
+    $first = $canvas->fresh()->thumbnailAsset;
+
+    // Replacing removes the previous file.
+    $this->actingAs($owner)
+        ->postJson(route('canvases.thumbnail.store', $canvas->public_id), ['thumbnail' => UploadedFile::fake()->image('t2.jpg', 300, 400)])
+        ->assertCreated();
+    Storage::disk('local')->assertMissing($first->path);
+    expect($canvas->fresh()->thumbnailAsset->mime_type)->toBe('image/jpeg');
+});
+
+test('thumbnails can only be posted for PDF canvases', function () {
+    [, , $website, , $owner] = createCommentableCanvas();
+
+    $this->actingAs($owner)
+        ->postJson(route('canvases.thumbnail.store', $website->public_id), ['thumbnail' => UploadedFile::fake()->image('t.jpg', 10, 10)])
+        ->assertNotFound();
+});
+
+test('a new version of an image canvas reviews a replacement image; old versions keep theirs', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    uploadCanvas($this, $owner, $workspace, UploadedFile::fake()->image('v1.png', 100, 100));
+    $canvas = Canvas::query()->where('type', Canvas::TYPE_IMAGE)->sole();
+    $first = $canvas->source_asset_id;
+
+    $this->actingAs($owner)
+        ->post(route('canvases.versions.store', $canvas->public_id), ['file' => UploadedFile::fake()->image('v2.jpg', 200, 150)])
+        ->assertSessionHasNoErrors();
+
+    $canvas->refresh();
+    $v1 = $canvas->versions()->where('version_number', 1)->sole();
+    $v2 = $canvas->versions()->where('version_number', 2)->sole();
+    expect($v1->source_asset_id)->toBe($first)
+        ->and($v2->source_asset_id)->toBe($canvas->source_asset_id)
+        ->and($canvas->source_asset_id)->not->toBe($first)
+        ->and($canvas->thumbnail_asset_id)->toBe($canvas->source_asset_id);
+
+    $this->actingAs($owner)->get(route('canvases.asset', [$canvas->public_id, 'version' => 1]))->assertHeader('Content-Type', 'image/png');
+    $this->actingAs($owner)->get(route('canvases.asset', [$canvas->public_id, 'version' => 2]))->assertHeader('Content-Type', 'image/jpeg');
+    $this->actingAs($owner)->get(route('canvases.asset', [$canvas->public_id, 'version' => 9]))->assertNotFound();
+
+    $this->actingAs($owner)->get(route('canvases.review', [$canvas->public_id, 'version' => 1]))
+        ->assertInertia(fn (Assert $page) => $page->where('canvas.asset.url', "/canvases/{$canvas->public_id}/asset?version=1")->where('canvas.asset.width', 100));
+});
+
+test('replacement files must match the canvas kind, and only editors can add versions', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    uploadCanvas($this, $owner, $workspace, pdfUpload());
+    $canvas = Canvas::query()->where('type', Canvas::TYPE_PDF)->sole();
+
+    $this->actingAs($owner)
+        ->post(route('canvases.versions.store', $canvas->public_id), ['file' => UploadedFile::fake()->image('not-a-pdf.png', 10, 10)])
+        ->assertSessionHasErrors('file');
+    $this->actingAs(createOutsider())
+        ->post(route('canvases.versions.store', $canvas->public_id), ['file' => pdfUpload('v2.pdf')])
+        ->assertForbidden();
+
+    expect($canvas->versions()->count())->toBe(1)
+        ->and(Asset::query()->count())->toBe(1);
+
+    // A valid replacement PDF clears the old page-1 thumbnail so it is regenerated.
+    $this->actingAs($owner)->postJson(route('canvases.thumbnail.store', $canvas->public_id), ['thumbnail' => UploadedFile::fake()->image('t.jpg', 10, 10)]);
+    $this->actingAs($owner)->post(route('canvases.versions.store', $canvas->public_id), ['file' => pdfUpload('v2.pdf')])->assertSessionHasNoErrors();
+    expect($canvas->fresh()->thumbnail_asset_id)->toBeNull()
+        ->and($canvas->versions()->count())->toBe(2);
 });

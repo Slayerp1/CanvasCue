@@ -13,8 +13,11 @@ Manifest V3, plain JavaScript, no runtime dependencies and no build step.
 3. In CanvasCue, open the user menu → **Browser extension** → **Create connection code**. The code is shown once.
 4. Open the extension, enter the CanvasCue address (for example `http://127.0.0.1:8000`) and paste the code.
    Chrome asks for access to that address.
-5. Open the website of a CanvasCue website canvas, open the extension, pick the canvas and choose
-   **Comment on this page**. Chrome asks for access to that site so the overlay returns after page loads.
+5. Open the website you want to review and open the extension. Pick its canvas, or choose
+   **Create a canvas for this site** (sites CanvasCue can't reach, such as intranet pages, become
+   *extension-only* canvases that the server never loads). Then choose **Comment on this page**.
+   Chrome asks for access to that site so the overlay returns after page loads.
+6. Click a pin to read the conversation, reply, or move its status. Pins refresh every 15 seconds.
 
 ## How it works
 
@@ -47,8 +50,16 @@ npm test
 runs the helper tests with Node's built-in test runner. The end-to-end check loads the extension in
 Chromium against a cookie-authenticated fixture site; see `docs/AI_HANDOFF.md` for how it was run.
 
-## Not yet supported
+## Packaging and browsers
 
-Replies, status changes and attachments happen in CanvasCue ("Open thread" links back). Creating a canvas
-from the extension, intranet hosts that CanvasCue's URL safety rules block, Firefox, and Chrome Web Store
-packaging are follow-ups.
+```bash
+npm run package
+```
+
+writes `dist/canvascue-extension-<version>.zip` (runtime files only) for the Chrome Web Store or Firefox
+Add-ons. The manifest targets Chrome 121+ (service worker) and Firefox 128+ (`background.scripts`,
+`browser_specific_settings`). Chrome is covered by the end-to-end test; Firefox is not yet tested.
+
+## Not in the extension
+
+Attachments, reactions, editing and assigning stay in CanvasCue ("Open in CanvasCue" links to the thread).

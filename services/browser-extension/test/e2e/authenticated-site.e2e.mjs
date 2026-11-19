@@ -60,7 +60,6 @@ try {
   const app = await ctx.newPage();
   await app.goto(base + '/login');
   const fx = await (await app.request.post(base + '/_testing/setup-realtime-canvas')).json();
-  execFileSync('php', ['artisan', 'tinker', '--execute', `App\\Models\\Canvas::where('public_id','${fx.canvas_id}')->update(['normalized_url'=>'${site}/','source_url'=>'${site}/','title'=>'Fixture billing app']);`], { cwd: platformDir });
   await app.request.post(`${base}/_testing/login-user/${fx.owner_id}`);
 
   await app.goto(base + '/settings/browser-extension');
@@ -84,14 +83,26 @@ try {
   await popup.locator('#review').waitFor({ state: 'visible' });
   check('Popup connects and shows the user', (await popup.locator('#who').innerText()).length > 0, await popup.locator('#who').innerText());
 
+  // No canvas yet: create one for this site from the extension. 127.0.0.1 is private, so CanvasCue
+  // makes it extension-only (the server never fetches it).
   const started = await popup.evaluate(async (siteUrl) => {
     const [tab] = await chrome.tabs.query({ url: `${siteUrl}/*` });
     const send = (m) => chrome.runtime.sendMessage(m);
+    const before = await send({ type: 'canvases', url: tab.url });
+    const session = await send({ type: 'workspaces' });
+    const created = await send({ type: 'createCanvas', url: tab.url, title: 'Fixture billing app', workspace: session.data.workspaces[0].id });
     const list = await send({ type: 'canvases', url: tab.url });
     if (!list.ok) return list;
-    return { list: list.data.canvases.map((c) => c.title), start: await send({ type: 'start', tabId: tab.id, canvas: list.data.canvases[0] }) };
+    return {
+      before: before.data?.canvases?.length,
+      created,
+      list: list.data.canvases.map((c) => c.title),
+      start: await send({ type: 'start', tabId: tab.id, canvas: list.data.canvases[0] }),
+    };
   }, site);
+  check('No canvas before; extension creates an extension-only one', started.before === 0 && started.created?.data?.canvas?.extensionOnly === true, JSON.stringify(started.created));
   check('Canvas found for the site', started.list?.includes('Fixture billing app'), JSON.stringify(started.list));
+  const canvasId = started.created?.data?.canvas?.id;
   check('Overlay started on the tab', started.start?.ok === true, JSON.stringify(started.start));
 
   await sitePage.bringToFront();
@@ -114,7 +125,7 @@ try {
   check('Pin appears where I clicked', Math.abs(pb.x + pb.width / 2 - clickX) < 3 && Math.abs(pb.y + pb.height / 2 - clickY) < 3);
   await sitePage.screenshot({ path: out + 'extension-commented.png' });
 
-  const stored = execFileSync('php', ['artisan', 'tinker', '--execute', `$t=App\\Models\\CommentThread::where('canvas_id', App\\Models\\Canvas::where('public_id','${fx.canvas_id}')->value('id'))->latest('id')->first(); echo json_encode(['path'=>data_get($t->anchor,'route.path'),'selector'=>data_get($t->anchor,'element.selector'),'text'=>data_get($t->anchor,'element.text')]);`], { cwd: platformDir }).toString().trim().split('\n').pop();
+  const stored = execFileSync('php', ['artisan', 'tinker', '--execute', `$t=App\\Models\\CommentThread::where('canvas_id', App\\Models\\Canvas::where('public_id','${canvasId}')->value('id'))->latest('id')->first(); echo json_encode(['path'=>data_get($t->anchor,'route.path'),'selector'=>data_get($t->anchor,'element.selector'),'text'=>data_get($t->anchor,'element.text')]);`], { cwd: platformDir }).toString().trim().split('\n').pop();
   const s = JSON.parse(stored);
   check('Thread saved with page path and element anchor, no page text', s.path === '/account' && s.selector === '#total' && !s.text, stored);
 
@@ -131,7 +142,33 @@ try {
   check('Overlay and pin return after reload', true);
 
   await sitePage.getByRole('button', { name: /^Comment \d+$/ }).click();
-  check('Pin opens the comment with a link back to CanvasCue', (await sitePage.getByRole('link', { name: /Open thread/ }).getAttribute('href'))?.startsWith(base + '/canvases/'));
+  const card = sitePage.getByRole('dialog', { name: /^Comment \d+$/ });
+  check('Pin opens the comment with a link back to CanvasCue', (await card.getByRole('link', { name: 'Open in CanvasCue' }).getAttribute('href'))?.startsWith(base + '/canvases/'));
+
+  // Reply and change status from the overlay.
+  await card.getByRole('textbox', { name: 'Reply' }).fill('Discount now shows for annual plans.');
+  await card.getByRole('button', { name: 'Reply' }).click();
+  await card.getByText('Discount now shows for annual plans.').waitFor({ timeout: 5000 });
+  check('Reply appears in the overlay conversation', true);
+  await card.getByRole('combobox', { name: 'Status' }).selectOption('in_progress');
+  await sitePage.waitForTimeout(1200);
+  check('Status change is offered and saved', (await card.getByRole('combobox', { name: 'Status' }).inputValue()) === 'in_progress');
+
+  // Someone replies in CanvasCue: the overlay picks it up on its next refresh (every 15 s).
+  const threadId = execFileSync('php', ['artisan', 'tinker', '--execute', `echo App\\Models\\CommentThread::where('canvas_id', App\\Models\\Canvas::where('public_id','${canvasId}')->value('id'))->value('public_id');`], { cwd: platformDir }).toString().trim().split(/\n/).pop();
+  await app.request.post(`${base}/review/comment-threads/${threadId}/comments`, {
+    form: { body: 'Confirmed from the review page.' },
+    headers: { 'X-CSRF-TOKEN': await app.evaluate(() => document.querySelector('meta[name="csrf-token"]')?.content ?? '') },
+  });
+  await sitePage.mouse.move(5, 5);
+  await sitePage.locator('#total').evaluate(() => document.activeElement?.blur?.());
+  await card.getByText('Confirmed from the review page.').waitFor({ timeout: 20000 }).then(() => check('Live refresh shows a reply posted in CanvasCue', true), () => check('Live refresh shows a reply posted in CanvasCue', false));
+
+  // In CanvasCue, the extension-only canvas explains how to review it and never proxies the site.
+  await app.goto(`${base}/canvases/${canvasId}/review`);
+  check('Review page explains extension-only review', (await app.getByText('Review this site with the browser extension').count()) === 1);
+  await app.goto(`${base}/dashboard`);
+  check('Dashboard card marks it as extension-reviewed', (await app.getByText('Reviewed with the browser extension').count()) >= 1);
 
   await sitePage.goto(site + '/account/other');
   await sitePage.getByRole('toolbar', { name: 'CanvasCue' }).waitFor({ timeout: 6000 });
@@ -145,6 +182,9 @@ try {
   const after = await popup.evaluate((siteUrl) => chrome.runtime.sendMessage({ type: 'canvases', url: `${siteUrl}/account` }), site);
   check('Revoked code stops working', after.ok === false && after.status === 401, JSON.stringify(after));
 
+  // The extension may have created its canvas in another of the user's workspaces: remove it explicitly.
+  const removed = execFileSync('php', ['artisan', 'tinker', '--execute', `$c = App\\Models\\Canvas::where('public_id','${canvasId}')->first(); if ($c) { $c->forceDelete(); } echo App\\Models\\Canvas::where('public_id','${canvasId}')->count();`], { cwd: platformDir }).toString().trim().split(/\n/).pop();
+  check('Test canvas cleaned up', removed === '0', removed);
   await app.request.delete(`${base}/_testing/realtime-canvas/${fx.canvas_id}`);
 } finally {
   await ctx.close();

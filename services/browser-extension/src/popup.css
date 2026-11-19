@@ -13,5 +13,7 @@ button.link { background: none; color: #6b6661; font-weight: 400; text-decoratio
 .canvas { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid #e2e0dd; border-radius: 8px; cursor: pointer; }
 .canvas input { width: auto; margin-top: 3px; }
 .canvas small { display: block; color: #6b6661; }
+select { box-sizing: border-box; width: 100%; padding: 7px 9px; border: 1px solid #c9c5c0; border-radius: 6px; font: inherit; background: #fff; }
+.small { font-size: 12px; margin-top: 8px; }
 #message { min-height: 1em; margin: 10px 0 0; color: #b42318; }
 #message.ok { color: #067647; }

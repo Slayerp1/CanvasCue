@@ -52,14 +52,14 @@ class CanvasSettingsDetailsController extends Controller
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             // Image/PDF canvases have no website URL to change.
-            'source_url' => [$canvas->isAssetCanvas() ? 'nullable' : 'required', 'string'],
+            'source_url' => [$canvas->serverMayFetch() ? 'required' : 'nullable', 'string'],
             'owner_id' => ['required', 'string', 'exists:users,public_id'],
             'notification_preference' => ['required', 'string', 'in:all,replies'],
         ]);
 
         // Validate URL Safety
         $safeUrl = null;
-        if (! $canvas->isAssetCanvas()) {
+        if ($canvas->serverMayFetch()) {
             try {
                 $safeUrl = $websiteUrlSafety->validate($validated['source_url']);
             } catch (UnsafeWebsiteUrlException $exception) {

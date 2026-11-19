@@ -22,6 +22,7 @@ import {
     MessageSquare,
     Monitor,
     MoreHorizontal,
+    Puzzle,
     Settings,
     Share,
     Trash2,
@@ -166,7 +167,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
     const previewUrl =
         canvas.thumbnailUrl ||
-        (canvas.normalizedUrl
+        // Never send private (extension-only) site addresses to the external screenshot service.
+        (canvas.normalizedUrl && !canvas.extensionOnly
             ? `https://api.microlink.io?url=${encodeURIComponent(canvas.normalizedUrl)}&screenshot=true&embed=screenshot.url`
             : null);
 
@@ -192,6 +194,12 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     className={`absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover transition-opacity duration-300 ${isImageLoaded ? 'opacity-100' : 'opacity-0'}`}
                                 />
                             </>
+                        ) : canvas.extensionOnly ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <Puzzle className="mb-1 size-7 text-[#2563ff]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="text-[12px] font-medium text-slate-600 select-none">Reviewed with the browser extension</span>
+                                <span className="text-[11px] text-slate-400 select-none">{canvasDomain(canvas)}</span>
+                            </div>
                         ) : canvas.canvasType === 'pdf' ? (
                             <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-slate-500">
                                 <FileText className="mb-2 size-8 text-[#2563ff]" strokeWidth={1.5} aria-hidden="true" />

@@ -3,6 +3,7 @@
 use App\Http\Controllers\Settings\BrowserExtensionController;
 use App\Models\Canvas;
 use App\Models\CommentThread;
+use App\Models\RenderJob;
 use App\Models\User;
 use Laravel\Sanctum\PersonalAccessToken;
 
@@ -139,4 +140,113 @@ test('image canvases are not offered to the extension', function () {
     $code = extensionCode($this, $owner);
 
     extensionApi($this, $code)->getJson(route('api.extension.threads', $canvas->public_id))->assertNotFound();
+});
+
+test('the session lists workspaces the reviewer can create canvases in', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    createCommentableCanvas(); // someone else's workspace
+
+    extensionApi($this, extensionCode($this, $owner))->getJson(route('api.extension.session'))
+        ->assertOk()
+        ->assertJsonCount(1, 'workspaces')
+        ->assertJsonPath('workspaces.0.id', $workspace->public_id);
+});
+
+test('public sites become normal website canvases, stored without path or query', function () {
+    bindCanvasUrlSafety();
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    $code = extensionCode($this, $owner);
+
+    extensionApi($this, $code)->postJson(route('api.extension.canvases.store'), [
+        'url' => 'https://example.com/account/billing?token=secret#top',
+        'workspace' => $workspace->public_id,
+        'title' => 'Billing app',
+    ])->assertCreated()->assertJsonPath('canvas.extensionOnly', false)->assertJsonPath('canvas.title', 'Billing app');
+
+    $canvas = Canvas::query()->where('title', 'Billing app')->sole();
+    expect($canvas->normalized_url)->toBe('https://example.com/')
+        ->and($canvas->isExtensionOnly())->toBeFalse()
+        ->and($canvas->source_url)->not->toContain('secret');
+});
+
+test('private and intranet sites become extension-only canvases that the server never fetches', function () {
+    bindCanvasUrlSafety(['intranet.corp' => ['10.0.0.12']]);
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    $code = extensionCode($this, $owner);
+
+    extensionApi($this, $code)->postJson(route('api.extension.canvases.store'), [
+        'url' => 'http://intranet.corp:8080/wiki/page?id=7',
+        'workspace' => $workspace->public_id,
+    ])->assertCreated()->assertJsonPath('canvas.extensionOnly', true);
+
+    $canvas = Canvas::query()->where('normalized_url', 'http://intranet.corp:8080/')->sole();
+    expect($canvas->isExtensionOnly())->toBeTrue()
+        ->and($canvas->serverMayFetch())->toBeFalse()
+        ->and(RenderJob::query()->where('canvas_id', $canvas->id)->count())->toBe(0);
+
+    // The extension finds it again for pages on that site.
+    extensionApi($this, $code)->getJson(route('api.extension.canvases', ['url' => 'http://intranet.corp:8080/wiki/other']))
+        ->assertJsonPath('canvases.0.id', $canvas->public_id);
+
+    // No server-side preview, proxy or iframe check for it.
+    auth()->forgetGuards();
+    $this->actingAs($owner)->get(route('canvases.review.proxy', $canvas->public_id))->assertNotFound();
+    $this->actingAs($owner)->post(route('canvases.refresh-public-iframe', $canvas->public_id))->assertNotFound();
+    $this->actingAs($owner)->get(route('canvases.review', $canvas->public_id))
+        ->assertInertia(fn ($page) => $page
+            ->where('canvas.extensionOnly', true)
+            ->where('canvas.review.target.proxy.state', 'not_available')
+            ->where('canvas.review.target.proxy.src', null));
+
+    // Comments from the extension never queue a website screenshot.
+    config(['services.renderer.token' => 'renderer-test-token']);
+    extensionApi($this, $code)->postJson(route('api.extension.threads.store', $canvas->public_id), [
+        'body' => 'Typo in the heading.',
+        'anchor' => extensionAnchor(),
+    ])->assertCreated();
+    expect(RenderJob::query()->count())->toBe(0);
+
+    // Renaming works without a (fetchable) URL.
+    auth()->forgetGuards();
+    $this->actingAs($owner)->postJson(route('canvases.settings-details.update', $canvas->public_id), [
+        'title' => 'Wiki',
+        'owner_id' => $owner->public_id,
+        'notification_preference' => 'all',
+    ])->assertOk();
+    expect($canvas->fresh()->normalized_url)->toBe('http://intranet.corp:8080/');
+});
+
+test('only http(s) URLs without credentials, and only in the reviewer\'s own workspaces', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    [$foreign] = createCommentableCanvas();
+    $code = extensionCode($this, $owner);
+
+    foreach (['javascript:alert(1)', 'file:///etc/passwd', 'https://user:pass@example.com/', 'chrome://settings'] as $url) {
+        extensionApi($this, $code)->postJson(route('api.extension.canvases.store'), ['url' => $url, 'workspace' => $workspace->public_id])
+            ->assertUnprocessable();
+    }
+    extensionApi($this, $code)->postJson(route('api.extension.canvases.store'), ['url' => 'https://example.com/', 'workspace' => $foreign->public_id])
+        ->assertForbidden();
+});
+
+test('reviewers reply and change status from the overlay, never on other workspaces', function () {
+    [, , $canvas, , $owner] = createCommentableCanvas();
+    [, , $foreign, , $foreignOwner] = createCommentableCanvas();
+    $code = extensionCode($this, $owner);
+
+    $thread = extensionApi($this, $code)->postJson(route('api.extension.threads.store', $canvas->public_id), [
+        'body' => 'Wrong total.',
+        'anchor' => extensionAnchor(),
+    ])->json('thread.id');
+
+    extensionApi($this, $code)->postJson(route('api.extension.replies.store', $thread), ['body' => 'Fixed in staging.'])
+        ->assertCreated()->assertJsonPath('thread.replyCount', 1);
+    extensionApi($this, $code)->patchJson(route('api.extension.threads.status', $thread), ['status' => 'resolved'])
+        ->assertOk()->assertJsonPath('thread.status', 'resolved');
+
+    $foreignThread = CommentThread::factory()->create([
+        'workspace_id' => $foreign->workspace_id, 'project_id' => $foreign->project_id, 'canvas_id' => $foreign->id, 'created_by_user_id' => $foreignOwner->id,
+    ]);
+    extensionApi($this, $code)->postJson(route('api.extension.replies.store', $foreignThread->public_id), ['body' => 'nope'])->assertForbidden();
+    extensionApi($this, $code)->patchJson(route('api.extension.threads.status', $foreignThread->public_id), ['status' => 'resolved'])->assertForbidden();
 });

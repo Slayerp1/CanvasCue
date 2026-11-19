@@ -29,7 +29,7 @@ class ProjectController extends Controller
             }
             Gate::forUser($request->user())->authorize('view', $project);
         } else {
-            // If the project is public and the user is a guest, act like Pastel:
+            // If the project is public and the user is a guest:
             // Redirect them to the canvas review surface directly instead of the project dashboard.
             if (! auth()->check()) {
                 $latestCanvas = $project->canvases()->latest()->first();
@@ -62,6 +62,7 @@ class ProjectController extends Controller
                     'normalizedUrl' => $canvas->normalized_url,
                     'thumbnailUrl' => $canvas->thumbnailUrl(),
                     'canvasType' => $canvas->type,
+                    'extensionOnly' => $canvas->isExtensionOnly(),
                     'status' => $canvas->status,
                     'versionsCount' => $canvas->versions_count ?? 1,
                     'commentsCount' => $canvas->comment_threads_count ?? 0,

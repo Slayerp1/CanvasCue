@@ -14,7 +14,7 @@
   const A = globalThis.CanvasCueAnchor;
   const STATUS_COLORS = { open: '#2563ff', in_progress: '#f59e0b', in_review: '#a855f7', resolved: '#10b981' };
 
-  const state = { canvas: null, appUrl: null, threads: [], mode: 'browse', draft: null, openThreadId: null, frame: 0 };
+  const state = { canvas: null, appUrl: null, threads: [], mode: 'browse', draft: null, openThreadId: null, frame: 0, reply: null, busy: false };
 
   function send(type, payload = {}) {
     return chrome.runtime.sendMessage({ type, ...payload }).then((response) => {
@@ -60,6 +60,13 @@
     .draft-dot { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2563ff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
     .toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 8px 12px; border-radius: 8px; background: #1f1f1f; color: #fff; }
     .error { color: #b42318; font-size: 12px; margin-top: 6px; }
+    .comments { max-height: 220px; overflow: auto; margin: 0 -4px 8px; padding: 0 4px; }
+    .comment { padding: 6px 0; border-top: 1px solid #f1efed; }
+    .comment:first-child { border-top: 0; }
+    .comment .who { font-weight: 600; font-size: 12px; color: #3f3b37; }
+    .comment p { margin: 2px 0 0; }
+    select { font: inherit; padding: 4px 6px; border: 1px solid #c9c5c0; border-radius: 6px; background: #fff; color: #242424; }
+    .card textarea.reply { min-height: 56px; }
   `;
 
   const layer = document.createElement('div');
@@ -194,27 +201,103 @@
   }
 
   function threadCard(thread, point) {
-    const card = document.createElement('div');
+    const card = document.createElement('form');
     card.className = 'card';
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-label', `Comment ${thread.number ?? ''}`.trim());
-    const meta = document.createElement('div');
+    card.addEventListener('click', (event) => event.stopPropagation());
+
+    // Status: current status plus the moves CanvasCue allows next.
+    const head = document.createElement('div');
+    head.className = 'row';
+    head.style.marginTop = '0';
+    head.style.marginBottom = '8px';
+    const meta = document.createElement('span');
     meta.className = 'meta';
-    meta.textContent = [thread.creator?.name, (thread.status || '').replace('_', ' ')].filter(Boolean).join(' · ');
-    const body = document.createElement('p');
-    body.textContent = thread.firstComment?.body || thread.title || '';
-    card.append(meta, body);
-    const link = A.threadLink(state.appUrl, state.canvas?.reviewUrl, thread.id);
-    if (link) {
-      const a = document.createElement('a');
-      a.href = link;
-      a.target = '_blank';
-      a.rel = 'noreferrer';
-      a.textContent = thread.replyCount ? `Open thread (${thread.replyCount} replies)` : 'Open thread to reply';
-      card.append(a);
+    meta.style.margin = '0';
+    meta.textContent = `#${thread.number ?? ''} · ${thread.creator?.name ?? ''}`.trim();
+    const status = document.createElement('select');
+    status.setAttribute('aria-label', 'Status');
+    for (const value of [thread.status, ...A.nextStatuses(thread.status)]) {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value === thread.status ? A.STATUS_LABELS[value] || value : `Move to ${A.STATUS_LABELS[value] || value}`;
+      status.append(option);
     }
+    status.value = thread.status;
+    status.disabled = state.busy;
+    status.addEventListener('change', () => act(() => send('setStatus', { threadId: thread.id, status: status.value }), 'Status updated.'));
+    head.append(meta, status);
+    card.append(head);
+
+    const list = document.createElement('div');
+    list.className = 'comments';
+    const comments = Array.isArray(thread.comments) && thread.comments.length ? thread.comments : [{ authorName: thread.creator?.name, body: thread.firstComment?.body || thread.title || '' }];
+    for (const comment of comments) {
+      if (comment.isDeleted) continue;
+      const item = document.createElement('div');
+      item.className = 'comment';
+      const who = document.createElement('div');
+      who.className = 'who';
+      who.textContent = comment.authorName || '';
+      const text = document.createElement('p');
+      text.textContent = comment.body || '';
+      item.append(who, text);
+      list.append(item);
+    }
+    card.append(list);
+
+    const reply = document.createElement('textarea');
+    reply.className = 'reply';
+    reply.id = 'canvascue-reply';
+    reply.placeholder = 'Reply…';
+    reply.setAttribute('aria-label', 'Reply');
+    reply.value = state.reply?.threadId === thread.id ? state.reply.body : '';
+    reply.addEventListener('input', () => {
+      state.reply = { threadId: thread.id, body: reply.value };
+      sendReply.disabled = state.busy || !reply.value.trim();
+    });
+    const row = document.createElement('div');
+    row.className = 'row';
+    const link = A.threadLink(state.appUrl, state.canvas?.reviewUrl, thread.id);
+    const open = document.createElement('a');
+    if (link) {
+      open.href = link;
+      open.target = '_blank';
+      open.rel = 'noreferrer';
+      open.textContent = 'Open in CanvasCue';
+    }
+    const sendReply = document.createElement('button');
+    sendReply.type = 'submit';
+    sendReply.className = 'send';
+    sendReply.textContent = state.busy ? 'Sending…' : 'Reply';
+    sendReply.disabled = state.busy || !reply.value.trim();
+    row.append(open, sendReply);
+    card.append(reply, row);
+    card.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const body = reply.value.trim();
+      if (!body || state.busy) return;
+      act(() => send('reply', { threadId: thread.id, body }), 'Reply posted.', () => (state.reply = null));
+    });
     place(card, point);
     return card;
+  }
+
+  /** Runs a reply/status action, replaces the thread with the server's copy, and re-renders. */
+  async function act(run, done, onSuccess) {
+    state.busy = true;
+    render();
+    try {
+      const { thread } = await run();
+      state.threads = state.threads.map((t) => (t.id === thread.id ? thread : t));
+      onSuccess?.();
+      announce(done);
+    } catch (error) {
+      announce(error.message);
+    }
+    state.busy = false;
+    render();
   }
 
   function composer(draft) {
@@ -347,7 +430,7 @@
     if (state.frame) return;
     state.frame = requestAnimationFrame(() => {
       state.frame = 0;
-      if (!state.draft) render();
+      if (!state.draft && !typing()) render();
     });
   }
 
@@ -373,7 +456,31 @@
   addEventListener('keydown', onKey, true);
   observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true });
 
+  function typing() {
+    const active = root.activeElement;
+    return Boolean(active && (active.tagName === 'TEXTAREA' || active.tagName === 'SELECT'));
+  }
+
+  // Keep pins and statuses fresh while the tab is visible (others may be commenting too).
+  const pollTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && !state.draft && !state.busy && !typing()) loadThreads();
+  }, 15000);
+  const onVisible = () => document.visibilityState === 'visible' && !typing() && loadThreads();
+  document.addEventListener('visibilitychange', onVisible);
+
+  async function loadThreads() {
+    try {
+      const { threads } = await send('threads');
+      state.threads = Array.isArray(threads) ? threads : [];
+      if (!typing()) render();
+    } catch {
+      // Keep showing what we have; the next poll retries.
+    }
+  }
+
   function teardown() {
+    clearInterval(pollTimer);
+    document.removeEventListener('visibilitychange', onVisible);
     removeEventListener('scroll', schedule, { capture: true });
     removeEventListener('resize', schedule);
     removeEventListener('keydown', onKey, true);

@@ -62,3 +62,11 @@ test('describeClient summarises the browser without the full user agent', () => 
   const ua = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36';
   assert.deepEqual(A.describeClient(ua, 1440), { browser: 'Chrome 149', os: 'macOS', device: 'desktop' });
 });
+
+test('nextStatuses mirrors the review page transitions', () => {
+  assert.deepEqual(A.nextStatuses('open'), ['in_progress', 'resolved']);
+  assert.deepEqual(A.nextStatuses('in_progress'), ['in_review', 'resolved']);
+  assert.deepEqual(A.nextStatuses('in_review'), ['resolved']);
+  assert.deepEqual(A.nextStatuses('resolved'), ['open']);
+  assert.deepEqual(A.nextStatuses('weird'), []);
+});

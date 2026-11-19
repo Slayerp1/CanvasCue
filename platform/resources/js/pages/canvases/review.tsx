@@ -119,6 +119,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
     // Where the draft popover sits in the review frame when that differs from the anchor (image/PDF canvases).
     const [draftFramePoint, setDraftFramePoint] = useState<{ x: number; y: number } | null>(null);
+    const versionFileInput = useRef<HTMLInputElement>(null);
+    const [versionUploadError, setVersionUploadError] = useState<string | null>(null);
     const [anchorPositions, setAnchorPositions] = useState<Record<string, AnchorPosition>>({});
     // True once the frame's bridge has reported live pin positions; older bridges never do.
     const [liveAnchorsSupported, setLiveAnchorsSupported] = useState(false);
@@ -825,6 +827,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                     {assetSource ? (
                                         <AssetReviewSurface
                                             asset={assetSource}
+                                            canvasId={canvas.id}
+                                            canManage={!isGuest && canvas.review.capabilities?.manage === true}
                                             title={canvas.title}
                                             mode={mode}
                                             threads={liveThreads}
@@ -844,6 +848,33 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                 setDraftAnchor(null);
                                             }}
                                         />
+                                    ) : canvas.extensionOnly ? (
+                                        <div role="status" className="grid max-w-md gap-3 text-left text-[14px] text-[#3f3b37]">
+                                            <p className="text-[16px] font-semibold text-[#242424]">Review this site with the browser extension</p>
+                                            <p>
+                                                {canvas.normalizedUrl} is a private site, so CanvasCue doesn't load it. Open it in Chrome with the
+                                                CanvasCue extension to view pins and leave comments. Everything you post there shows up in the sidebar
+                                                here.
+                                            </p>
+                                            <div className="flex flex-wrap gap-2">
+                                                <a
+                                                    href={canvas.normalizedUrl}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="rounded-md bg-[#2563ff] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1a4bce]"
+                                                >
+                                                    Open the site
+                                                </a>
+                                                {!isGuest && (
+                                                    <Link
+                                                        href={route('browser-extension.edit')}
+                                                        className="rounded-md border border-[#e2e0dd] px-3 py-1.5 text-[13px] font-medium text-[#242424] hover:bg-[#f5f4f2]"
+                                                    >
+                                                        Set up the extension
+                                                    </Link>
+                                                )}
+                                            </div>
+                                        </div>
                                     ) : canRenderTargetFrame ? (
                                         <iframe
                                             ref={targetFrameRef}
@@ -1159,6 +1190,39 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         </span>
                     ) : (
                         <DropdownMenu>
+                            {assetSource && (
+                                <input
+                                    ref={versionFileInput}
+                                    type="file"
+                                    className="sr-only"
+                                    aria-label="Replacement file for the new version"
+                                    accept={assetSource.kind === 'pdf' ? 'application/pdf' : 'image/png,image/jpeg,image/gif,image/webp'}
+                                    onChange={(event) => {
+                                        const file = event.target.files?.[0];
+                                        event.target.value = '';
+                                        if (!file) return;
+                                        if (file.size > 25 * 1024 * 1024) {
+                                            setVersionUploadError('Files can be up to 25 MB.');
+                                            return;
+                                        }
+                                        setVersionUploadError(null);
+                                        router.post(
+                                            route('canvases.versions.store', canvas.id),
+                                            { file },
+                                            {
+                                                forceFormData: true,
+                                                onError: (errors) => setVersionUploadError(errors.file ?? 'The new version could not be created.'),
+                                                onSuccess: () => router.visit(route('canvases.review', canvas.id)),
+                                            },
+                                        );
+                                    }}
+                                />
+                            )}
+                            {versionUploadError && (
+                                <span role="alert" className="mr-2 text-[12px] text-red-600">
+                                    {versionUploadError}
+                                </span>
+                            )}
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     type="button"
@@ -1195,10 +1259,12 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                     <button
                                         type="button"
                                         className="flex w-full cursor-pointer items-center text-[#2563ff]"
-                                        onClick={() => router.post(route('canvases.versions.store', canvas.id))}
+                                        onClick={() =>
+                                            assetSource ? versionFileInput.current?.click() : router.post(route('canvases.versions.store', canvas.id))
+                                        }
                                     >
                                         <FilePlus2 className="mr-2 size-4" />
-                                        New version
+                                        {assetSource ? `New version (upload ${assetSource.kind === 'pdf' ? 'PDF' : 'image'})` : 'New version'}
                                     </button>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>

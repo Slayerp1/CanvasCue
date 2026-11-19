@@ -154,7 +154,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     const handleCopyLink = () => {
         let urlStr = route('projects.show', project.id) as string;
 
-        // Match Pastel behavior: share link goes directly to the review UI of the newest canvas
+        // Share link goes directly to the review UI of the newest canvas
         if (project.canvases && project.canvases.length > 0) {
             urlStr = route('canvases.review', project.canvases[0].id) as string;
         }

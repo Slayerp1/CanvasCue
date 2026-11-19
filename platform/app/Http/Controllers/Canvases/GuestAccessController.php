@@ -99,7 +99,8 @@ class GuestAccessController extends Controller
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
                 'type' => $canvas->type,
-                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('guest.canvases.asset', $token, false)),
+                'extensionOnly' => $canvas->isExtensionOnly(),
+                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('guest.canvases.asset', $token, false), $currentVersion),
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
@@ -278,7 +279,7 @@ class GuestAccessController extends Controller
         $canvas = $guestAccess->resolveCanvasOrFail($token);
         $guestAccess->assertUnlocked($request, $canvas);
 
-        return $assetResponse->make($canvas);
+        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null);
     }
 
     public function threadScreenshot(

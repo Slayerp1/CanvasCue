@@ -89,6 +89,7 @@ export interface Canvas {
     title: string;
     normalizedUrl: string;
     canvasType?: string;
+    extensionOnly?: boolean;
     status: string;
     archivedAt: string | null;
     createdAt: string | null;
@@ -179,12 +180,15 @@ export interface CanvasAssetSource {
     name: string | null;
     width: number | null;
     height: number | null;
+    hasThumbnail?: boolean;
 }
 
 export interface CanvasReview {
     id: string;
     title: string;
     type?: string;
+    /** Website canvas for a private/intranet site: reviewed only with the browser extension. */
+    extensionOnly?: boolean;
     /** Image/PDF canvases: the uploaded file to review instead of a website. */
     asset?: CanvasAssetSource | null;
     status: string;

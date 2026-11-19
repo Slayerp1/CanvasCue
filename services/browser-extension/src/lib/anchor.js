@@ -126,7 +126,14 @@
     return url.toString();
   }
 
-  const api = { originOf, pagePath, isThreadOnPage, buildAnchor, pinPoint, describeClient, threadLink, clamp01, round4 };
+  const STATUS_LABELS = { open: 'Active', in_progress: 'In progress', in_review: 'In review', resolved: 'Resolved' };
+
+  /** Statuses a thread may move to next (mirrors CanvasCue's review page). */
+  function nextStatuses(status) {
+    return { open: ['in_progress', 'resolved'], in_progress: ['in_review', 'resolved'], in_review: ['resolved'], resolved: ['open'] }[status] || [];
+  }
+
+  const api = { originOf, pagePath, isThreadOnPage, buildAnchor, pinPoint, describeClient, threadLink, nextStatuses, STATUS_LABELS, clamp01, round4 };
 
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;

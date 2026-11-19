@@ -43,6 +43,7 @@ export default function Dashboard() {
                 title: string;
                 normalizedUrl: string;
                 canvasType?: string;
+                extensionOnly?: boolean;
                 thumbnailUrl?: string;
                 status: string;
                 archivedAt: string | null;
@@ -56,6 +57,7 @@ export default function Dashboard() {
             title: string;
             normalizedUrl: string;
             canvasType?: string;
+            extensionOnly?: boolean;
             thumbnailUrl?: string;
             status: string;
             archivedAt: string | null;

@@ -168,6 +168,21 @@ class Canvas extends Model
         return $this->belongsTo(Asset::class, 'source_asset_id');
     }
 
+    /**
+     * Website canvases created from the browser extension for sites CanvasCue must never fetch
+     * (intranet/private hosts). They are reviewed only in the reviewer's own browser.
+     */
+    public function isExtensionOnly(): bool
+    {
+        return $this->type === self::TYPE_WEBSITE && data_get($this->settings, 'extension_only') === true;
+    }
+
+    /** Whether CanvasCue's server may load this canvas's website (preview, proxy, screenshots). */
+    public function serverMayFetch(): bool
+    {
+        return $this->type === self::TYPE_WEBSITE && ! $this->isExtensionOnly();
+    }
+
     public function isAssetCanvas(): bool
     {
         return in_array($this->type, [self::TYPE_IMAGE, self::TYPE_PDF], true);
@@ -183,7 +198,7 @@ class Canvas extends Model
 
         $url = $asset->disk === 'public'
             ? "/storage/{$asset->path}"
-            : route('canvases.asset', $this->public_id, false);
+            : route('canvases.thumbnail', $this->public_id, false);
 
         return $url.'?v='.$asset->updated_at?->timestamp;
     }

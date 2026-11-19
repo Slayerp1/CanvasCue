@@ -6,6 +6,16 @@
 
 ## Outcome
 
+**2026-11-19: remaining items completed.**
+- **Branding.** No Pastel branding remains. `public/canvascue-logo.svg` and the favicon (`favicon.svg`/`.png`) are an original CanvasCue mark built from `AppLogoIcon`, and the share-modal text reads "Team CanvasCue".
+- **PDF thumbnails.** The upload dialog renders page 1 with PDF.js and sends it as `thumbnail`, waiting at most 5 s. When a manager opens a PDF with no thumbnail, the review page backfills one via `POST canvases/{canvas}/thumbnail` (update policy, sniffed JPEG/PNG ≤ 2 MB, private; `StoreCanvasThumbnail`). Private thumbnails are served by `GET canvases/{canvas}/thumbnail`, and `Canvas::thumbnailUrl()` now points there.
+- **PDF page cap removed.** All pages are laid out at page 1's size at once, sizes are corrected in batches, and pages draw lazily.
+- **Versions with replacement files.** `canvas_versions.source_asset_id` was added and backfilled. **New version (upload image/PDF)** sends `file` to `canvases.versions.store`. The file must match the canvas kind, via `StoreCanvasSourceFile`, now shared with `CreateAssetCanvas`. The canvas's current file and thumbnail move to the new version; an old PDF thumbnail is removed and regenerated. The asset URL takes `?version=N`. Compare versions shows each version's file with its pins.
+- **Extension canvas creation.** `POST /api/v1/extension/canvases` (`CreateExtensionCanvas`) stores only the site root. Safe sites become normal website canvases. Any other http(s) site (intranet/private) becomes an **extension-only** canvas (`settings.extension_only`), as the user approved. `Canvas::serverMayFetch()` is false for these and guards the proxy origin, the legacy proxy preview, iframe checks, the review-page probe and comment screenshots. The review page shows a "Review this site with the browser extension" panel; the dashboard card shows a placeholder and never sends the URL to microlink.io. Canvas settings don't require a URL for them.
+- **Extension overlay.** It now shows the conversation, replies (`POST /threads/{id}/replies`), changes status with the review page's allowed transitions (`PATCH /threads/{id}/status`), and refreshes every 15 s while visible. The popup creates canvases. The background only lets a tab act on threads of its own canvas. Icons, `npm run package` (zip) and a Firefox-compatible manifest were added.
+- **Rate limits.** Extension routes use named limiters `extension-read`, `extension-write` and `extension-create-canvas`. Plain `throttle:N,1` shares one counter per user across routes and counted stacked limits twice.
+- **Renderer.** `jobs/next` claims atomically (row lock) from `readyToRun()`, honouring retry delays, website checks first and then oldest first.
+
 **2026-11-19: PDF viewer.** After the user approved it, `pdfjs-dist@4.10.38` (Apache-2.0, pinned exactly, recorded in `docs/THIRD_PARTY_SOFTWARE.md`) renders PDF canvases in `AssetReviewSurface`. Every page is laid out at its real aspect ratio and drawn into a canvas when it scrolls near the viewport. Pins anchor to normalized points on their page (`route.path` `/page/N`, viewport = page size in points). The sidebar labels them "Page N". PDF.js is a separate chunk loaded only on PDF canvases, with eval and XFA disabled. The "Open the PDF" placeholder is gone.
 
 **2026-11-19: Chrome extension (Phase 8 fallback).** `services/browser-extension` is a dependency-free Manifest V3 extension with no build step. Reviewers comment on pages in their own logged-in browser; CanvasCue never fetches the page.
@@ -340,6 +350,17 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Tests run and results
 
+- 2026-11-19 completion pass. Full `php artisan test`: 458 passed. New coverage:
+  - `AssetCanvasTest` (18): PDF thumbnails at upload and later, disguised thumbnails rejected, website 404, versions with replacement files, kind mismatch, editors only.
+  - `ExtensionApiTest` (12): workspaces in session; public vs extension-only creation; no server fetch for extension-only (proxy/iframe 404, no screenshot jobs, URL-less rename); URL scheme and credential rejection with cross-workspace 403; replies and status with cross-workspace 403.
+  - `RendererJobOrderingTest`: priority, oldest-first, delayed retries skipped.
+- Extension helper tests: 8 passed. Pint, Prettier, `tsc` and build pass.
+- Browser checks (Playwright, real dev server):
+  - Image canvas 9/9.
+  - PDF canvas 10/10: page-1 thumbnail on the card, rendering, page pins, new version via the menu with a replacement PDF, version 1 keeping its pin.
+  - Extension end-to-end 21/21 (`services/browser-extension/test/e2e/authenticated-site.e2e.mjs`): extension-only canvas created for the cookie-login fixture, comment, reply, status change, live refresh of a reply posted in CanvasCue, review-page panel, dashboard placeholder, revocation, cleanup.
+  - Suites: `laravel-review.spec.ts` 2/2, `test:e2e:a11y` 7/7, `test:e2e:realtime` 5/5.
+
 - 2026-11-19 PDF viewer browser probe (Playwright, dev server, 3-page PDF uploaded via the dashboard), all 8 checks passed: dashboard card, 3 pages laid out, page 2 painted by PDF.js, comment pinned on page 2 at the click point (0.300, 0.599), pin unchanged at a narrower window, after reload the pin opens the thread labelled "Page 2", no page or console errors. Full `php artisan test`: 447 passed; Pint, Prettier, `tsc` and build pass; `npm audit` reports nothing for pdfjs-dist.
 
 - 2026-11-19 extension: `tests/Feature/Extension/ExtensionApiTest.php` (7 tests: hashed, scoped, expiring codes with opaque ids; missing, foreign-ability and revoked tokens rejected; no cross-user revoke; origin matching with lookalike/scheme/`javascript:` rejection and cross-workspace exclusion; read/create limited to own canvases, with 403 cross-workspace; validation; image canvases 404). Extension helper tests: `npm test` in `services/browser-extension`, 7 passed. End-to-end: `node services/browser-extension/test/e2e/authenticated-site.e2e.mjs`, run with the dev server up, loads the extension into Chromium against a cookie-login fixture on 127.0.0.1:8789. It passed 14 of 14 checks: code creation, bad-code refusal, connect, canvas lookup, overlay start, pin at the click point, anchor saved with path and selector but no text, pin follows scroll, overlay returns after reload, link back to CanvasCue, per-page filtering, and a revoked code returning 401. Its test copy pre-grants host access and opens the shadow root, because automation cannot click Chrome's permission prompt or see inside a closed shadow root. Full `php artisan test`: 447 passed; Pint, Prettier, `tsc` and build pass.
@@ -556,10 +577,10 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Known limitations
 
-- Extension: replies, status changes and attachments happen in CanvasCue via the "Open thread" link. Canvases cannot be created from the extension. Intranet hosts that `WebsiteUrlSafety` blocks cannot become canvases, so the extension can't review them yet; that needs a decision on extension-only canvases the server never fetches. Not yet done: Firefox, Web Store packaging, extension icons, and live updates in the overlay, which refreshes on load and after posting.
+- Extension: attachments, reactions, edits and assignment stay in CanvasCue. The Firefox manifest is untested. Web Store publishing (listing and review) is not done; only the zip is built. Live updates are 15 s polling, not Reverb. Pre-existing and unchanged: dashboard cards for website canvases without a thumbnail still send the site URL to microlink.io for a screenshot, and only extension-only canvases are excluded. Removing that third-party call is recommended.
 
 
-- PDF canvases have no dashboard thumbnail (the card shows a "PDF document" placeholder). Only the first 200 pages are shown, with a link to the full file. New versions of image/PDF canvases cannot upload a replacement file yet. On first use after the package install, the Vite dev server optimises `pdfjs-dist` and reloads the page once.
+- On first use after installing packages, the Vite dev server optimises `pdfjs-dist` and reloads the page once. A PDF thumbnail is created at upload or the first time a manager opens the canvas. Encrypted PDFs get none and show the "PDF document" placeholder.
 
 
 - Comment screenshots need a reachable public page. Sites that block headless browsers (for example Medium, HTTP 403) and login-only pages produce no screenshot. The capture is of the live page at processing time, not the reviewer's exact DOM state. `jobs/next` has no ordering or fairness between thumbnail and screenshot jobs.
@@ -581,7 +602,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Decide whether the extension may create extension-only canvases for intranet hosts. 
+Remove the microlink.io screenshot fallback from dashboard cards (it sends canvas URLs to a third party). 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
 ## Required handoff format

@@ -1,4 +1,5 @@
 import { STATUS_META } from '@/components/review/review-sidebar';
+import { openPdf, renderPdfThumbnail } from '@/lib/pdf';
 import type { CanvasAssetSource, ReviewDraftAnchor, ReviewThread, ReviewThreadStatus } from '@/types';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
@@ -16,15 +17,15 @@ interface AssetReviewSurfaceProps {
     canComment: boolean;
     onDraft: (draft: AssetDraft) => void;
     onSelectThread: (threadId: string) => void;
+    /** Canvas id and whether the viewer may edit it: lets a manager's browser backfill a PDF thumbnail. */
+    canvasId?: string;
+    canManage?: boolean;
 }
 
 /** Page key for anchors on an image canvas. */
 export const IMAGE_PAGE_PATH = '/';
 /** Page key for anchors on page N of a PDF canvas. */
 export const pdfPagePath = (pageNumber: number) => `/page/${pageNumber}`;
-
-/** PDFs longer than this show the first pages and a note. */
-const MAX_PDF_PAGES = 200;
 
 type PageSize = { width: number; height: number };
 
@@ -102,20 +103,31 @@ function PdfPages(props: InnerProps & { rootWidth: number }) {
         let loaded: PDFDocumentProxy | null = null;
         (async () => {
             try {
-                const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-                pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-                // No eval and no XFA forms: the PDF is untrusted user content.
-                loaded = await pdfjs.getDocument({ url: asset.url, withCredentials: true, isEvalSupported: false, enableXfa: false }).promise;
-                const count = Math.min(loaded.numPages, MAX_PDF_PAGES);
-                const pageSizes: PageSize[] = [];
-                for (let number = 1; number <= count; number++) {
-                    const page = await loaded.getPage(number);
-                    const viewport = page.getViewport({ scale: 1 });
-                    pageSizes.push({ width: Math.round(viewport.width), height: Math.round(viewport.height) });
-                }
+                loaded = await openPdf(asset.url);
+                const doc = loaded;
+                const sizeOf = async (number: number): Promise<PageSize> => {
+                    const viewport = (await doc.getPage(number)).getViewport({ scale: 1 });
+                    return { width: Math.round(viewport.width), height: Math.round(viewport.height) };
+                };
+                // Lay every page out at page 1's size straight away, then correct sizes in batches.
+                const first = await sizeOf(1);
                 if (cancelled) return;
-                setSizes(pageSizes);
-                setDoc(loaded);
+                setSizes(Array.from({ length: doc.numPages }, () => first));
+                setDoc(doc);
+                for (let start = 2; start <= doc.numPages && !cancelled; start += 25) {
+                    const numbers = Array.from({ length: Math.min(25, doc.numPages - start + 1) }, (_, i) => start + i);
+                    const batch = await Promise.all(numbers.map(sizeOf));
+                    if (cancelled) return;
+                    setSizes((current) => {
+                        const next = [...current];
+                        numbers.forEach((number, i) => (next[number - 1] = batch[i]));
+                        return next;
+                    });
+                }
+                // First time a manager opens a PDF without a dashboard thumbnail, make one from page 1.
+                if (props.canManage && props.canvasId && !asset.hasThumbnail && !cancelled) {
+                    uploadPdfThumbnail(props.canvasId, await renderPdfThumbnail(doc)).catch(() => undefined);
+                }
             } catch {
                 if (!cancelled) setError(true);
             }
@@ -153,14 +165,6 @@ function PdfPages(props: InnerProps & { rootWidth: number }) {
                     </div>
                 );
             })}
-            {doc.numPages > MAX_PDF_PAGES && (
-                <p className="text-[13px] text-[#6b6661]">
-                    Showing the first {MAX_PDF_PAGES} of {doc.numPages} pages.{' '}
-                    <a href={asset.url} target="_blank" rel="noreferrer" className="text-[#2563ff] underline">
-                        Open the full PDF
-                    </a>
-                </p>
-            )}
         </div>
     );
 }
@@ -302,6 +306,20 @@ function AnnotatedPage({
             )}
         </div>
     );
+}
+
+async function uploadPdfThumbnail(canvasId: string, blob: Blob) {
+    const body = new FormData();
+    body.append('thumbnail', blob, 'thumbnail.jpg');
+    await fetch(route('canvases.thumbnail.store', canvasId), {
+        method: 'POST',
+        body,
+        credentials: 'same-origin',
+        headers: {
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+        },
+    });
 }
 
 function Notice({ children, error = false }: { children: React.ReactNode; error?: boolean }) {

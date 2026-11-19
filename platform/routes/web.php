@@ -117,6 +117,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('projects/{project:public_id}/canvases/upload', [AssetCanvasController::class, 'store'])
             ->middleware('throttle:20,1')
             ->name('projects.canvases.upload');
+        Route::post('canvases/{canvas:public_id}/thumbnail', [AssetCanvasController::class, 'storeThumbnail'])
+            ->middleware('throttle:20,1')
+            ->name('canvases.thumbnail.store');
         Route::post('canvases/{canvas:public_id}/archive', [CanvasController::class, 'archive'])->name('canvases.archive');
         Route::post('canvases/{canvas:public_id}/restore', [CanvasController::class, 'restore'])->name('canvases.restore');
         Route::patch('canvases/{canvas:public_id}/move', [CanvasController::class, 'move'])->name('canvases.move');
@@ -164,6 +167,9 @@ Route::middleware(['web', 'active_workspace'])->group(function () {
     Route::get('canvases/{canvas:public_id}/asset', [AssetCanvasController::class, 'show'])
         ->middleware('throttle:240,1')
         ->name('canvases.asset');
+    Route::get('canvases/{canvas:public_id}/thumbnail', [AssetCanvasController::class, 'thumbnail'])
+        ->middleware('throttle:240,1')
+        ->name('canvases.thumbnail');
     Route::get('canvases/{canvas:public_id}/compare', [CanvasController::class, 'compare'])->name('canvases.compare');
 });
 

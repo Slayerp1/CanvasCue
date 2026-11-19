@@ -19,11 +19,20 @@ Route::prefix('internal/renderer')->middleware(VerifyRendererToken::class)->grou
 });
 
 // Browser extension (connection-code tokens only; see Settings -> Browser extension).
-Route::prefix('v1/extension')->middleware(['auth:sanctum', EnsureExtensionToken::class, 'throttle:120,1'])->group(function () {
-    Route::get('/session', [ExtensionController::class, 'session'])->name('api.extension.session');
-    Route::get('/canvases', [ExtensionController::class, 'canvases'])->name('api.extension.canvases');
-    Route::get('/canvases/{canvas:public_id}/threads', [ExtensionController::class, 'threads'])->name('api.extension.threads');
+Route::prefix('v1/extension')->middleware(['auth:sanctum', EnsureExtensionToken::class])->group(function () {
+    Route::get('/session', [ExtensionController::class, 'session'])->middleware('throttle:extension-read')->name('api.extension.session');
+    Route::get('/canvases', [ExtensionController::class, 'canvases'])->middleware('throttle:extension-read')->name('api.extension.canvases');
+    Route::post('/canvases', [ExtensionController::class, 'storeCanvas'])
+        ->middleware('throttle:extension-create-canvas')
+        ->name('api.extension.canvases.store');
+    Route::get('/canvases/{canvas:public_id}/threads', [ExtensionController::class, 'threads'])->middleware('throttle:extension-read')->name('api.extension.threads');
     Route::post('/canvases/{canvas:public_id}/threads', [ExtensionController::class, 'storeThread'])
-        ->middleware('throttle:30,1')
+        ->middleware('throttle:extension-write')
         ->name('api.extension.threads.store');
+    Route::post('/threads/{commentThread:public_id}/replies', [ExtensionController::class, 'storeReply'])
+        ->middleware('throttle:extension-write')
+        ->name('api.extension.replies.store');
+    Route::patch('/threads/{commentThread:public_id}/status', [ExtensionController::class, 'updateStatus'])
+        ->middleware('throttle:extension-write')
+        ->name('api.extension.threads.status');
 });

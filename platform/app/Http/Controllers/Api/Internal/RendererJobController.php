@@ -10,18 +10,29 @@ use App\Http\Controllers\Controller;
 use App\Models\RenderJob;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RendererJobController extends Controller
 {
     public function next(MarkRenderJobRunning $markRunning): JsonResponse
     {
-        $job = RenderJob::where('status', RenderJob::STATUS_QUEUED)->first();
+        // Claim one ready job atomically: retry delays respected, website checks (user-facing) before
+        // comment screenshots, then oldest first. The row lock stops two workers taking the same job.
+        $job = DB::transaction(function () use ($markRunning): ?RenderJob {
+            $job = RenderJob::query()
+                ->readyToRun()
+                ->orderByRaw('CASE WHEN type = ? THEN 0 ELSE 1 END', [RenderJob::TYPE_THUMBNAIL])
+                ->orderBy('available_at')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
+
+            return $job ? $markRunning->handle($job) : null;
+        });
 
         if (! $job) {
             return response()->json(null, 204);
         }
-
-        $markRunning->handle($job);
 
         return response()->json([
             'job_id' => $job->public_id,

@@ -137,7 +137,7 @@ class CanvasController extends Controller
         $latestRenderJob = $canvas->renderJobs->first();
 
         $storedIframe = data_get($canvas->settings, 'review_surface.iframe');
-        if (! is_array($storedIframe) && $canvas->type === Canvas::TYPE_WEBSITE && ! app()->runningUnitTests()) {
+        if (! is_array($storedIframe) && $canvas->serverMayFetch() && ! app()->runningUnitTests()) {
             try {
                 $appOrigin = $request->getSchemeAndHttpHost();
                 $isLocalFixture = str_contains($canvas->normalized_url, '127.0.0.1:8787') || str_contains($canvas->normalized_url, 'localhost:8787') || str_contains($canvas->normalized_url, '127.0.0.1:8788') || str_contains($canvas->normalized_url, 'localhost:8788');
@@ -192,7 +192,8 @@ class CanvasController extends Controller
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
                 'type' => $canvas->type,
-                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('canvases.asset', $canvas->public_id, false)),
+                'extensionOnly' => $canvas->isExtensionOnly(),
+                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('canvases.asset', $canvas->public_id, false), $currentVersion),
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
@@ -325,11 +326,13 @@ class CanvasController extends Controller
                 'id' => $baseVersion?->public_id,
                 'versionNumber' => $baseVersion?->version_number,
                 'review' => $baseReview,
+                'asset' => $baseVersion ? app(CanvasAssetResponse::class)->payload($canvas, route('canvases.asset', $canvas->public_id, false), $baseVersion) : null,
             ],
             'compareVersion' => [
                 'id' => $compareVersion?->public_id,
                 'versionNumber' => $compareVersion?->version_number,
                 'review' => $compareReview,
+                'asset' => $compareVersion ? app(CanvasAssetResponse::class)->payload($canvas, route('canvases.asset', $canvas->public_id, false), $compareVersion) : null,
             ],
         ]);
     }
@@ -342,6 +345,7 @@ class CanvasController extends Controller
         abort_unless($this->isLocalFixtureRefreshEnvironment(), 404);
 
         Gate::forUser($request->user())->authorize('update', $canvas);
+        abort_unless($canvas->serverMayFetch(), 404);
 
         try {
             $storeLocalFixtureIframeCompatibility->handle($canvas, $request->getSchemeAndHttpHost());
@@ -360,6 +364,7 @@ class CanvasController extends Controller
         StoreDirectIframeCompatibility $storeDirectIframeCompatibility,
     ): RedirectResponse {
         Gate::forUser($request->user())->authorize('update', $canvas);
+        abort_unless($canvas->serverMayFetch(), 404);
 
         try {
             $storeDirectIframeCompatibility->handle($canvas, $request->getSchemeAndHttpHost());
@@ -375,6 +380,7 @@ class CanvasController extends Controller
     public function proxyPreview(Request $request, Canvas $canvas, ProxyPreviewRenderer $proxyPreviewRenderer): \Illuminate\Http\Response
     {
         Gate::forUser($request->user())->authorize('view', $canvas);
+        abort_unless($canvas->serverMayFetch(), 404);
 
         try {
             $result = $proxyPreviewRenderer->render($canvas);

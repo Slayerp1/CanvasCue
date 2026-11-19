@@ -33,7 +33,7 @@ class ReviewProxySiteController extends Controller
 
         $canvas = Canvas::query()->with('project:id,visibility')->where('public_id', $canvasPublicId)->first();
 
-        if ($canvas === null || ($kind === ReviewProxyOrigin::KIND_GUEST && ! $this->guestAccessStillOpen($canvas))) {
+        if ($canvas === null || ! $canvas->serverMayFetch() || ($kind === ReviewProxyOrigin::KIND_GUEST && ! $this->guestAccessStillOpen($canvas))) {
             return $proxySite->errorPage(404, 'This review preview is no longer available.');
         }
 

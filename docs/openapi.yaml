@@ -121,10 +121,35 @@ paths:
           description: Connected user
           content:
             application/json:
-              schema: {type: object, properties: {user: {type: object, properties: {name: {type: string}}}}}
+              schema:
+                type: object
+                properties:
+                  user: {type: object, properties: {name: {type: string}}}
+                  workspaces: {type: array, items: {type: object, properties: {id: {type: string}, name: {type: string}}}}
         '401': {description: Missing, expired or revoked code}
         '403': {description: 'Token is not an extension connection (error: extension_token_required)'}
   /extension/canvases:
+    post:
+      summary: Browser extension - create a canvas for the current site
+      description: >
+        Stores only the site root (scheme, host, port). Sites that pass URL safety become normal website canvases;
+        other http(s) sites (intranet, private addresses) become extension-only canvases that the server never fetches.
+      security: [{ExtensionToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, workspace]
+              properties:
+                url: {type: string, maxLength: 2048}
+                workspace: {type: string, description: Workspace public id from /extension/session}
+                title: {type: string, maxLength: 160}
+      responses:
+        '201': {description: 'Canvas created (includes extensionOnly)'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
     get:
       summary: Browser extension - website canvases for a page
       description: Website canvases the reviewer can view whose normalized URL has the same scheme, host and port as `url`.
@@ -151,6 +176,35 @@ paths:
                         project: {type: [string, 'null']}
                         reviewUrl: {type: string}
                         canComment: {type: boolean}
+  /extension/threads/{thread_id}/replies:
+    post:
+      summary: Browser extension - reply to a thread
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [body], properties: {body: {type: string}, visibility: {type: string, enum: [public, team]}}}
+      responses:
+        '201': {description: Updated thread}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /extension/threads/{thread_id}/status:
+    patch:
+      summary: Browser extension - change thread status
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {type: string, enum: [open, in_progress, in_review, resolved]}}}
+      responses:
+        '200': {description: Updated thread}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
   /extension/canvases/{canvas_id}/threads:
     get:
       summary: Browser extension - threads on a canvas

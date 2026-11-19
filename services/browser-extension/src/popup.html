@@ -25,9 +25,16 @@
     <section id="review" hidden>
       <p id="page" class="muted"></p>
       <div id="canvas-list" role="radiogroup" aria-label="Canvas"></div>
-      <p id="no-canvas" class="muted" hidden>
-        No canvas for this website yet. <a id="open-app" href="#" target="_blank" rel="noreferrer">Create one in CanvasCue</a>, then reopen this window.
-      </p>
+      <form id="create-form" hidden>
+        <p class="muted">No canvas for this website yet.</p>
+        <label for="create-title">Canvas name</label>
+        <input id="create-title" type="text" maxlength="160" />
+        <label for="create-workspace">Workspace</label>
+        <select id="create-workspace" required></select>
+        <button id="create" type="submit">Create a canvas for this site</button>
+        <p class="muted small">Sites CanvasCue can't reach (such as intranet pages) are reviewed only with this extension.</p>
+      </form>
+      <p id="extension-only-note" class="muted small" hidden>CanvasCue can't load this site, so it is reviewed only with this extension.</p>
       <button id="start" type="button" disabled>Comment on this page</button>
       <button id="disconnect" type="button" class="link">Disconnect</button>
     </section>
