@@ -6,6 +6,11 @@
 
 ## Outcome
 
+**2026-11-19: comment cursor and responsive preview (Pastel parity).**
+- **Comment cursor:** comment mode uses CanvasCue's own cursor, a teal speech bubble with a plus whose tail tip is the hotspot (`resources/js/lib/comment-cursor.ts`). It applies inside the reviewed page (bridge `setCommentCursor`, injected only in comment mode), on image/PDF canvases, in the fallback overlay, and in the browser extension. Pastel's cursor could not be read (its proxy blocks direct access) and is not copied.
+- **Responsive preview:** the footer device button toggles phone/tablet mode, returning to the last responsive size used. A grey stage holds the frame. The `ResponsiveToolbar` offers Phone/Tablet toggles, an exact width input (240–1600 px) and device presets (`DEVICE_PRESETS`). A `ResizeHandle` on the frame edge resizes by drag (pointer capture) or by arrow keys (10 px, Shift 50 px). The page inside gets exactly the chosen width (the frame adds its 12 px border).
+- **Tests:** browser probe 11/11 (exact widths 393/768/500/600/590, the page's `innerWidth` matches, cursor applied in comment mode and removed in browse mode). Accessibility 7/7, realtime 5/5, review 2/2, 485 server tests.
+
 **2026-11-19: per-thread activity history.** `GET review/comment-threads/{thread}/activity` (`BuildThreadActivity`, members only, oldest first, max 100) turns thread and comment activities into sentences: created, replied, edited, deleted a reply, status moves, assignee changes, visibility. The thread view shows a collapsible Activity section (`ThreadActivity`) that reloads when the thread changes. Tests: `ThreadActivityTest` (2). Browser probe 4/4.
 
 **2026-11-19: AI agent access (ADR-008).**

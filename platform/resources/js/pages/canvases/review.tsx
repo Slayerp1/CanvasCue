@@ -2,6 +2,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
+import { DEFAULT_PHONE, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
 import { ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
 import {
     appendMention,
@@ -14,6 +15,7 @@ import {
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { COMMENT_CURSOR } from '@/lib/comment-cursor';
 import {
     type CanvasReview,
     type ReviewAnchorSelection,
@@ -150,15 +152,25 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         if (isFinished) setFinishDialogOpen(false);
     }, [isFinished]);
 
+    // Responsive preview: phone/tablet widths on a grey stage, resizable by dragging the frame edge.
+    const isResponsive = viewport.id !== 'desktop';
+    const [lastResponsive, setLastResponsive] = useState<ViewportPreset>(DEFAULT_PHONE);
+    const changeViewport = (next: ViewportPreset) => {
+        setViewport(next);
+        if (next.id !== 'desktop') setLastResponsive(next);
+    };
     const frameStyle = useMemo(
-        () => ({
-            width: `${viewport.width}px`,
-            height: `${viewport.height}px`,
-            maxWidth: '100%',
-            // Fit above the footer so the review area never gets a second, nested scrollbar.
-            maxHeight: '100%',
-        }),
-        [viewport],
+        () =>
+            isResponsive
+                ? { width: `${viewport.width + 12}px`, maxWidth: '100%', flex: '1 1 auto', minHeight: 0 }
+                : {
+                      width: `${viewport.width}px`,
+                      height: `${viewport.height}px`,
+                      maxWidth: '100%',
+                      // Fit above the footer so the review area never gets a second, nested scrollbar.
+                      maxHeight: '100%',
+                  },
+        [viewport, isResponsive],
     );
     const iframeStateLabel = canvas.review.target.iframe.state.replace('_', ' ');
     // ADR-007: the separate-origin proxy is "preferred" and serves both Browse and Comment mode
@@ -828,7 +840,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                     type="button"
                                     size="sm"
                                     variant={viewport.id === preset.id ? 'default' : 'outline'}
-                                    onClick={() => setViewport(preset)}
+                                    onClick={() => changeViewport(preset)}
                                 >
                                     {preset.label}
                                     <span className="text-xs opacity-70">
@@ -845,8 +857,21 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         </div>
                     </div>
 
-                    <div className="flex flex-1 overflow-auto bg-white">
-                        <div className="mx-auto border-[6px] border-[#0F766E] bg-white shadow-none" style={frameStyle}>
+                    <div
+                        className={
+                            isResponsive
+                                ? 'flex min-h-0 flex-1 flex-col items-center overflow-auto bg-[#ebe9e6] px-6 pb-4'
+                                : 'flex flex-1 overflow-auto bg-white'
+                        }
+                        data-testid="review-stage"
+                    >
+                        {isResponsive && <ResponsiveToolbar viewport={viewport} onChange={changeViewport} />}
+                        <div
+                            className="relative mx-auto border-[6px] border-[#0F766E] bg-white shadow-none"
+                            style={frameStyle}
+                            data-testid="review-frame"
+                        >
+                            {isResponsive && <ResizeHandle viewport={viewport} onChange={changeViewport} />}
                             <div className="flex h-full flex-col">
                                 <div className="hidden">
                                     <div className="min-w-0 truncate">
@@ -991,7 +1016,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                     {canRenderTargetFrame && (
                                         <div
                                             className="pointer-events-none absolute inset-0 z-20"
-                                            style={{ cursor: mode === 'comment' ? 'crosshair' : 'auto' }}
+                                            style={{ cursor: mode === 'comment' ? COMMENT_CURSOR : 'auto' }}
                                         >
                                             {liveThreads.map((thread) => {
                                                 if (!statusFilter.includes(thread.status) && activeThreadId !== thread.id) return null;
@@ -1070,7 +1095,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                             onClick={captureDraftAnchor}
                                             onWheel={forwardTargetWheel}
                                             style={{
-                                                cursor: 'auto',
+                                                cursor: COMMENT_CURSOR,
                                                 pointerEvents: bridgeState.status === 'connected' || assetSource ? 'none' : 'auto',
                                             }}
                                         >
@@ -1251,17 +1276,15 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         type="button"
                         variant="outline"
                         className={`hidden h-9 w-9 place-items-center rounded-md border-gray-200 p-0 hover:bg-gray-50 hover:text-gray-900 sm:grid ${
-                            viewport.id === 'mobile' ? 'border-[#0F766E] bg-[#ECFDF8] text-[#0F766E]' : 'bg-white text-gray-700'
+                            isResponsive ? 'border-[#0F766E] bg-[#ECFDF8] text-[#0F766E]' : 'bg-white text-gray-700'
                         }`}
-                        aria-label="Mobile preview"
-                        aria-pressed={viewport.id === 'mobile'}
+                        aria-label="Responsive preview"
+                        title={isResponsive ? 'Back to desktop' : 'Preview on phones and tablets'}
+                        aria-pressed={isResponsive}
                         onClick={() => {
-                            const presets = canvas.review.viewportPresets;
-                            const next =
-                                viewport.id === 'mobile'
-                                    ? (presets.find((preset) => preset.id === 'desktop') ?? presets[0])
-                                    : (presets.find((preset) => preset.id === 'mobile') ?? viewport);
-                            setViewport(next);
+                            const desktop =
+                                canvas.review.viewportPresets.find((preset) => preset.id === 'desktop') ?? canvas.review.viewportPresets[0];
+                            changeViewport(isResponsive ? desktop : lastResponsive);
                         }}
                     >
                         <Smartphone className="size-4" />

@@ -1,4 +1,5 @@
 import { STATUS_META } from '@/components/review/review-sidebar';
+import { COMMENT_CURSOR } from '@/lib/comment-cursor';
 import { openPdf, renderPdfThumbnail } from '@/lib/pdf';
 import type { CanvasAssetSource, ReviewDraftAnchor, ReviewThread, ReviewThreadStatus } from '@/types';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
@@ -261,7 +262,7 @@ function AnnotatedPage({
         <div
             ref={pageRef}
             className="relative inline-block max-w-full bg-white shadow-sm"
-            style={{ ...style, cursor: mode === 'comment' && canComment ? 'crosshair' : 'default' }}
+            style={{ ...style, cursor: mode === 'comment' && canComment ? COMMENT_CURSOR : 'default' }}
             onClick={handleClick}
         >
             {children}
