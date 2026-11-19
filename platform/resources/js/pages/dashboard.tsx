@@ -157,7 +157,7 @@ export default function Dashboard() {
                                 <button
                                     type="button"
                                     id="new-canvas-btn"
-                                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563ff] px-4 py-2.5 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2 sm:w-auto"
+                                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F766E] px-4 py-2.5 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 sm:w-auto"
                                 >
                                     <Plus className="size-4" strokeWidth={2.5} />
                                     New canvas
@@ -210,7 +210,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Archived Projects">
                         <button
                             onClick={() => setIsProjectsExpanded(!isProjectsExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                             aria-expanded={isProjectsExpanded}
                         >
                             <ChevronDown
@@ -230,7 +230,7 @@ export default function Dashboard() {
                                                     <DropdownMenuTrigger asChild>
                                                         <button
                                                             type="button"
-                                                            className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
+                                                            className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1 data-[state=open]:flex"
                                                         >
                                                             <MoreHorizontal className="size-4" />
                                                             <span className="sr-only">More options</span>
@@ -285,7 +285,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Canvases">
                         <button
                             onClick={() => setIsUnassignedCanvasesExpanded(!isUnassignedCanvasesExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                             aria-expanded={isUnassignedCanvasesExpanded}
                         >
                             <ChevronDown
@@ -344,7 +344,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Recent projects">
                         <button
                             onClick={() => setIsCanvasesExpanded(!isCanvasesExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                             aria-expanded={isCanvasesExpanded}
                         >
                             <ChevronDown
@@ -412,7 +412,7 @@ export default function Dashboard() {
                 {/* Empty State if absolutely no canvases */}
                 {allCanvases.length === 0 && (
                     <section className="mt-12" aria-label="Canvases">
-                        <button className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]">
+                        <button className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]">
                             <ChevronDown className="size-3.5 transition-transform group-hover:text-[#111]" style={{ transform: 'rotate(0deg)' }} />
                             CANVASES (0)
                         </button>
@@ -429,7 +429,7 @@ export default function Dashboard() {
             {/* Floating Support Button */}
             <button
                 type="button"
-                className="fixed right-6 bottom-6 flex size-12 items-center justify-center rounded-full bg-[#111] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2"
+                className="fixed right-6 bottom-6 flex size-12 items-center justify-center rounded-full bg-[#111] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2"
                 aria-label="Support & Help"
                 title="Help"
             >

@@ -99,7 +99,7 @@ export function ReviewCommentItem({ comment, guestToken }: { comment: ReviewThre
                 {!comment.isDeleted && (comment.canUpdate || comment.canDelete) && (
                     <span className="flex gap-2">
                         {comment.canUpdate && (
-                            <button type="button" className="font-medium text-[#2563ff]" onClick={() => setEditing((value) => !value)}>
+                            <button type="button" className="font-medium text-[#0F766E]" onClick={() => setEditing((value) => !value)}>
                                 {editing ? 'Cancel' : 'Edit'}
                             </button>
                         )}
@@ -188,7 +188,7 @@ export function CommentReactions({ comment, guestToken }: { comment: ReviewThrea
                     onClick={() => void toggle(reaction.emoji)}
                     className={`inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] ${
                         reaction.reacted
-                            ? 'border-[#2563ff] bg-[#eef3ff] text-[#1d4ed8]'
+                            ? 'border-[#0F766E] bg-[#ECFDF8] text-[#115E59]'
                             : 'border-[#e7e5e2] bg-white text-[#4b4642] hover:bg-[#f6f5f3]'
                     }`}
                 >
@@ -275,7 +275,7 @@ export function TeamOnlyToggle({
             aria-label="Team only"
             title={label}
             onClick={() => onChange(teamOnly ? 'public' : 'team')}
-            className={`inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-[#2563ff]/40 focus-visible:outline-none ${
+            className={`inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-[#0F766E]/40 focus-visible:outline-none ${
                 teamOnly ? 'bg-[#f3f0ff] text-[#6d28d9]' : 'text-[#9ca3af] hover:text-gray-600'
             }`}
         >
@@ -350,7 +350,7 @@ export function MentionSuggestions({ suggestions, onSelect }: { suggestions: Rev
                     <button
                         key={suggestion.id}
                         type="button"
-                        className="rounded-full bg-[#eef3ff] px-2.5 py-1 text-xs font-medium text-[#2563ff] hover:bg-[#dce7ff]"
+                        className="rounded-full bg-[#ECFDF8] px-2.5 py-1 text-xs font-medium text-[#0F766E] hover:bg-[#dce7ff]"
                         onClick={() => onSelect(suggestion.token)}
                         title={`${suggestion.name} · ${suggestion.role}`}
                     >
@@ -462,7 +462,7 @@ export function AttachmentPicker({ files, onChange, compact = false }: { files: 
             <label
                 htmlFor={inputId}
                 title="Attach files"
-                className="inline-flex cursor-pointer items-center rounded p-0.5 text-[#9ca3af] focus-within:ring-2 focus-within:ring-[#2563ff]/40 hover:text-gray-600"
+                className="inline-flex cursor-pointer items-center rounded p-0.5 text-[#9ca3af] focus-within:ring-2 focus-within:ring-[#0F766E]/40 hover:text-gray-600"
             >
                 <Paperclip className="size-4" aria-hidden="true" />
                 <span className="sr-only">Attach files</span>

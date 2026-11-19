@@ -104,7 +104,7 @@ export default function Profile({
                                                     type="button"
                                                     aria-label="Upload new avatar"
                                                     onClick={() => avatarInput.current?.click()}
-                                                    className="absolute inset-0 grid place-items-center rounded-full border-2 border-blue-500 bg-white/90 text-blue-600 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600"
+                                                    className="absolute inset-0 grid place-items-center rounded-full border-2 border-teal-500 bg-white/90 text-teal-700 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
                                                 >
                                                     <Camera className="size-7" />
                                                 </button>
@@ -237,7 +237,7 @@ export default function Profile({
                                 disabled={processing || !isDirty}
                                 className={
                                     isDirty
-                                        ? 'h-9 bg-[#2563ff] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
+                                        ? 'h-9 bg-[#0F766E] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
                                         : 'h-9 cursor-not-allowed border border-gray-200 bg-gray-100 px-5 text-[13px] font-medium text-gray-400'
                                 }
                             >
@@ -393,7 +393,7 @@ function ChangePasswordDialog() {
                         <Button
                             type="submit"
                             disabled={processing}
-                            className="h-9 bg-[#2563ff] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
+                            className="h-9 bg-[#0F766E] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
                         >
                             Save changes
                         </Button>

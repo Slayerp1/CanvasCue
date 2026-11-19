@@ -117,7 +117,7 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                         <select
                             value={baseVersion.id}
                             onChange={(e) => handleVersionChange('base', e.target.value)}
-                            className="h-8 rounded-md border-gray-200 bg-gray-50 text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                            className="h-8 rounded-md border-gray-200 bg-gray-50 text-sm font-medium focus:border-teal-500 focus:ring-teal-500"
                         >
                             {canvas.versions.map((v) => (
                                 <option key={v.id} value={v.id}>
@@ -132,7 +132,7 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                         <select
                             value={compareVersion.id}
                             onChange={(e) => handleVersionChange('compare', e.target.value)}
-                            className="h-8 rounded-md border-gray-200 bg-gray-50 text-sm font-medium focus:border-blue-500 focus:ring-blue-500"
+                            className="h-8 rounded-md border-gray-200 bg-gray-50 text-sm font-medium focus:border-teal-500 focus:ring-teal-500"
                         >
                             {canvas.versions.map((v) => (
                                 <option key={v.id} value={v.id}>

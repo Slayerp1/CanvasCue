@@ -813,7 +813,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     </div>
 
                     <div className="flex flex-1 overflow-auto bg-white">
-                        <div className="mx-auto border-[6px] border-[#2563ff] bg-white shadow-none" style={frameStyle}>
+                        <div className="mx-auto border-[6px] border-[#0F766E] bg-white shadow-none" style={frameStyle}>
                             <div className="flex h-full flex-col">
                                 <div className="hidden">
                                     <div className="min-w-0 truncate">
@@ -861,7 +861,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                     href={canvas.normalizedUrl}
                                                     target="_blank"
                                                     rel="noreferrer"
-                                                    className="rounded-md bg-[#2563ff] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#1a4bce]"
+                                                    className="rounded-md bg-[#0F766E] px-3 py-1.5 text-[13px] font-medium text-white hover:bg-[#115E59]"
                                                 >
                                                     Open the site
                                                 </a>
@@ -899,7 +899,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                 or the browser-extension fallback before they can appear here safely.
                                             </p>
                                             {canvas.review.target.proxy.canAttempt && (
-                                                <p className="mt-3 rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+                                                <p className="mt-3 rounded-md border border-teal-200 bg-teal-50 p-3 text-sm text-teal-950">
                                                     Direct iframe is blocked. CanvasCue can attempt a controlled proxy preview for this target.
                                                 </p>
                                             )}
@@ -1068,7 +1068,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                                 <Button
                                                                     type="submit"
                                                                     variant="default"
-                                                                    className="h-8 w-full justify-start rounded-xl bg-[#2563ff] text-xs font-medium text-white hover:bg-[#1a4bce]"
+                                                                    className="h-8 w-full justify-start rounded-xl bg-[#0F766E] text-xs font-medium text-white hover:bg-[#115E59]"
                                                                 >
                                                                     <Type className="mr-2 size-3.5" />
                                                                     Suggest text changes
@@ -1124,7 +1124,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                                         <Button
                                                                             type="submit"
                                                                             size="sm"
-                                                                            className="h-7 rounded-lg bg-[#2563ff] px-3 text-xs font-medium text-white transition-all hover:bg-[#1a4bce]"
+                                                                            className="h-7 rounded-lg bg-[#0F766E] px-3 text-xs font-medium text-white transition-all hover:bg-[#115E59]"
                                                                             disabled={commentThreadForm.processing}
                                                                         >
                                                                             {commentThreadForm.processing ? (
@@ -1169,7 +1169,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         type="button"
                         variant="outline"
                         className={`hidden h-9 w-9 place-items-center rounded-md border-gray-200 p-0 hover:bg-gray-50 hover:text-gray-900 sm:grid ${
-                            viewport.id === 'mobile' ? 'border-[#2563ff] bg-[#eef3ff] text-[#2563ff]' : 'bg-white text-gray-700'
+                            viewport.id === 'mobile' ? 'border-[#0F766E] bg-[#ECFDF8] text-[#0F766E]' : 'bg-white text-gray-700'
                         }`}
                         aria-label="Mobile preview"
                         aria-pressed={viewport.id === 'mobile'}
@@ -1249,7 +1249,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                 <DropdownMenuItem asChild>
                                     <Link
                                         href={route('canvases.compare', canvas.id)}
-                                        className="flex w-full cursor-pointer items-center text-[#2563ff]"
+                                        className="flex w-full cursor-pointer items-center text-[#0F766E]"
                                     >
                                         <Eye className="mr-2 size-4" />
                                         Compare versions
@@ -1258,7 +1258,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                 <DropdownMenuItem asChild>
                                     <button
                                         type="button"
-                                        className="flex w-full cursor-pointer items-center text-[#2563ff]"
+                                        className="flex w-full cursor-pointer items-center text-[#0F766E]"
                                         onClick={() =>
                                             assetSource ? versionFileInput.current?.click() : router.post(route('canvases.versions.store', canvas.id))
                                         }
@@ -1277,7 +1277,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     <button
                         type="button"
                         onClick={toggleReviewMode}
-                        className="relative h-8 w-14 rounded-full bg-[#2563ff] p-1 transition focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2 focus-visible:outline-none"
+                        className="relative h-8 w-14 rounded-full bg-[#0F766E] p-1 transition focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none"
                         aria-label="Toggle browse and comment mode"
                     >
                         <span
@@ -1286,7 +1286,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                             }`}
                         />
                     </button>
-                    <span className={mode === 'comment' ? 'text-[#2563ff]' : 'text-[#6f6964]'}>Comment</span>
+                    <span className={mode === 'comment' ? 'text-[#0F766E]' : 'text-[#6f6964]'}>Comment</span>
                 </div>
 
                 <div className="flex min-w-0 items-center justify-end gap-2">
@@ -1339,7 +1339,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                             >
                                 <Button
                                     type="submit"
-                                    className="h-9 rounded-md bg-[#2563ff] px-3 text-sm font-medium text-white hover:bg-[#1a4bce]"
+                                    className="h-9 rounded-md bg-[#0F766E] px-3 text-sm font-medium text-white hover:bg-[#115E59]"
                                     disabled={reopenForm.processing}
                                 >
                                     Reopen review

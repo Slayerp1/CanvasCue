@@ -163,7 +163,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                 {isSidebarOpen && (
                     <Link
                         href={route('dashboard')}
-                        className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                        className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                     >
                         <img src="/canvascue-logo.svg" alt="CanvasCue" className="tw-1yg2r0y mt-1.5 h-[26px] w-auto outline-none select-none" />
                     </Link>
@@ -207,7 +207,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                 <button
                     type="button"
                     onClick={() => setCommandPaletteOpen(true)}
-                    className="hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words text-gray-700 transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-1 active:bg-gray-200"
+                    className="hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words text-gray-700 transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1 active:bg-gray-200"
                     title={!isSidebarOpen ? 'Search (⌘K)' : undefined}
                     aria-label="Search (⌘K)"
                 >
@@ -233,7 +233,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                 <DropdownMenuTrigger asChild>
                                     <button
                                         type="button"
-                                        className="grid size-6 place-items-center rounded-md text-gray-500 transition-colors hover:bg-white hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
+                                        className="grid size-6 place-items-center rounded-md text-gray-500 transition-colors hover:bg-white hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1"
                                         aria-label="Sort projects"
                                     >
                                         <ArrowUpDown className="size-3.5" />
@@ -245,28 +245,28 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                         className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium focus:bg-gray-100"
                                     >
                                         <span>By name</span>
-                                        {sortBy === 'name' && <span className="font-bold text-blue-600">✓</span>}
+                                        {sortBy === 'name' && <span className="font-bold text-teal-700">✓</span>}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         onSelect={() => setSortBy('visibility')}
                                         className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium focus:bg-gray-100"
                                     >
                                         <span>By visibility</span>
-                                        {sortBy === 'visibility' && <span className="font-bold text-blue-600">✓</span>}
+                                        {sortBy === 'visibility' && <span className="font-bold text-teal-700">✓</span>}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         onSelect={() => setSortBy('newest')}
                                         className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium focus:bg-gray-100"
                                     >
                                         <span>Newest first</span>
-                                        {sortBy === 'newest' && <span className="font-bold text-blue-600">✓</span>}
+                                        {sortBy === 'newest' && <span className="font-bold text-teal-700">✓</span>}
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         onSelect={() => setSortBy('oldest')}
                                         className="flex cursor-pointer items-center justify-between rounded px-2.5 py-1.5 text-xs font-medium focus:bg-gray-100"
                                     >
                                         <span>Oldest first</span>
-                                        {sortBy === 'oldest' && <span className="font-bold text-blue-600">✓</span>}
+                                        {sortBy === 'oldest' && <span className="font-bold text-teal-700">✓</span>}
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -283,7 +283,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     event.stopPropagation();
                                     setIsCreatingProjectInline(true);
                                 }}
-                                className="grid size-6 place-items-center rounded-md text-gray-500 transition-colors hover:bg-white hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                                className="grid size-6 place-items-center rounded-md text-gray-500 transition-colors hover:bg-white hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                                 aria-label="Create project"
                             >
                                 <Plus className="size-3.5" />
@@ -311,7 +311,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                         }}
                                         onBlur={handleInlineSubmit}
                                         disabled={isInlineSubmitting}
-                                        className="w-full rounded border border-[#2563ff] bg-white px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                        className="w-full rounded border border-[#0F766E] bg-white px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-[#0F766E]"
                                     />
                                 </div>
                             )}
@@ -351,7 +351,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                 <DropdownMenuTrigger asChild>
                                                     <button
                                                         type="button"
-                                                        className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
+                                                        className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1"
                                                         aria-label="More actions"
                                                     >
                                                         <svg
@@ -463,7 +463,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                                 onClick={() => {
                                                     router.visit(route('projects.show', project.id));
                                                 }}
-                                                className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
+                                                className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1"
                                                 aria-label="Add sub-project"
                                             >
                                                 <Plus className="size-3" />
@@ -506,10 +506,10 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                     <div className="mb-4">
                         <div className="flex items-center justify-between text-xs text-[#6f6964]">
                             <span>Local alpha</span>
-                            <span className="text-xs font-medium text-[#2563ff]">Phase 9+</span>
+                            <span className="text-xs font-medium text-[#0F766E]">Phase 9+</span>
                         </div>
                         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#dedbd8]">
-                            <div className="h-full w-[80%] rounded-full bg-[#2563ff]" />
+                            <div className="h-full w-[80%] rounded-full bg-[#0F766E]" />
                         </div>
                     </div>
                 )}
@@ -520,7 +520,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             <button
                                 type="button"
                                 aria-label="Open user menu"
-                                className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
+                                className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
                             >
                                 <Avatar className={`size-9 overflow-hidden rounded-full ${!auth.user.avatar && avatarColor(auth.user.name)}`}>
                                     <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
@@ -564,7 +564,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
             <div className="flex shrink-0 items-center justify-between border-b border-[#dedbd8] bg-[#f7f6f5] px-4 py-3 md:hidden">
                 <Link
                     href={route('dashboard')}
-                    className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                    className="flex items-center gap-2.5 overflow-hidden rounded focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                 >
                     <img src="/canvascue-logo.svg" alt="CanvasCue" className="mt-1 h-[22px] w-auto outline-none select-none" />
                 </Link>
@@ -617,7 +617,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             <button
                                 type="button"
                                 onClick={() => setCreateProjectOpen(false)}
-                                className="absolute top-[18px] right-4 z-10 text-gray-800 hover:text-gray-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
+                                className="absolute top-[18px] right-4 z-10 text-gray-800 hover:text-gray-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1"
                                 aria-label="Close dialog"
                             >
                                 <X className="size-4" />
@@ -650,7 +650,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                 <Button
                                     type="submit"
                                     disabled={projectForm.processing || !currentWorkspace}
-                                    className="bg-[#2563ff] text-white hover:bg-[#164ff0]"
+                                    className="bg-[#0F766E] text-white hover:bg-[#164ff0]"
                                 >
                                     {projectForm.processing ? 'Creating…' : 'Create project'}
                                 </Button>
@@ -672,7 +672,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                         <DialogClose asChild>
                             <button
                                 type="button"
-                                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1"
+                                className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1"
                             >
                                 Cancel
                             </button>
@@ -695,7 +695,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     });
                                 }
                             }}
-                            className="rounded-md bg-[#2563ff] px-4 py-2 text-sm font-medium text-white hover:bg-[#1d4ed8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="rounded-md bg-[#0F766E] px-4 py-2 text-sm font-medium text-white hover:bg-[#115E59] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isDeleting ? 'Deleting...' : 'Delete'}
                         </button>
@@ -737,7 +737,7 @@ function SidebarNavItem({
         <Link
             href={href}
             aria-label={label}
-            className={`hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-1 active:bg-gray-200 ${
+            className={`hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1 active:bg-gray-200 ${
                 active ? 'bg-gray-200 font-semibold text-gray-800' : 'text-gray-700'
             }`}
             title={!isSidebarOpen ? label : undefined}
@@ -745,12 +745,12 @@ function SidebarNavItem({
             <Icon className={`mr-3 size-[18px] shrink-0 ${active ? 'text-gray-800' : 'text-gray-500'}`} />
             {isSidebarOpen && <span>{label}</span>}
             {isSidebarOpen && badge > 0 && (
-                <span className="ml-auto rounded-full bg-[#2563ff] px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>
+                <span className="ml-auto rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>
             )}
             {!isSidebarOpen && badge > 0 && (
                 <span className="absolute top-2 right-2 flex size-2">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#2563ff] opacity-60" />
-                    <span className="relative inline-flex size-2 rounded-full bg-[#2563ff]" />
+                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#0F766E] opacity-60" />
+                    <span className="relative inline-flex size-2 rounded-full bg-[#0F766E]" />
                     <span className="sr-only">{badge} unread</span>
                 </span>
             )}

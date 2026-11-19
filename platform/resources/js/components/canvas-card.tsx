@@ -173,7 +173,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         <article className="flex h-full w-full flex-col justify-between pb-4">
             <div className="draggable-card-wrapper can-drag flex flex-1 flex-col" draggable="true">
                 <div
-                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2 ${isDropdownOpen ? 'ring-2 ring-[#2563ff] ring-offset-2' : ''}`}
+                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-2 ${isDropdownOpen ? 'ring-2 ring-[#0F766E] ring-offset-2' : ''}`}
                 >
                     {/* Inner Image Frame */}
                     <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">
@@ -193,20 +193,20 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                             </>
                         ) : canvas.extensionOnly ? (
                             <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
-                                <Puzzle className="mb-1 size-7 text-[#2563ff]" strokeWidth={1.5} aria-hidden="true" />
+                                <Puzzle className="mb-1 size-7 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
                                 <span className="text-[12px] font-medium text-slate-600 select-none">Reviewed with the browser extension</span>
-                                <span className="text-[11px] text-slate-400 select-none">{canvasDomain(canvas)}</span>
+                                <span className="text-[11px] text-slate-500 select-none">{canvasDomain(canvas)}</span>
                             </div>
                         ) : canvas.canvasType === 'pdf' ? (
                             <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-slate-500">
-                                <FileText className="mb-2 size-8 text-[#2563ff]" strokeWidth={1.5} aria-hidden="true" />
+                                <FileText className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
                                 <span className="text-[12px] font-medium text-slate-500 select-none">PDF document</span>
                             </div>
                         ) : (
                             <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
                                 <Globe className="mb-1 size-7 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
                                 <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">{canvasDomain(canvas)}</span>
-                                <span className="text-[11px] text-slate-400 select-none">Preview on its way</span>
+                                <span className="text-[11px] text-slate-500 select-none">Preview on its way</span>
                             </div>
                         )}
                     </div>
@@ -214,7 +214,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <span className="absolute right-4 bottom-4 z-20 flex flex-col">
-                                    <span className="mb-1.5 flex size-6 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-blue-500">
+                                    <span className="mb-1.5 flex size-6 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-teal-500">
                                         <UserRoundCheck size={15} strokeWidth={2} />
                                     </span>
                                 </span>
@@ -358,7 +358,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <h3 className="text-left text-sm font-medium text-gray-800">
                             <button
                                 type="button"
-                                className="hover:bg-gray-150 focus:bg-gray-150 active:bg-gray-150 max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                                className="hover:bg-gray-150 focus:bg-gray-150 active:bg-gray-150 max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out focus:outline-none focus-visible:ring-teal-600 focus-visible:ring-offset-2"
                                 onClick={() => onOpen?.(canvas)}
                                 title={displayedTitle}
                             >
@@ -374,7 +374,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <span
-                                            className="flex cursor-help items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                                            className="flex cursor-help items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
                                             role="img"
                                             tabIndex={0}
                                             aria-label={`${canvas.commentsCount} comments`}
@@ -398,7 +398,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         </div>
                                         <div className="flex items-center justify-between py-0.5">
                                             <span className="flex items-center gap-2">
-                                                <span className="size-2.5 rounded-full bg-blue-500" />
+                                                <span className="size-2.5 rounded-full bg-[#2563ff]" />
                                                 Active
                                             </span>
                                             <span className="text-gray-500">{canvas.statuses?.active ?? 0}</span>
@@ -446,7 +446,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     <div className="max-h-[calc(100dvh-80px)] overflow-y-auto p-6">
                         {isLoadingDetails ? (
                             <div className="flex h-48 items-center justify-center">
-                                <LoaderCircle className="size-6 animate-spin text-[#2563ff]" />
+                                <LoaderCircle className="size-6 animate-spin text-[#0F766E]" />
                             </div>
                         ) : (
                             <Tabs defaultValue="edit" className="mt-0">
@@ -475,7 +475,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             <Input
                                                 value={title}
                                                 onChange={(e) => setTitle(e.target.value)}
-                                                className="h-10 text-sm focus-visible:ring-[#2563ff]"
+                                                className="h-10 text-sm focus-visible:ring-[#0F766E]"
                                             />
                                         </div>
                                         <div hidden={isAssetCanvasType(canvas.canvasType)}>
@@ -553,7 +553,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     <button
                                                         type="button"
                                                         onClick={() => setOwnerId(member.id)}
-                                                        className="text-[12px] font-semibold text-[#2563ff] hover:underline"
+                                                        className="text-[12px] font-semibold text-[#0F766E] hover:underline"
                                                     >
                                                         Make owner
                                                     </button>
@@ -564,7 +564,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         {members.length <= 1 && (
                                             <p className="mt-6 rounded-lg bg-gray-50 py-4 text-center text-sm text-gray-500">
                                                 You do not have anyone on your team.{' '}
-                                                <a href="/settings/account" className="font-semibold text-[#2563ff] hover:underline">
+                                                <a href="/settings/account" className="font-semibold text-[#0F766E] hover:underline">
                                                     Invite people to join.
                                                 </a>
                                             </p>
@@ -581,7 +581,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     {/* Mock Notification Illustration Card */}
                                     <div className="flex max-w-sm items-center justify-between gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
                                         <div className="flex items-center gap-3">
-                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#2563ff] text-xs font-bold text-white">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-xs font-bold text-white">
                                                 1
                                             </div>
                                             <div className="space-y-1.5">
@@ -613,7 +613,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     value="all"
                                                     checked={notificationPreference === 'all'}
                                                     onChange={() => setNotificationPreference('all')}
-                                                    className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
+                                                    className="size-4 border-gray-300 text-[#0F766E] focus:ring-[#0F766E]"
                                                 />
                                                 <span className="text-sm text-gray-700">All activity and comments</span>
                                             </label>
@@ -624,7 +624,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     value="replies"
                                                     checked={notificationPreference === 'replies'}
                                                     onChange={() => setNotificationPreference('replies')}
-                                                    className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
+                                                    className="size-4 border-gray-300 text-[#0F766E] focus:ring-[#0F766E]"
                                                 />
                                                 <span className="text-sm text-gray-700">Only replies or activity on my comments</span>
                                             </label>
@@ -647,7 +647,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                 ownerId === initialOwnerId &&
                                                 notificationPreference === initialNotificationPreference)
                                         }
-                                        className="h-9 bg-[#2563ff] px-4 text-sm text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                                        className="h-9 bg-[#0F766E] px-4 text-sm text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                                     >
                                         {isSaving ? 'Saving...' : 'Save changes'}
                                     </Button>

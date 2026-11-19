@@ -58,7 +58,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 
     return (
         <li className="flex gap-4 px-6 py-4 transition-colors hover:bg-[#fbfaf9]">
-            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]">
+            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#ECFDF8] text-sm font-semibold text-[#0F766E]">
                 {activity.actor ? initials(activity.actor.name) : 'CC'}
             </div>
             <div className="min-w-0 flex-1">

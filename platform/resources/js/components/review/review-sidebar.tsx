@@ -335,7 +335,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                         value={search}
                                         onChange={(event) => setSearch(event.target.value)}
                                         placeholder={`Search ${threads.length} comments…`}
-                                        className="h-9 w-full rounded-md border border-[#e2e0dd] bg-white pr-2 pl-8 text-sm outline-none placeholder:text-[#9ca3af] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
+                                        className="h-9 w-full rounded-md border border-[#e2e0dd] bg-white pr-2 pl-8 text-sm outline-none placeholder:text-[#9ca3af] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
                                     />
                                 </label>
 
@@ -344,7 +344,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                         <span>Status</span>
                                         <button
                                             type="button"
-                                            className="text-[#2563ff] hover:underline"
+                                            className="text-[#0F766E] hover:underline"
                                             onClick={() => onStatusFilterChange(statusFilter.length === STATUS_ORDER.length ? [] : STATUS_ORDER)}
                                         >
                                             {statusFilter.length === STATUS_ORDER.length ? 'Clear' : 'Select all'}
@@ -401,7 +401,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                                 type="button"
                                                 variant="ghost"
                                                 size="sm"
-                                                className={cn('h-7 gap-1.5 px-2 text-[13px]', activeFilterCount > 0 && 'text-[#2563ff]')}
+                                                className={cn('h-7 gap-1.5 px-2 text-[13px]', activeFilterCount > 0 && 'text-[#0F766E]')}
                                             >
                                                 <Filter className="size-3.5" /> Filter
                                                 {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
@@ -509,7 +509,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                     type="checkbox"
                                     checked={currentPageOnly}
                                     onChange={(event) => setCurrentPageOnly(event.target.checked)}
-                                    className="size-4 accent-[#2563ff]"
+                                    className="size-4 accent-[#0F766E]"
                                 />
                                 Show comments on current page only
                             </label>
@@ -613,7 +613,7 @@ function ThreadCard({ thread, onSelect }: { thread: ReviewThread; onSelect: (id:
         <button
             type="button"
             onClick={() => onSelect(thread.id)}
-            className="flex w-full items-start gap-2.5 rounded-lg border border-[#ebe9e6] bg-white p-2.5 text-left shadow-xs transition-colors hover:border-[#d6d3cf] focus-visible:ring-2 focus-visible:ring-[#2563ff]/40 focus-visible:outline-none"
+            className="flex w-full items-start gap-2.5 rounded-lg border border-[#ebe9e6] bg-white p-2.5 text-left shadow-xs transition-colors hover:border-[#d6d3cf] focus-visible:ring-2 focus-visible:ring-[#0F766E]/40 focus-visible:outline-none"
         >
             <NumberBadge thread={thread} />
             <span className="min-w-0 flex-1">
@@ -844,7 +844,7 @@ function ThreadDetail({
                                 href={screenshotUrl(thread.id, guestToken)}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="mt-2 block overflow-hidden rounded border border-[#e2e0dd] bg-white focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-none"
+                                className="mt-2 block overflow-hidden rounded border border-[#e2e0dd] bg-white focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
                                 aria-label="Open screenshot of where this comment was left"
                             >
                                 <img
@@ -864,7 +864,7 @@ function ThreadDetail({
                                 {thread.labels.map((label) => (
                                     <span
                                         key={label}
-                                        className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[12px] text-blue-700"
+                                        className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[12px] text-teal-700"
                                     >
                                         {label}
                                         <button
@@ -890,7 +890,7 @@ function ThreadDetail({
                                         list={`labels-${thread.id}`}
                                         placeholder="+ Add label"
                                         aria-label="Add label"
-                                        className="h-6 w-24 rounded border border-transparent bg-transparent px-1 text-[12px] outline-none hover:border-[#e2e0dd] focus:border-[#2563ff]"
+                                        className="h-6 w-24 rounded border border-transparent bg-transparent px-1 text-[12px] outline-none hover:border-[#e2e0dd] focus:border-[#0F766E]"
                                     />
                                     <datalist id={`labels-${thread.id}`}>
                                         {availableLabels.map((label) => (
@@ -923,7 +923,7 @@ function ThreadDetail({
                     }}
                     rows={2}
                     placeholder="Add a reply…"
-                    className="w-full resize-none rounded-md border border-[#e2e0dd] px-2.5 py-2 text-[13px] outline-none focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
+                    className="w-full resize-none rounded-md border border-[#e2e0dd] px-2.5 py-2 text-[13px] outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
                 />
                 <MentionSuggestions
                     suggestions={mentionSuggestions}

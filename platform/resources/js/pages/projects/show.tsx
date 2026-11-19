@@ -71,7 +71,7 @@ function EmailReminderPreview({ projectName, canvasTitle, deadlineAt }: { projec
                 <p className="mb-0.5 text-[#4b4642]">Cheers,</p>
                 <p className="mb-4 text-[#4b4642]">Team CanvasCue</p>
                 <div className="flex items-center gap-2 border-t border-[#ece8e4] pt-4">
-                    <div className="flex size-6 items-center justify-center rounded-full bg-[#4f77ff] text-[10px] font-bold text-white">C</div>
+                    <div className="flex size-6 items-center justify-center rounded-full bg-[#0F766E] text-[10px] font-bold text-white">C</div>
                     <span className="text-[13px] font-medium text-[#111]">CanvasCue</span>
                 </div>
             </div>
@@ -674,7 +674,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         }
                                     }}
                                     autoFocus
-                                    className="rounded border border-[#2563ff] bg-white px-2 py-0.5 text-[22px] font-semibold text-[#111] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                    className="rounded border border-[#0F766E] bg-white px-2 py-0.5 text-[22px] font-semibold text-[#111] outline-none focus:ring-1 focus:ring-[#0F766E]"
                                 />
                             ) : (
                                 <h1
@@ -704,7 +704,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     }
                                 }}
                                 autoFocus
-                                className="mt-2 w-full max-w-2xl rounded border border-[#2563ff] bg-white px-2.5 py-1 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                className="mt-2 w-full max-w-2xl rounded border border-[#0F766E] bg-white px-2.5 py-1 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#0F766E]"
                             />
                         ) : (
                             <p
@@ -970,7 +970,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             <div>
                                 <label className="mb-1.5 block text-[13px] font-medium text-[#111]">Enter email addresses</label>
                                 <div className="relative flex gap-2">
-                                    <div className="flex min-h-[38px] flex-1 flex-wrap items-center gap-1.5 rounded-lg border border-[#dedbd8] bg-white px-2 py-1 focus-within:border-[#4f77ff] focus-within:ring-1 focus-within:ring-[#4f77ff]">
+                                    <div className="flex min-h-[38px] flex-1 flex-wrap items-center gap-1.5 rounded-lg border border-[#dedbd8] bg-white px-2 py-1 focus-within:border-[#0F766E] focus-within:ring-1 focus-within:ring-[#0F766E]">
                                         {selectedEmails.map((email, idx) => (
                                             <span
                                                 key={idx}
@@ -1016,7 +1016,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                             <button
                                                 type="button"
                                                 onClick={() => addEmail(shareEmailInput.trim())}
-                                                className="w-full bg-[#eef3ff] px-4 py-2.5 text-left text-[13px] text-[#111] transition-colors hover:bg-[#e4ebfc]"
+                                                className="w-full bg-[#ECFDF8] px-4 py-2.5 text-left text-[13px] text-[#111] transition-colors hover:bg-[#e4ebfc]"
                                             >
                                                 Add email "{shareEmailInput}"
                                             </button>
@@ -1030,7 +1030,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     <button
                                         type="button"
                                         onClick={() => setShowShareMessage(true)}
-                                        className="text-[13px] font-medium text-[#4f77ff] hover:underline"
+                                        className="text-[13px] font-medium text-[#0F766E] hover:underline"
                                     >
                                         Include a personal message
                                     </button>
@@ -1042,7 +1042,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         value={shareMessage}
                                         onChange={(e) => setShareMessage(e.target.value)}
                                         rows={3}
-                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:border-[#4f77ff] focus:ring-1 focus:ring-[#4f77ff] focus:outline-none"
+                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:border-[#0F766E] focus:ring-1 focus:ring-[#0F766E] focus:outline-none"
                                     />
                                 </div>
                             )}
@@ -1052,7 +1052,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     type="button"
                                     onClick={handleSendInvites}
                                     disabled={selectedEmails.length === 0}
-                                    className="rounded-lg bg-[#4f77ff] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#4f77ff]/90 disabled:opacity-50"
+                                    className="rounded-lg bg-[#0F766E] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#0F766E]/90 disabled:opacity-50"
                                 >
                                     Send invites
                                 </button>
@@ -1082,7 +1082,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             {shareAccess === 'Anyone with a link' && (
                                 <div className="mt-5">
                                     <h4 className="text-[13px] font-medium text-[#111]">Want to make this more secure?</h4>
-                                    <button type="button" className="mt-0.5 text-[13px] text-[#4f77ff] hover:underline">
+                                    <button type="button" className="mt-0.5 text-[13px] text-[#0F766E] hover:underline">
                                         Set up secure password <ChevronRight className="inline-block size-3.5" />
                                     </button>
                                 </div>
@@ -1237,7 +1237,7 @@ function NewCanvasModal({ open, onClose, projectId, projectName }: NewCanvasModa
                             placeholder="https://example.com"
                             value={data.source_url}
                             onChange={(e) => setData('source_url', e.target.value)}
-                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                             required
                             autoFocus
                         />
@@ -1254,7 +1254,7 @@ function NewCanvasModal({ open, onClose, projectId, projectName }: NewCanvasModa
                             placeholder="My canvas"
                             value={data.title}
                             onChange={(e) => setData('title', e.target.value)}
-                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                         />
                         {errors.title && <p className="mt-1.5 text-[12px] text-red-600">{errors.title}</p>}
                     </div>

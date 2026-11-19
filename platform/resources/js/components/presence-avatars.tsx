@@ -7,7 +7,7 @@ export type PresenceMember = {
 };
 
 const MAX_VISIBLE = 3;
-const PALETTE = ['#2563ff', '#087f5b', '#b45309', '#7c3aed', '#be185d', '#0e7490'];
+const PALETTE = ['#0F766E', '#087f5b', '#b45309', '#7c3aed', '#be185d', '#0e7490'];
 
 export function initials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -57,7 +57,7 @@ export function PresenceAvatars({ members }: { members: PresenceMember[] }) {
                             <TooltipTrigger asChild>
                                 <Avatar
                                     tabIndex={0}
-                                    className="size-8 rounded-full ring-2 ring-white focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                                    className="size-8 rounded-full ring-2 ring-white focus-visible:ring-[#0F766E] focus-visible:outline-none"
                                 >
                                     <AvatarFallback
                                         className="rounded-full text-xs font-semibold text-white"
@@ -75,7 +75,7 @@ export function PresenceAvatars({ members }: { members: PresenceMember[] }) {
                             <TooltipTrigger asChild>
                                 <span
                                     tabIndex={0}
-                                    className="grid size-8 place-items-center rounded-full bg-gray-100 text-xs font-semibold text-gray-600 ring-2 ring-white focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                                    className="grid size-8 place-items-center rounded-full bg-gray-100 text-xs font-semibold text-gray-600 ring-2 ring-white focus-visible:ring-[#0F766E] focus-visible:outline-none"
                                 >
                                     +{overflow}
                                 </span>

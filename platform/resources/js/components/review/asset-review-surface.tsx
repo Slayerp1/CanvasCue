@@ -300,7 +300,7 @@ function AnnotatedPage({
             {draft && (draft.route.path ?? IMAGE_PAGE_PATH) === path && (
                 <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute z-20 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#2563ff] ring-4 ring-white"
+                    className="pointer-events-none absolute z-20 size-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0F766E] ring-4 ring-white"
                     style={{ left: `${draft.normalized.x * 100}%`, top: `${draft.normalized.y * 100}%` }}
                 />
             )}

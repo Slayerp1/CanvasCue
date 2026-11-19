@@ -163,7 +163,7 @@ export default function Account({ assetDownloadsEnabled = true, members = [], in
                                             <Button
                                                 type="submit"
                                                 disabled={invitationForm.processing}
-                                                className="h-9 bg-[#2563ff] px-5 text-[13px] font-semibold text-white hover:bg-[#164ff0]"
+                                                className="h-9 bg-[#0F766E] px-5 text-[13px] font-semibold text-white hover:bg-[#164ff0]"
                                             >
                                                 {invitationForm.processing ? 'Sending…' : 'Send invitation'}
                                             </Button>
@@ -263,7 +263,7 @@ export default function Account({ assetDownloadsEnabled = true, members = [], in
                             disabled={processing || !isDirty}
                             className={
                                 isDirty
-                                    ? 'h-9 bg-[#2563ff] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
+                                    ? 'h-9 bg-[#0F766E] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
                                     : 'h-9 cursor-not-allowed border border-gray-200 bg-gray-100 px-5 text-[13px] font-medium text-gray-400'
                             }
                         >

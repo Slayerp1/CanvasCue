@@ -55,7 +55,7 @@ export default function Welcome() {
             <div className="min-h-screen bg-[#fbfaf8] text-[#191816] dark:bg-[#0f0f0e] dark:text-[#ededec]">
                 <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-5 sm:px-6">
                     <Link href={route('home')} className="flex items-center gap-2 font-semibold">
-                        <span className="grid size-8 place-items-center rounded-md bg-[#2563ff] text-white">
+                        <span className="grid size-8 place-items-center rounded-md bg-[#0F766E] text-white">
                             <AppLogoIcon className="size-5 fill-current" />
                         </span>
                         CanvasCue
@@ -104,7 +104,7 @@ export default function Welcome() {
                             <div className="mt-8 flex flex-wrap items-center gap-3">
                                 <Link
                                     href={primaryHref}
-                                    className="rounded-md bg-[#2563ff] px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-[#1a4bce]"
+                                    className="rounded-md bg-[#0F766E] px-5 py-2.5 text-sm font-medium text-white shadow-sm hover:bg-[#115E59]"
                                 >
                                     {primaryLabel}
                                 </Link>
@@ -129,7 +129,7 @@ export default function Welcome() {
                                 {STEPS.map((step, index) => (
                                     <li key={step.title} className="rounded-xl border border-[#ebe8e2] p-5 dark:border-[#2a2a28]">
                                         <div className="flex items-center gap-3">
-                                            <span className="grid size-8 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff] dark:bg-[#1a2340]">
+                                            <span className="grid size-8 place-items-center rounded-full bg-[#ECFDF8] text-sm font-semibold text-[#0F766E] dark:bg-[#1a2340]">
                                                 {index + 1}
                                             </span>
                                             <step.icon className="size-4 text-[#55524d] dark:text-[#a1a09a]" aria-hidden="true" />
@@ -180,7 +180,7 @@ function ReviewIllustration() {
                     <span className="size-2.5 rounded-full bg-[#febc2e]" />
                     <span className="size-2.5 rounded-full bg-[#28c840]" />
                     <span className="ml-3 h-5 flex-1 rounded bg-[#f4f2ee] dark:bg-[#232321]" />
-                    <span className="rounded bg-[#2563ff] px-2 py-0.5 text-[11px] font-medium text-white">Comment</span>
+                    <span className="rounded bg-[#0F766E] px-2 py-0.5 text-[11px] font-medium text-white">Comment</span>
                 </div>
                 <div className="relative grid gap-4 p-6">
                     <div className="h-4 w-2/5 rounded bg-[#ebe8e2] dark:bg-[#2a2a28]" />
@@ -193,7 +193,7 @@ function ReviewIllustration() {
                     </div>
                     <div className="h-9 w-32 rounded-md bg-[#191816] dark:bg-[#ededec]" />
 
-                    <span className="absolute top-[30%] left-[72%] grid size-7 place-items-center rounded-full rounded-bl-none bg-[#2563ff] text-xs font-bold text-white shadow-md">
+                    <span className="absolute top-[30%] left-[72%] grid size-7 place-items-center rounded-full rounded-bl-none bg-[#0F766E] text-xs font-bold text-white shadow-md">
                         1
                     </span>
                     <span className="absolute top-[50%] left-[52%] grid size-7 place-items-center rounded-full rounded-bl-none bg-[#10b981] text-xs font-bold text-white shadow-md">
@@ -204,9 +204,9 @@ function ReviewIllustration() {
 
             <div className="absolute -bottom-6 left-4 w-64 rounded-xl border border-[#e4e1db] bg-white p-3 shadow-lg sm:-left-6 dark:border-[#2a2a28] dark:bg-[#1b1b1a]">
                 <div className="flex items-center gap-2 text-xs">
-                    <MessageSquare className="size-3.5 text-[#2563ff]" />
+                    <MessageSquare className="size-3.5 text-[#0F766E]" />
                     <span className="font-medium">Client reviewer</span>
-                    <span className="ml-auto rounded-full bg-[#eef3ff] px-1.5 py-0.5 text-[10px] font-medium text-[#2563ff] dark:bg-[#1a2340]">
+                    <span className="ml-auto rounded-full bg-[#ECFDF8] px-1.5 py-0.5 text-[10px] font-medium text-[#0F766E] dark:bg-[#1a2340]">
                         In review
                     </span>
                 </div>

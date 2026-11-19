@@ -24,7 +24,7 @@ export default function NotificationsPage() {
                             {hasUnread && (
                                 <>
                                     {' '}
-                                    · <span className="font-medium text-[#2563ff]">{unreadNotificationCount} unread</span>
+                                    · <span className="font-medium text-[#0F766E]">{unreadNotificationCount} unread</span>
                                 </>
                             )}
                         </p>
@@ -34,9 +34,9 @@ export default function NotificationsPage() {
                         <button
                             type="button"
                             onClick={() => router.post(route('notifications.read-all'), {}, { preserveScroll: true })}
-                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-medium text-[#111] transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-[13px] font-medium text-[#111] transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                         >
-                            <CheckCheck className="size-4 text-[#2563ff]" />
+                            <CheckCheck className="size-4 text-[#0F766E]" />
                             Mark all read
                         </button>
                     )}
@@ -78,11 +78,11 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
     return (
         <li className={`flex gap-4 px-6 py-5 transition-colors ${notification.isRead ? 'bg-white' : 'bg-[#f5f8ff]'}`}>
             {/* Unread indicator */}
-            {!notification.isRead && <span className="mt-3 size-2 shrink-0 rounded-full bg-[#2563ff]" aria-hidden="true" />}
+            {!notification.isRead && <span className="mt-3 size-2 shrink-0 rounded-full bg-[#0F766E]" aria-hidden="true" />}
             {notification.isRead && <span className="mt-3 size-2 shrink-0" aria-hidden="true" />}
 
             <div
-                className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]"
+                className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#ECFDF8] text-sm font-semibold text-[#0F766E]"
                 aria-hidden="true"
             >
                 {notification.actorName ? initials(notification.actorName) : 'CC'}
@@ -99,7 +99,7 @@ function NotificationRow({ notification }: { notification: AppNotification }) {
                     {reviewHref && (
                         <Link
                             href={reviewHref}
-                            className="rounded-full bg-[#eef3ff] px-3 py-1 text-[12px] font-medium text-[#2563ff] transition-colors hover:bg-[#dde8ff]"
+                            className="rounded-full bg-[#ECFDF8] px-3 py-1 text-[12px] font-medium text-[#0F766E] transition-colors hover:bg-[#dde8ff]"
                         >
                             Open thread
                         </Link>

@@ -9,7 +9,7 @@ type NextSteps = { summary: string; reviewers: Reviewer[]; suggestions: Suggesti
 
 const STATUS_STYLE: Record<string, { label: string; className: string }> = {
     invited: { label: 'Invited', className: 'bg-[#f1f0ee] text-[#6b6661]' },
-    opened: { label: 'Opened', className: 'bg-[#eef3ff] text-[#1d4ed8]' },
+    opened: { label: 'Opened', className: 'bg-[#ECFDF8] text-[#115E59]' },
     commented: { label: 'Commented', className: 'bg-[#fff7ed] text-[#b45309]' },
     approved: { label: 'Approved', className: 'bg-[#ecfdf5] text-[#047857]' },
     changes_requested: { label: 'Changes requested', className: 'bg-[#fef2f2] text-[#b91c1c]' },

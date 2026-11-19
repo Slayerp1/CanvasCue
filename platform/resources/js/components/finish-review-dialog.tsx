@@ -87,7 +87,7 @@ export function FinishReviewDialog({ open, onOpenChange, finishUrl, canvasVersio
                                 <label
                                     key={outcome.value}
                                     className={cn(
-                                        'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-[#2563ff]/40',
+                                        'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors focus-within:ring-2 focus-within:ring-[#0F766E]/40',
                                         selected
                                             ? outcome.value === 'approved'
                                                 ? 'border-[#087f5b] bg-[#ecfdf5]'
@@ -101,7 +101,7 @@ export function FinishReviewDialog({ open, onOpenChange, finishUrl, canvasVersio
                                         value={outcome.value}
                                         checked={selected}
                                         onChange={() => form.setData('decision', outcome.value)}
-                                        className="mt-0.5 accent-[#2563ff]"
+                                        className="mt-0.5 accent-[#0F766E]"
                                     />
                                     <span className="grid gap-0.5">
                                         <span className="text-sm font-medium text-[#111]">{outcome.label}</span>
@@ -129,7 +129,7 @@ export function FinishReviewDialog({ open, onOpenChange, finishUrl, canvasVersio
                             rows={4}
                             onChange={(event) => form.setData('note', event.target.value)}
                             placeholder={isApproval ? 'Anything the team should know?' : 'What needs to change before approval?'}
-                            className="w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm text-[#111] outline-none placeholder:text-[#9ca3af] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
+                            className="w-full resize-none rounded-md border border-gray-200 px-3 py-2 text-sm text-[#111] outline-none placeholder:text-[#9ca3af] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
                         />
                         <InputError message={form.errors.note} />
                         <InputError message={form.errors.canvas_version_id} />

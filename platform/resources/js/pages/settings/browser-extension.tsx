@@ -86,7 +86,7 @@ export default function BrowserExtension({ connections, appUrl }: { connections:
                     </ol>
 
                     <div className="space-y-3">
-                        <Button type="button" onClick={createCode} disabled={busy} className="bg-[#2563ff] hover:bg-[#1a4bce]">
+                        <Button type="button" onClick={createCode} disabled={busy} className="bg-[#0F766E] hover:bg-[#115E59]">
                             Create connection code
                         </Button>
                         {code && (

@@ -156,7 +156,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                     setErrors({});
                                 }}
                                 className={`rounded-md px-3 py-1 text-[13px] font-medium transition-colors ${
-                                    kind === value ? 'bg-[#2563ff] text-white' : 'text-[#6b6661] hover:text-[#242424]'
+                                    kind === value ? 'bg-[#0F766E] text-white' : 'text-[#6b6661] hover:text-[#242424]'
                                 }`}
                             >
                                 {label}
@@ -171,7 +171,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                         </Label>
                         <label
                             htmlFor="nc-file"
-                            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#a8b1db] bg-white px-4 py-6 text-center text-[13px] text-[#6b6661] focus-within:ring-2 focus-within:ring-[#2563ff]/30 hover:border-[#2563ff]"
+                            className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#9FCFC8] bg-white px-4 py-6 text-center text-[13px] text-[#6b6661] focus-within:ring-2 focus-within:ring-[#0F766E]/30 hover:border-[#0F766E]"
                         >
                             <span className="font-medium text-[#242424]">{uploadForm.data.file ? uploadForm.data.file.name : 'Choose a file'}</span>
                             <span className="mt-1 text-[12px]">PNG, JPEG, GIF, WebP or PDF · up to 25 MB</span>
@@ -199,7 +199,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                             value={uploadForm.data.title}
                             onChange={(e) => uploadForm.setData('title', e.target.value)}
                             placeholder="Uses the file name if left empty"
-                            className="w-full rounded-lg border border-[#a8b1db] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                            className="w-full rounded-lg border border-[#9FCFC8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                         />
                         {(errors.file || uploadForm.errors.file || uploadForm.errors.title) && (
                             <p role="alert" className="mt-2 text-[12px] text-red-600">
@@ -217,7 +217,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                         <button
                             type="submit"
                             disabled={preparing || uploadForm.processing || !uploadForm.data.file}
-                            className="mt-4 h-10 w-full rounded-lg bg-[#2563ff] text-[14px] font-medium text-white hover:bg-[#1a4bce] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="mt-4 h-10 w-full rounded-lg bg-[#0F766E] text-[14px] font-medium text-white hover:bg-[#115E59] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {preparing ? 'Preparing preview…' : uploadForm.processing ? 'Uploading…' : 'Create canvas'}
                         </button>
@@ -238,14 +238,14 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                         setData('source_url', e.target.value);
                                         if (errors.source_url) setErrors((prev) => ({ ...prev, source_url: '' }));
                                     }}
-                                    className={`w-full rounded-lg border ${errors.source_url ? 'border-red-500' : 'border-[#a8b1db]'} bg-white py-3 pr-12 pl-3.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none`}
+                                    className={`w-full rounded-lg border ${errors.source_url ? 'border-red-500' : 'border-[#9FCFC8]'} bg-white py-3 pr-12 pl-3.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none`}
                                     required
                                     autoFocus
                                 />
                                 <button
                                     type="submit"
                                     disabled={processing || !data.source_url.trim()}
-                                    className={`absolute top-1/2 right-2 -translate-y-1/2 p-1 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${data.source_url.trim() ? 'text-[#2563ff] hover:text-[#2563ff]/80 focus:text-[#2563ff]' : 'text-[#a8b1db]'}`}
+                                    className={`absolute top-1/2 right-2 -translate-y-1/2 p-1 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${data.source_url.trim() ? 'text-[#0F766E] hover:text-[#0F766E]/80 focus:text-[#0F766E]' : 'text-[#9FCFC8]'}`}
                                 >
                                     <svg
                                         xmlns="http://www.w3.org/2000/svg"

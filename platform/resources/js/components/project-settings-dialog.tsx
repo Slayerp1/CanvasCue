@@ -328,7 +328,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                 <div className="p-6">
                     <div className="mx-auto max-w-md rounded-lg border border-gray-100 bg-white p-6 shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
                         <div className="flex items-center gap-2">
-                            <div className="flex size-8 items-center justify-center rounded-md bg-blue-600 font-bold text-white">C</div>
+                            <div className="flex size-8 items-center justify-center rounded-md bg-teal-700 font-bold text-white">C</div>
                             <span className="font-semibold text-gray-900">CanvasCue</span>
                         </div>
                         <h2 className="mt-6 text-lg font-semibold text-gray-900">Reminder to review {canvasTitle}</h2>
@@ -343,7 +343,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                             The deadline for providing feedback is <strong>{previewDateStr}</strong>.
                         </p>
                         <div className="mt-6">
-                            <span className="inline-block rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white">Open Canvas</span>
+                            <span className="inline-block rounded-md bg-teal-700 px-4 py-2 text-sm font-medium text-white">Open Canvas</span>
                         </div>
                     </div>
                 </div>
@@ -427,7 +427,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                         type="text"
                                         value={updateForm.data.name}
                                         onChange={(e) => updateForm.setData('name', e.target.value)}
-                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                                         required
                                     />
                                 </div>
@@ -441,7 +441,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                         value={updateForm.data.description}
                                         onChange={(e) => updateForm.setData('description', e.target.value)}
                                         rows={4}
-                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
+                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                                     />
                                 </div>
 
@@ -553,7 +553,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                         value={deadlineDate}
                                                         onChange={(e) => setDeadlineDate(e.target.value)}
                                                         min={getTodayDateString()}
-                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
+                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                                                         required
                                                     />
                                                     <Calendar className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8c8782]" />
@@ -563,7 +563,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                         type="time"
                                                         value={deadlineTime}
                                                         onChange={(e) => setDeadlineTime(e.target.value)}
-                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#4f77ff] focus:ring-2 focus:ring-[#4f77ff]/20 focus:outline-none"
+                                                        className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                                                         required
                                                     />
                                                     <Clock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8c8782]" />
@@ -614,7 +614,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                             {canvases.find((c) => c.id === selectedCanvasIdForDeadline)?.feedbackDeadlineAt ? (
                                                 <div className="space-y-2">
                                                     {canvasReminders.length > 0 && (
-                                                        <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-600">
+                                                        <div className="flex items-center gap-2 rounded-lg bg-teal-50 px-3.5 py-2.5 text-[13px] text-teal-700">
                                                             <svg className="size-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                                                 <path
                                                                     fillRule="evenodd"
@@ -635,7 +635,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                             setShowRemindersSubView(true);
                                                             setRemindersTab('queue');
                                                         }}
-                                                        className="inline-flex items-center gap-1 text-[13px] font-medium text-[#4f77ff] hover:underline focus:outline-none"
+                                                        className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0F766E] hover:underline focus:outline-none"
                                                     >
                                                         {canvasReminders.length > 0 ? 'View reminders' : 'Schedule reminders'}
                                                         <ChevronRight className="size-3.5" />
@@ -658,7 +658,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                     onClick={() => setRemindersTab('new')}
                                                     className={`w-1/2 border-b-2 px-1 py-4 text-center text-sm font-medium focus:outline-none ${
                                                         remindersTab === 'new'
-                                                            ? 'border-blue-500 text-blue-600'
+                                                            ? 'border-teal-500 text-teal-700'
                                                             : 'border-gray-200 text-gray-600 hover:border-gray-300 hover:text-gray-700'
                                                     }`}
                                                 >
@@ -669,7 +669,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                     onClick={() => setRemindersTab('queue')}
                                                     className={`flex w-1/2 items-center justify-center border-b-2 px-1 py-4 text-center text-sm font-medium focus:outline-none ${
                                                         remindersTab === 'queue'
-                                                            ? 'border-blue-500 text-blue-600'
+                                                            ? 'border-teal-500 text-teal-700'
                                                             : 'border-gray-200 text-gray-600 hover:border-gray-300 hover:text-gray-700'
                                                     }`}
                                                 >
@@ -713,17 +713,17 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                         <span className="mb-2 block text-left font-sans text-sm font-medium text-gray-600">
                                                             Enter emails to send reminders to:
                                                         </span>
-                                                        <div className="flex min-h-[38px] flex-wrap gap-1.5 rounded-lg border border-[#dedbd8] bg-white p-2 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                                                        <div className="flex min-h-[38px] flex-wrap gap-1.5 rounded-lg border border-[#dedbd8] bg-white p-2 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20">
                                                             {reminderEmails.map((email) => (
                                                                 <span
                                                                     key={email}
-                                                                    className="inline-flex items-center gap-1 rounded border border-blue-100 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 select-none"
+                                                                    className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-2 py-1 text-xs font-medium text-teal-700 select-none"
                                                                 >
                                                                     {email}
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setReminderEmails(reminderEmails.filter((e) => e !== email))}
-                                                                        className="text-blue-500 hover:text-blue-700 focus:outline-none"
+                                                                        className="text-teal-700 hover:text-teal-800 focus:outline-none"
                                                                     >
                                                                         <X className="size-3" />
                                                                     </button>
@@ -768,7 +768,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                     if (!e.target.value) e.target.type = 'text';
                                                                 }}
                                                                 min={getTodayDateString()}
-                                                                className="w-full rounded-lg border border-[#dedbd8] bg-white py-2.5 pr-10 pl-3 text-sm text-[#111] focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                                                className="w-full rounded-lg border border-[#dedbd8] bg-white py-2.5 pr-10 pl-3 text-sm text-[#111] focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                                                             />
                                                             <Calendar className="pointer-events-none absolute top-3.5 right-3 size-4 text-gray-400" />
                                                         </div>
@@ -787,7 +787,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                 onBlur={(e) => {
                                                                     if (!e.target.value) e.target.type = 'text';
                                                                 }}
-                                                                className="w-full rounded-lg border border-[#dedbd8] bg-white py-2.5 pr-10 pl-3 text-sm text-[#111] focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                                                className="w-full rounded-lg border border-[#dedbd8] bg-white py-2.5 pr-10 pl-3 text-sm text-[#111] focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                                                             />
                                                             <Clock className="pointer-events-none absolute top-3.5 right-3 size-4 text-gray-400" />
                                                         </div>
@@ -798,7 +798,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                             <button
                                                                 type="button"
                                                                 onClick={handleAddReminderDate}
-                                                                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#2563ff] hover:text-[#164ff0]"
+                                                                className="inline-flex items-center gap-1 text-[13px] font-medium text-[#0F766E] hover:text-[#164ff0]"
                                                             >
                                                                 + Add reminder date
                                                             </button>
@@ -809,7 +809,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                 {reminderDatesList.map((dStr) => (
                                                                     <span
                                                                         key={dStr}
-                                                                        className="flex inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-sm text-blue-600"
+                                                                        className="flex inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-sm text-teal-700"
                                                                     >
                                                                         <span>{formatReminderDateTime(dStr)}</span>
                                                                         <button

@@ -395,7 +395,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <div className="flex gap-2">
                         <Input
                             placeholder="name@company.com"
-                            className="flex-1 rounded-md border-gray-300 focus-visible:ring-1 focus-visible:ring-blue-500"
+                            className="flex-1 rounded-md border-gray-300 focus-visible:ring-1 focus-visible:ring-teal-500"
                             value={inviteData.email}
                             onChange={(e) => setInviteData('email', e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && sendInvites()}
@@ -414,14 +414,14 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 {!showPersonalMessage ? (
                     <button
                         onClick={() => setShowPersonalMessage(true)}
-                        className="w-fit text-left text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                        className="w-fit text-left text-[13px] font-medium text-teal-700 hover:text-teal-700"
                     >
                         Include a personal message
                     </button>
                 ) : (
                     <Textarea
                         placeholder="Add a personal message..."
-                        className="min-h-[80px] rounded-md border-gray-300 text-sm focus-visible:ring-1 focus-visible:ring-blue-500"
+                        className="min-h-[80px] rounded-md border-gray-300 text-sm focus-visible:ring-1 focus-visible:ring-teal-500"
                         value={inviteData.message}
                         onChange={(e) => setInviteData('message', e.target.value)}
                     />
@@ -514,7 +514,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <p className="text-[13px] font-medium text-[#1a1a1a]">Want to make this more secure?</p>
                     <button
                         onClick={() => setView('password')}
-                        className="mt-0.5 inline-flex items-center text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                        className="mt-0.5 inline-flex items-center text-[13px] font-medium text-teal-700 hover:text-teal-700"
                     >
                         <span>Set up a password for this canvas</span>
                         <ChevronRight className="ml-0.5 h-4 w-4" />
@@ -549,7 +549,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 <div className="mt-4">
                     <button
                         onClick={() => setView('deadline')}
-                        className="inline-flex items-center text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                        className="inline-flex items-center text-[13px] font-medium text-teal-700 hover:text-teal-700"
                     >
                         <span>Schedule reminders or edit deadline</span>
                         <ChevronRight className="ml-0.5 h-4 w-4" />
@@ -591,7 +591,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             onBlur={(e) => {
                                 if (!e.target.value) e.target.type = 'text';
                             }}
-                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                         />
                         <CalendarIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
@@ -610,7 +610,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             onBlur={(e) => {
                                 if (!e.target.value) e.target.type = 'text';
                             }}
-                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                         />
                         <Clock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
@@ -647,7 +647,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 {canvas.feedbackDeadlineAt ? (
                     <div className="space-y-3">
                         {reminders.length > 0 && (
-                            <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-600">
+                            <div className="flex items-center gap-2 rounded-lg bg-teal-50 px-3.5 py-2.5 text-[13px] text-teal-700">
                                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                     <path
                                         fillRule="evenodd"
@@ -666,7 +666,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                 setView('reminders');
                                 setReminderTab(reminders.length > 0 ? 'queue' : 'new');
                             }}
-                            className="inline-flex items-center gap-1 text-[13px] font-medium text-blue-500 hover:underline"
+                            className="inline-flex items-center gap-1 text-[13px] font-medium text-teal-700 hover:underline"
                         >
                             <span>{reminders.length > 0 ? 'View reminders' : 'Schedule reminders'}</span>
                             <ChevronRight className="h-4 w-4" />
@@ -741,17 +741,17 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         <div className="flex gap-6">
                             <div className="flex-1">
                                 <label className="mb-2 block text-[13px] font-medium text-[#1a1a1a]">Enter emails to send reminders to:</label>
-                                <div className="flex min-h-[38px] flex-wrap gap-1.5 rounded-lg border border-gray-300 bg-white p-2 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                                <div className="flex min-h-[38px] flex-wrap gap-1.5 rounded-lg border border-gray-300 bg-white p-2 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20">
                                     {reminderEmails.map((email) => (
                                         <span
                                             key={email}
-                                            className="inline-flex items-center gap-1 rounded border border-blue-100 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 select-none"
+                                            className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-2 py-1 text-xs font-medium text-teal-700 select-none"
                                         >
                                             {email}
                                             <button
                                                 type="button"
                                                 onClick={() => setReminderEmails(reminderEmails.filter((e) => e !== email))}
-                                                className="text-blue-500 hover:text-blue-700 focus:outline-none"
+                                                className="text-teal-700 hover:text-teal-800 focus:outline-none"
                                             >
                                                 <X className="size-3" />
                                             </button>
@@ -794,7 +794,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             onBlur={(e) => {
                                                 if (!e.target.value) e.target.type = 'text';
                                             }}
-                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                                         />
                                         <CalendarIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                                     </div>
@@ -813,7 +813,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             onBlur={(e) => {
                                                 if (!e.target.value) e.target.type = 'text';
                                             }}
-                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                                         />
                                         <Clock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                                     </div>
@@ -823,7 +823,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             <button
                                                 type="button"
                                                 onClick={handleAddReminderDate}
-                                                className="inline-flex w-fit items-center gap-1 text-left text-[13px] font-medium text-[#2563ff] hover:text-[#164ff0]"
+                                                className="inline-flex w-fit items-center gap-1 text-left text-[13px] font-medium text-[#0F766E] hover:text-[#164ff0]"
                                             >
                                                 Add reminder date
                                             </button>
@@ -838,13 +838,13 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                 {reminderDatesList.map((dStr) => (
                                                     <span
                                                         key={dStr}
-                                                        className="mr-1 mb-1 inline-block rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-sm text-blue-600"
+                                                        className="mr-1 mb-1 inline-block rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-sm text-teal-700"
                                                     >
                                                         <span>{formatReminderDateTime(dStr)}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => setReminderDatesList(reminderDatesList.filter((d) => d !== dStr))}
-                                                            className="ml-2 shrink-0 text-blue-500 hover:text-blue-700 focus:outline-none"
+                                                            className="ml-2 shrink-0 text-teal-700 hover:text-teal-800 focus:outline-none"
                                                         >
                                                             <X className="size-4" />
                                                         </button>
@@ -1007,7 +1007,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <Input
                         type="password"
                         placeholder="••••••••"
-                        className="h-10 rounded-md border-gray-300 text-[14px] focus-visible:ring-1 focus-visible:ring-blue-500"
+                        className="h-10 rounded-md border-gray-300 text-[14px] focus-visible:ring-1 focus-visible:ring-teal-500"
                     />
                 </div>
                 <div className="mt-4">

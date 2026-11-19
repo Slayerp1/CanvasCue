@@ -38,7 +38,7 @@
     .toolbar .title { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #d6d3d1; }
     button { font: inherit; cursor: pointer; border: 0; border-radius: 999px; padding: 6px 12px; }
     button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 2px solid #93b4ff; outline-offset: 2px; }
-    .mode { background: #2563ff; color: #fff; font-weight: 600; }
+    .mode { background: #0F766E; color: #fff; font-weight: 600; }
     .mode[aria-pressed="false"] { background: #3a3a3a; }
     .ghost { background: transparent; color: #d6d3d1; padding: 6px 8px; }
     .toolbar a { color: #d6d3d1; text-decoration: underline; }
@@ -50,14 +50,14 @@
       border: 1px solid #e7e5e2; box-shadow: 0 12px 40px rgba(0,0,0,.18); }
     .card p { margin: 0 0 8px; white-space: pre-wrap; word-break: break-word; }
     .card .meta { color: #6b6661; font-size: 12px; margin-bottom: 6px; }
-    .card a { color: #2563ff; }
+    .card a { color: #0F766E; }
     textarea { width: 100%; min-height: 84px; resize: vertical; padding: 8px; border: 1px solid #c9c5c0; border-radius: 8px; color: #242424; background: #fff; }
     .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
-    .send { background: #2563ff; color: #fff; font-weight: 600; }
+    .send { background: #0F766E; color: #fff; font-weight: 600; }
     .send:disabled { opacity: .5; cursor: not-allowed; }
     .cancel { background: #f3f2f0; color: #242424; }
     label.team { display: flex; gap: 6px; align-items: center; color: #6b6661; font-size: 12px; }
-    .draft-dot { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #2563ff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
+    .draft-dot { position: fixed; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #0F766E; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
     .toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); padding: 8px 12px; border-radius: 8px; background: #1f1f1f; color: #fff; }
     .error { color: #b42318; font-size: 12px; margin-top: 6px; }
     .comments { max-height: 220px; overflow: auto; margin: 0 -4px 8px; padding: 0 4px; }

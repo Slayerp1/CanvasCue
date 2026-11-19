@@ -101,18 +101,18 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                                             type="button"
                                             onClick={() => setSelectedProjectId(project.id)}
                                             className={`w-full rounded px-4 py-2.5 text-left text-[14px] font-medium transition-colors duration-200 ${
-                                                selectedProjectId === project.id ? 'bg-[#ebf0ff] text-blue-600' : 'text-[#4b4642] hover:bg-gray-100'
+                                                selectedProjectId === project.id ? 'bg-[#ebf0ff] text-teal-700' : 'text-[#4b4642] hover:bg-gray-100'
                                             }`}
                                         >
                                             <span className="mr-3 ml-5 flex max-w-[92%] items-center">
                                                 {selectedProjectId === project.id ? (
-                                                    <FolderOpen className="mt-0.5 mr-3 size-[18px] text-blue-600" />
+                                                    <FolderOpen className="mt-0.5 mr-3 size-[18px] text-teal-700" />
                                                 ) : (
                                                     <Folder className="mr-3 size-[18px] text-[#86837f]" />
                                                 )}
                                                 <span className="mr-0.5 inline-block truncate">{project.name}</span>
                                                 <span
-                                                    className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-blue-600/80' : 'text-[#86837f]'}`}
+                                                    className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-teal-700/80' : 'text-[#86837f]'}`}
                                                 >
                                                     ({project.canvasCount ?? 0})
                                                 </span>
@@ -148,7 +148,7 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                                                 className="flex-1 bg-transparent text-[14px] text-gray-800 placeholder:text-gray-400 focus:outline-none"
                                                 disabled={isCreating}
                                             />
-                                            {isCreating && <LoaderCircle className="size-4 animate-spin text-blue-500" />}
+                                            {isCreating && <LoaderCircle className="size-4 animate-spin text-teal-700" />}
                                         </div>
                                     </div>
                                 )}
@@ -178,7 +178,7 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                             type="button"
                             onClick={handleMove}
                             disabled={selectedProjectId === (canvas.projectId || null) || isMoving}
-                            className="mt-1 mr-1.5 inline-flex h-9 items-center justify-center rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:opacity-50"
+                            className="mt-1 mr-1.5 inline-flex h-9 items-center justify-center rounded-lg bg-[#0F766E] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isMoving ? 'Moving...' : 'Move'}
                         </button>

@@ -6,6 +6,8 @@
 
 ## Outcome
 
+**2026-11-19: brand colour is now teal.** This matches the teal-and-lime logo. Buttons, links, focus rings, the review frame, the CSS `--primary`/`--ring`/`--sidebar-primary` variables, `.btn-primary` and the extension popup and overlay all use `#0F766E` (white text 5.5:1, WCAG AA), with hover `#115E59`, tint `#ECFDF8` and input border `#9FCFC8`. Tailwind `blue-*` classes became `teal-*`; small blue text became `teal-700`. **The Active comment status stays blue (`#2563ff`)** so pins and chips remain distinct from Resolved green. That covers `STATUS_META`, the card legend dot, extension pins and renderer screenshot pins. The avatar palette is unchanged. Also fixed: the dashboard card placeholder text (`text-slate-400`, 11px) failed axe colour-contrast and is now `text-slate-500`.
+
 **2026-11-19: new logo (user-chosen option A, "layered canvases").** This is an original mark in a flat, overlapping-shapes style: two rounded squares, lime (#B8E62E) behind teal (#0EA5A0), green (#16C784) where they overlap, and a white pin dot. The colours were chosen by the user (teal & lime). It is used in `public/canvascue-logo.svg` (wordmark), `public/favicon.svg`/`.png`, `AppLogoIcon` (sign-in pages, review footer, home), and the extension icons. It replaces the earlier frame-and-pin mark.
 
 **2026-11-19: third-party screenshot fallback removed.** Dashboard canvas cards and the project-settings canvas list used to load `api.microlink.io?url=<canvas URL>` whenever a canvas had no thumbnail, which sent every canvas address to a third party. Both now use only CanvasCue's own thumbnails, and otherwise show a local placeholder (domain + "Preview on its way"). A browser check of the dashboard found no screenshot-service requests; the only outside requests are font files from cdn.jsdelivr.net.
@@ -353,6 +355,8 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Canvas events store only `canvas_type`; comment and reply events store only `actor_type`; review events store only `actor_type` and the allowlisted outcome. Titles, URLs, anchors, routes, bodies, notes, identities, and entity identifiers never reach analytics properties.
 
 ## Tests run and results
+
+- 2026-11-19 teal theme: `php artisan test` 458 passed. Accessibility suite 7/7 (axe found the placeholder contrast issue, now fixed), realtime 5/5, `laravel-review.spec.ts` 2/2, extension helper tests 8/8. Prettier, `tsc` and build pass. Dashboard and review pages checked by screenshot.
 
 - 2026-11-19 completion pass. Full `php artisan test`: 458 passed. New coverage:
   - `AssetCanvasTest` (18): PDF thumbnails at upload and later, disguised thumbnails rejected, website 404, versions with replacement files, kind mismatch, editors only.
