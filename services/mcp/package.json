@@ -1,0 +1,12 @@
+{
+  "name": "canvascue-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CanvasCue MCP server and CLI for AI coding agents (Node built-ins only, no dependencies).",
+  "type": "module",
+  "bin": { "canvascue": "./canvascue-mcp.mjs" },
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}

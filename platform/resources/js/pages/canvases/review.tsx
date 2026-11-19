@@ -815,6 +815,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         mentionSuggestions={canvas.review.mentionSuggestions}
                         canvasId={canvas.id}
                         canManage={!isGuest && canvas.review.capabilities.manage === true}
+                        siteUrl={canvas.asset ? null : canvas.normalizedUrl || null}
                         onThreadsRead={markThreadsReadLocally}
                     />
                 )}

@@ -39,6 +39,8 @@ class AppServiceProvider extends ServiceProvider
         // Browser extension API: separate counters for reads, writes and canvas creation, per user.
         RateLimiter::for('extension-read', fn (Request $request) => Limit::perMinute(300)->by('ext-read:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('extension-write', fn (Request $request) => Limit::perMinute(60)->by('ext-write:'.$request->user()?->getAuthIdentifier()));
+        RateLimiter::for('agent-read', fn (Request $request) => Limit::perMinute(300)->by('agent-read:'.$request->user()?->getAuthIdentifier()));
+        RateLimiter::for('agent-write', fn (Request $request) => Limit::perMinute(60)->by('agent-write:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('extension-create-canvas', fn (Request $request) => Limit::perMinute(10)->by('ext-canvas:'.$request->user()?->getAuthIdentifier()));
 
         if ($this->app->environment('local') && env('CANVASCUE_RUN_REALTIME_E2E') === '1') {

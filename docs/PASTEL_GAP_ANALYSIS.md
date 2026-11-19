@@ -18,11 +18,11 @@
 | 2 | Bulk actions on comments | Select many, then change status / assign / visibility / delete | ✅ Done 2026-11-19 | — |
 | 3 | "Previously viewed" in Share | Lists who opened the canvas and when | ✅ Done 2026-11-19 | — |
 | 4 | Asset-download permission | Team setting controls whether guests can download files | ✅ Done 2026-11-19 (enforced; Download original button) | — |
-| 5 | AI agent connections (MCP/CLI) | Claude, ChatGPT/Codex, Cursor and other agents read comments and resolve them | None (only the browser-extension API) | **P1** |
-| 6 | Personal access tokens + public API | Tokens for API, MCP and CLI, revocable in settings | Only browser-extension tokens | P2 |
+| 5 | AI agent connections (MCP/CLI) | Claude, ChatGPT/Codex, Cursor and other agents read comments and resolve them | ✅ Done 2026-11-19 (ADR-008; `services/mcp`) | — |
+| 6 | Personal access tokens + public API | Tokens for API, MCP and CLI, revocable in settings | ✅ Done 2026-11-19 (Settings → Integrations; `/api/v1`) | — |
 | 7 | Export integrations | Asana, ClickUp, Jira, Monday, Trello, Webhook, Zapier | CSV and PDF export only | P2 |
 | 8 | Per-thread activity history | Thread shows who created it and every status/assignment change | Only canvas-level activity | P2 |
-| 9 | "Copy as prompt" | Copies a comment with page and element context for AI coding tools | None | P2 |
+| 9 | "Copy as prompt" | Copies a comment with page and element context for AI coding tools | ✅ Done 2026-11-19 | — |
 | 10 | Broken-link scanner | Scans the site, lists links returning 404 with their location, and lets you suggest the correct URL | None | P2 |
 | 11 | Sub-projects | Nested projects ("Add sub-project") | ✅ Done 2026-11-19 (max 3 levels) | — |
 | 12 | "Only me" canvas access | Only me / Only my team / Anyone with the link | Team or link/invite only; no private canvas | P2 |

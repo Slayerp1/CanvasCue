@@ -235,6 +235,82 @@ paths:
         '201': {description: Thread created}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/ValidationError'}
+  /canvases:
+    get:
+      summary: Agent API - canvases you can access
+      description: Personal access token with comments:read (ADR-008). Optional search on title or URL.
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: search, in: query, schema: {type: string, maxLength: 120}}
+      responses:
+        '200': {description: 'canvases[] with id, title, type, url, workspace, project, unresolvedComments, reviewUrl'}
+        '403': {description: 'personal_token_required or insufficient_scope'}
+  /canvases/{canvas_id}/comments:
+    get:
+      summary: Agent API - comments on a canvas (latest version)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: canvas_id, in: path, required: true, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [unresolved, all, open, in_progress, in_review, resolved], default: unresolved}}
+        - {name: page, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 'comments[]: id, number, status, page {path,url,title}, element {selector,text,offset}, position, client, author, assignee, labels, suggestion, comments[], screenshotUrl, reviewUrl'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /comments/{comment_id}:
+    get:
+      summary: Agent API - one comment thread
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Comment thread}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Not found or deleted}
+  /comments/{comment_id}/screenshot:
+    get:
+      summary: Agent API - screenshot of where the comment was left (JPEG)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: image/jpeg}
+        '404': {description: No screenshot}
+  /comments/{comment_id}/replies:
+    post:
+      summary: Agent API - reply (comments:write)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [body], properties: {body: {type: string}, visibility: {type: string, enum: [public, team]}}}
+      responses:
+        '201': {description: Updated comment thread}
+        '403': {description: 'insufficient_scope, or not allowed'}
+  /comments/{comment_id}/status:
+    patch:
+      summary: Agent API - change status (comments:write; normal transition rules)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {type: string, enum: [open, in_progress, in_review, resolved]}}}
+      responses:
+        '200': {description: Updated comment thread}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /attachments/{attachment_id}:
+    get:
+      summary: Agent API - download a comment attachment
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: attachment_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: File}
 components:
   parameters:
     ProjectId:
@@ -288,6 +364,7 @@ components:
               examples:
                 - 01J00000000000000000000000
   securitySchemes:
+    PersonalToken: {type: http, scheme: bearer, description: 'Personal access token from Settings -> Integrations (scopes comments:read, comments:write)'}
     ExtensionToken: {type: http, scheme: bearer, description: 'Browser-extension connection code from Settings -> Browser extension'}
     SessionCookie:
       type: apiKey

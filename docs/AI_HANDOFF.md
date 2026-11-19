@@ -6,6 +6,17 @@
 
 ## Outcome
 
+**2026-11-19: AI agent access (ADR-008).**
+- **Personal access tokens:** Settings → Integrations (`IntegrationsController`, page `settings/integrations`, user menu "Integrations"). Sanctum tokens named `personal-access:<label>`, scopes `comments:read` (+ `comments:write`), hashed, 90 days, revocable, opaque ids.
+- **Agent API** `/api/v1` (`AgentController`, `EnsurePersonalToken:<scope>`, limiters `agent-read` 300/min and `agent-write` 60/min). Personal tokens only; extension tokens and sessions get 403, and vice versa.
+  - Reads: `GET /canvases`, `/canvases/{id}/comments?status=&page=`, `/comments/{id}`, `/comments/{id}/screenshot`, `/attachments/{id}`.
+  - Writes: `POST /comments/{id}/replies`, `PATCH /comments/{id}/status` (normal transitions).
+  - Payload: `App\Domain\Agents\AgentThreadPayload` (page URL, element, viewport, client, conversation, suggestion, screenshot/attachment URLs).
+- **MCP server and CLI:** `services/mcp/canvascue-mcp.mjs`, Node built-ins only.
+  - Tools: `list_canvases`, `list_comments`, `get_comment` (screenshot as image content), `reply_to_comment`, `set_comment_status`.
+  - Comment text is quoted and labelled as data. The token is only sent to `CANVASCUE_URL`.
+- **"Copy as prompt"** button in the thread's "Comment left on" card (members).
+
 **2026-11-19: bulk comment actions.**
 - **UI:** a "Select comments" button in the sidebar turns cards into checkboxes (`BulkSelectionContext`). `BulkActionsPanel` offers select all/clear, change status, assign, visibility (Everyone/Team only), and Delete with a confirmation.
 - **Endpoint:** `POST canvases/{canvas}/review/comment-threads/bulk` (`BulkUpdateCommentThreads`, max 200 ids). Each thread is authorized with the `update` policy, and only threads of that canvas are touched. It returns `{updated, skipped, notAllowed, invalidTransition}`.
@@ -373,6 +384,13 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Tests run and results
 
+- 2026-11-19 AI agent access:
+  - `tests/Feature/Agents/AgentApiTest.php` (5): token scopes, hashing, expiry and opaque ids; unresolved comments with page, element, viewport and client; read-only cannot write; status rules; other token kinds and sessions refused; revocation; cross-workspace and archived comments.
+  - `services/mcp` `npm test` (4): real stdio server against a fake API.
+  - End-to-end against the dev server (11/11): token created on the Integrations page, then the real MCP server lists, reads, replies to and resolves a real comment, the reply appears in the review sidebar, and Copy as prompt fills the clipboard.
+  - `php artisan test`: 483 passed. Suites: review 2/2, accessibility 7/7, realtime 5/5.
+  - Fixed during testing: the Claude Code setup snippet now quotes values (tokens contain `|`).
+
 - 2026-11-19 bulk actions:
   - `BulkCommentActionsTest` (7): each action, skipped transitions, per-thread permission, cross-workspace 403 and foreign ids ignored, delete archives and keeps numbers, team-only hides from guests, validation.
   - `php artisan test`: 478 passed. Prettier, `tsc` and build pass.
@@ -640,7 +658,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Section 4 (half-built UI) and bulk actions are done; next is AI agent connections (needs an ADR). 
+See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Half-built UI, bulk actions and AI agent access are done; next on the gap list: outgoing webhooks, per-thread activity history, "Only me" canvases, broken-link scanner. 
 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
