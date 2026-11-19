@@ -21,6 +21,7 @@ use App\Domain\Canvases\Services\ProxyPreviewRenderer;
 use App\Domain\Canvases\Services\QuotaExceeded;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
+use App\Domain\Comments\Actions\BuildThreadActivity;
 use App\Domain\Comments\Actions\BulkUpdateCommentThreads;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
@@ -512,6 +513,16 @@ HTML;
         Gate::authorize('view', $attachment->comment->thread);
 
         return $attachmentResponse->make($attachment);
+    }
+
+    /**
+     * Activity history of one thread (created, replies, status, assignment, visibility), members only.
+     */
+    public function commentThreadActivity(Request $request, CommentThread $commentThread, BuildThreadActivity $buildThreadActivity): JsonResponse
+    {
+        Gate::authorize('view', $commentThread);
+
+        return response()->json(['activity' => $buildThreadActivity->handle($commentThread, $request->user())]);
     }
 
     /**

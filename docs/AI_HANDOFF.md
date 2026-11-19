@@ -6,6 +6,8 @@
 
 ## Outcome
 
+**2026-11-19: per-thread activity history.** `GET review/comment-threads/{thread}/activity` (`BuildThreadActivity`, members only, oldest first, max 100) turns thread and comment activities into sentences: created, replied, edited, deleted a reply, status moves, assignee changes, visibility. The thread view shows a collapsible Activity section (`ThreadActivity`) that reloads when the thread changes. Tests: `ThreadActivityTest` (2). Browser probe 4/4.
+
 **2026-11-19: AI agent access (ADR-008).**
 - **Personal access tokens:** Settings → Integrations (`IntegrationsController`, page `settings/integrations`, user menu "Integrations"). Sanctum tokens named `personal-access:<label>`, scopes `comments:read` (+ `comments:write`), hashed, 90 days, revocable, opaque ids.
 - **Agent API** `/api/v1` (`AgentController`, `EnsurePersonalToken:<scope>`, limiters `agent-read` 300/min and `agent-write` 60/min). Personal tokens only; extension tokens and sessions get 403, and vice versa.

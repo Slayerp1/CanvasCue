@@ -76,6 +76,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('review/attachments/{attachment:public_id}', [CanvasController::class, 'downloadCommentAttachment'])
             ->middleware('throttle:240,1')
             ->name('review.attachments.show');
+        Route::get('review/comment-threads/{commentThread:public_id}/activity', [CanvasController::class, 'commentThreadActivity'])
+            ->middleware('throttle:240,1')
+            ->name('review.comment-threads.activity');
         Route::get('review/comment-threads/{commentThread:public_id}/screenshot', [CanvasController::class, 'commentThreadScreenshot'])
             ->middleware('throttle:240,1')
             ->name('review.comment-threads.screenshot');

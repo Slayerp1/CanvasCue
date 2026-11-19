@@ -982,6 +982,13 @@ function ThreadDetail({
                             </div>
                         </div>
                     )}
+
+                    {!isGuest && (
+                        <ThreadActivity
+                            threadId={thread.id}
+                            refreshKey={`${thread.status}|${thread.updatedAt ?? ''}|${thread.replyCount}|${thread.assignee?.id ?? ''}|${thread.visibility}`}
+                        />
+                    )}
                 </div>
 
                 <div className="grid gap-2 p-3">
@@ -1138,4 +1145,83 @@ function CopyAsPromptButton({ thread, siteUrl }: { thread: ReviewThread; siteUrl
             {copied ? 'Copied' : 'Copy as prompt'}
         </button>
     );
+}
+
+type ThreadActivityItem = { id: string; actor: string; isYou: boolean; text: string; createdAt: string | null };
+
+/** Collapsible history of the thread (members only), reloaded whenever the thread changes. */
+function ThreadActivity({ threadId, refreshKey }: { threadId: string; refreshKey: string }) {
+    const [open, setOpen] = useState(true);
+    const [items, setItems] = useState<ThreadActivityItem[] | null>(null);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        if (!open) return;
+        let cancelled = false;
+        fetch(route('review.comment-threads.activity', threadId), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
+            .then((data) => {
+                if (cancelled) return;
+                setItems(data.activity ?? []);
+                setFailed(false);
+            })
+            .catch(() => !cancelled && setFailed(true));
+        return () => {
+            cancelled = true;
+        };
+    }, [threadId, refreshKey, open]);
+
+    return (
+        <section className="grid gap-1.5" aria-labelledby={`activity-${threadId}`}>
+            <button
+                type="button"
+                id={`activity-${threadId}`}
+                aria-expanded={open}
+                onClick={() => setOpen((value) => !value)}
+                className="flex items-center justify-between text-[12px] font-medium text-[#6b6661] hover:text-[#242424]"
+            >
+                <span>Activity</span>
+                <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} aria-hidden="true" />
+            </button>
+            {open &&
+                (failed ? (
+                    <p className="text-[12px] text-red-600">Activity could not be loaded.</p>
+                ) : items === null ? (
+                    <p className="text-[12px] text-[#8a847e]">Loading…</p>
+                ) : items.length === 0 ? (
+                    <p className="text-[12px] text-[#8a847e]">No activity yet.</p>
+                ) : (
+                    <ol className="grid max-h-48 gap-1.5 overflow-y-auto pr-1">
+                        {items.map((item) => (
+                            <li key={item.id} className="flex items-start justify-between gap-2 text-[12px] leading-snug">
+                                <span className="min-w-0 text-[#3f3b37]">
+                                    <span className="font-medium text-[#242424]">{item.isYou ? 'You' : item.actor}</span> {item.text}
+                                </span>
+                                <time dateTime={item.createdAt ?? undefined} className="shrink-0 text-[#8a847e]">
+                                    {item.createdAt ? relativeTime(item.createdAt) : ''}
+                                </time>
+                            </li>
+                        ))}
+                    </ol>
+                ))}
+        </section>
+    );
+}
+
+function relativeTime(iso: string): string {
+    const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    const steps: Array<[number, Intl.RelativeTimeFormatUnit]> = [
+        [60, 'second'],
+        [60, 'minute'],
+        [24, 'hour'],
+        [30, 'day'],
+        [12, 'month'],
+        [Number.POSITIVE_INFINITY, 'year'],
+    ];
+    let value = seconds;
+    for (const [size, unit] of steps) {
+        if (value < size) return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto', style: 'short' }).format(-Math.floor(value), unit);
+        value /= size;
+    }
+    return '';
 }

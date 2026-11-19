@@ -21,7 +21,7 @@
 | 5 | AI agent connections (MCP/CLI) | Claude, ChatGPT/Codex, Cursor and other agents read comments and resolve them | ✅ Done 2026-11-19 (ADR-008; `services/mcp`) | — |
 | 6 | Personal access tokens + public API | Tokens for API, MCP and CLI, revocable in settings | ✅ Done 2026-11-19 (Settings → Integrations; `/api/v1`) | — |
 | 7 | Export integrations | Asana, ClickUp, Jira, Monday, Trello, Webhook, Zapier | CSV and PDF export only | P2 |
-| 8 | Per-thread activity history | Thread shows who created it and every status/assignment change | Only canvas-level activity | P2 |
+| 8 | Per-thread activity history | Thread shows who created it and every status/assignment change | ✅ Done 2026-11-19 | — |
 | 9 | "Copy as prompt" | Copies a comment with page and element context for AI coding tools | ✅ Done 2026-11-19 | — |
 | 10 | Broken-link scanner | Scans the site, lists links returning 404 with their location, and lets you suggest the correct URL | None | P2 |
 | 11 | Sub-projects | Nested projects ("Add sub-project") | ✅ Done 2026-11-19 (max 3 levels) | — |
