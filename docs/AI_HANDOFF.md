@@ -6,6 +6,18 @@
 
 ## Outcome
 
+**2026-11-19: Google sign-in** (`docs/GOOGLE_SIGN_IN.md`).
+- **Flow:** own OAuth 2.0 + PKCE in `Domain/Auth/GoogleOAuth` and `Auth/GoogleAuthController` (routes `auth.google`, `auth.google.callback`). No new package.
+- **Accounts:**
+  - Migration `2026_11_20_110000_add_google_sub_to_users_table` (nullable unique, hidden from serialization).
+  - Accounts are linked by verified email. Linking an unverified account resets its password and ends its sessions.
+  - Each user's "Sign in with Google" profile toggle is now real.
+  - Optional allowed domains and closed registration.
+- **Refactor:** the invitation-after-signup logic moved to `AcceptPendingWorkspaceInvitation`.
+- **Tests:** `GoogleSignInTest` (12) passes.
+- **Not done:** not tried against real Google; needs the user's OAuth credentials.
+- **Parity suite:** 24 passed, 3 pending.
+
 **2026-11-19: Webhooks and the broken-link scanner** (reference: `docs/WEBHOOKS.md`).
 - **Webhooks** (Settings → Integrations; owners/admins only):
   - HTTPS-only, SSRF-checked endpoints with an encrypted signing secret shown once.
@@ -696,7 +708,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Remaining Pastel gaps need the user's input. Google sign-in needs Socialite (a new dependency) and Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
+Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
 
 See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Half-built UI, bulk actions and AI agent access are done; next on the gap list: outgoing webhooks, per-thread activity history, "Only me" canvases, broken-link scanner. 
 

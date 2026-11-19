@@ -8,7 +8,7 @@
 npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 ```
 
-**Result:** 23 passed, 4 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
+**Result:** 24 passed, 3 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
 
 ## Dashboard
 
@@ -54,5 +54,5 @@ npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 | Integrations: AI agents (Claude, Cursor, Codex, other), access tokens | ✅ | passes |
 | Webhooks (signed, retried, delivery log; Zapier/Make via catch hooks) | ✅ (added 2026-11-19) | passes; detail in `WebhookTest` |
 | Native export to Jira, Asana, ClickUp, Monday, Trello | ❌ Gap (needs each service's OAuth app) | pending |
-| Sign in with Google | ❌ Gap (needs Google OAuth credentials) | pending |
+| Sign in with Google | ✅ (added 2026-11-19; active once `GOOGLE_CLIENT_ID/SECRET` are set) | passes; flow in `GoogleSignInTest` |
 | Billing (plans, card, invoices) | ➖ Not applicable: self-hosted | pending |

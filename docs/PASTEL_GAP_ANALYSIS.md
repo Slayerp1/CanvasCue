@@ -27,7 +27,7 @@
 | 11 | Sub-projects | Nested projects ("Add sub-project") | ✅ Done 2026-11-19 (max 3 levels) | — |
 | 12 | "Only me" canvas access | Only me / Only my team / Anyone with the link | ✅ Done 2026-11-19 | — |
 | 13 | Proactive reviewer nudge | Toast on the review page: waiting on N reviewers, with a link to Next Steps | ✅ Done 2026-11-19 | — |
-| 14 | Sign in with Google | Real Google sign-in | Toggle hidden; OAuth not built (needs Socialite + Google credentials) | P2 |
+| 14 | Sign in with Google | Real Google sign-in | ✅ Done 2026-11-19 (own OAuth + PKCE, no package; needs `GOOGLE_CLIENT_ID/SECRET`; see `docs/GOOGLE_SIGN_IN.md`) | — |
 | 15 | Version naming + confirm | "New version" asks to confirm and takes an optional name | Creates an unnamed version immediately | P3 |
 | 16 | Plan limits, upgrade, billing | Limit dialog listing active canvases; plans, card, invoices, coupons | Quota enforced with a plain validation error; no billing | P3 (decision) |
 | 17 | Card menu keyboard shortcuts | S settings, M move, A archive, ⌘⌫ delete | Menu without shortcuts | P3 |

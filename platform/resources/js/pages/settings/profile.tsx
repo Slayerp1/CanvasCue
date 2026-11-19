@@ -37,10 +37,13 @@ export default function Profile({
     mustVerifyEmail,
     status,
     notificationPreferences,
+    googleSignIn = null,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     notificationPreferences: NotificationPreferences;
+    /** Null when Google sign-in is not configured on this server. */
+    googleSignIn?: { connected: boolean } | null;
 }) {
     const { auth } = usePage<SharedData>().props;
 
@@ -186,7 +189,27 @@ export default function Profile({
                         </div>
                         <Separator />
 
-                        {/* "Sign in with Google" is hidden until Google sign-in (OAuth) exists; see docs/PASTEL_GAP_ANALYSIS.md. */}
+                        {googleSignIn && (
+                            <>
+                                <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+                                    <div>
+                                        <Label htmlFor="google-sign-in">Sign in with Google</Label>
+                                        <p className="text-muted-foreground mt-1 text-sm">
+                                            {googleSignIn.connected
+                                                ? 'Your Google account is linked. Turn this off to require your password.'
+                                                : 'Allow signing in with the Google account that uses this email.'}
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="google-sign-in"
+                                        checked={data.google_sign_in_enabled}
+                                        onCheckedChange={(checked) => setData('google_sign_in_enabled', checked)}
+                                        aria-label="Sign in with Google"
+                                    />
+                                </div>
+                                <Separator />
+                            </>
+                        )}
 
                         {mustVerifyEmail && auth.user.email_verified_at === null && (
                             <div>

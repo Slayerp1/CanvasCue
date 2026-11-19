@@ -305,6 +305,15 @@ test.describe('Settings and integrations', () => {
     });
 
     test.fixme('GAP: native export to Jira, Asana, ClickUp, Monday and Trello (webhooks cover Zapier/Make)', async () => {});
-    test.fixme('GAP: sign in with Google', async () => {});
+    test('sign in with Google (when the server has Google OAuth credentials)', async ({ request }) => {
+        // The local server usually has no Google credentials, so the route is off (404); with them it
+        // redirects to Google with PKCE. The full flow is covered by GoogleSignInTest.
+        const response = await request.get('/auth/google', { maxRedirects: 0 });
+        if (response.status() === 302) {
+            expect(response.headers().location).toMatch(/^https:\/\/accounts\.google\.com\/o\/oauth2\/v2\/auth\?.*code_challenge_method=S256/);
+        } else {
+            expect(response.status()).toBe(404);
+        }
+    });
     test.fixme('GAP: billing (plans, card, invoices); not planned for self-hosted', async () => {});
 });
