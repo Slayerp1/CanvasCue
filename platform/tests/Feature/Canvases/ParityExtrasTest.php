@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\Canvas;
 use App\Models\RenderJob;
 use Inertia\Testing\AssertableInertia as Assert;
 
