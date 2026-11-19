@@ -308,6 +308,13 @@ export interface ReviewMentionSuggestion {
     token: string;
 }
 
+export interface ReviewCommentReaction {
+    emoji: string;
+    count: number;
+    /** True when the current viewer reacted with this emoji. */
+    reacted: boolean;
+}
+
 export interface ReviewThreadComment {
     id: string;
     body: string;
@@ -318,6 +325,7 @@ export interface ReviewThreadComment {
     isDeleted: boolean;
     kind: string | null;
     visibility: ReviewVisibility;
+    reactions?: ReviewCommentReaction[];
     canUpdate: boolean;
     canDelete: boolean;
 }

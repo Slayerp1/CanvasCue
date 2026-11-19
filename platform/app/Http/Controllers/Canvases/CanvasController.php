@@ -22,6 +22,7 @@ use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Comments\Actions\DeleteComment;
 use App\Domain\Comments\Actions\MarkCommentThreadsRead;
+use App\Domain\Comments\Actions\ToggleCommentReaction;
 use App\Domain\Comments\Actions\UpdateComment;
 use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
@@ -35,6 +36,7 @@ use App\Http\Requests\Comments\UpdateCommentThreadStatusRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadTriageRequest;
 use App\Models\Canvas;
 use App\Models\Comment;
+use App\Models\CommentReaction;
 use App\Models\CommentThread;
 use App\Models\CommentThreadRead;
 use App\Models\Project;
@@ -45,6 +47,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -449,7 +452,7 @@ HTML;
             'creator:id,name',
             'guestIdentity:id,display_name',
             'assignee:id,public_id,name',
-            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id']),
+            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions']),
         ]);
 
         $lastRead = CommentThreadRead::query()
@@ -465,6 +468,19 @@ HTML;
                 unread: $buildReviewSurfaceState->isUnread($commentThread, $request->user(), $lastRead ? Carbon::parse($lastRead) : null),
             ),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Toggle the current member's emoji reaction on a comment they can see.
+     */
+    public function toggleCommentReaction(Request $request, Comment $comment, ToggleCommentReaction $toggle): JsonResponse
+    {
+        $comment->loadMissing('thread');
+        Gate::authorize('view', $comment->thread);
+        abort_if($comment->deleted_at !== null, 404);
+        $validated = $request->validate(['emoji' => ['required', 'string', Rule::in(CommentReaction::ALLOWED)]]);
+
+        return response()->json(['reacted' => $toggle->handle($comment, $request->user(), $validated['emoji'])]);
     }
 
     /**

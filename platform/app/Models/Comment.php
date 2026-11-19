@@ -74,6 +74,11 @@ class Comment extends Model
     }
 
     /** @return HasMany<CommentMention, Comment> */
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(CommentReaction::class);
+    }
+
     public function mentions(): HasMany
     {
         return $this->hasMany(CommentMention::class);

@@ -10,16 +10,21 @@ use App\Domain\Canvases\Services\GuestReviewAccess;
 use App\Domain\Comments\Actions\CreateCommentReply;
 use App\Domain\Comments\Actions\CreateCommentThread;
 use App\Domain\Comments\Actions\DeleteComment;
+use App\Domain\Comments\Actions\ToggleCommentReaction;
 use App\Domain\Comments\Actions\UpdateComment;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreReviewDecisionRequest;
 use App\Http\Requests\Comments\StoreGuestCommentReplyRequest;
 use App\Http\Requests\Comments\StoreGuestCommentThreadRequest;
 use App\Models\Canvas;
+use App\Models\Comment;
+use App\Models\CommentReaction;
 use App\Models\CommentThread;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -229,6 +234,28 @@ class GuestAccessController extends Controller
         $deleteComment->handle($guestAccess->ownedComment($canvas, $identity, $comment), $identity);
 
         return back()->with('status', 'comment-deleted');
+    }
+
+    public function toggleCommentReaction(
+        Request $request,
+        string $token,
+        string $comment,
+        GuestReviewAccess $guestAccess,
+        ToggleCommentReaction $toggle,
+    ): JsonResponse {
+        $canvas = $guestAccess->resolveCanvasOrFail($token);
+        $identity = $guestAccess->assertCanComment($request, $canvas);
+        $validated = $request->validate(['emoji' => ['required', 'string', Rule::in(CommentReaction::ALLOWED)]]);
+
+        // Only public, non-deleted comments on public threads of this canvas.
+        $target = Comment::query()
+            ->where('public_id', $comment)
+            ->whereNull('deleted_at')
+            ->where('visibility', Comment::VISIBILITY_PUBLIC)
+            ->whereHas('thread', fn ($query) => $query->where('canvas_id', $canvas->id)->where('visibility', CommentThread::VISIBILITY_PUBLIC))
+            ->firstOrFail();
+
+        return response()->json(['reacted' => $toggle->handle($target, $identity, $validated['emoji'])]);
     }
 
     public function finishReview(

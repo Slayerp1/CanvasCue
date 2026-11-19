@@ -1,6 +1,7 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { Button } from '@/components/ui/button';
 import {
+    type ReviewCommentReaction,
     type ReviewMentionSuggestion,
     type ReviewThreadComment,
     type ReviewThreadPriority,
@@ -9,8 +10,8 @@ import {
 } from '@/types';
 import { type FormDataConvertible } from '@inertiajs/core';
 import { useForm } from '@inertiajs/react';
-import { Eye, EyeOff, LoaderCircle, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, EyeOff, LoaderCircle, Lock, SmilePlus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 /*
  * Comment pieces shared by the review page and the review sidebar.
@@ -131,8 +132,113 @@ export function ReviewCommentItem({ comment, guestToken }: { comment: ReviewThre
             ) : (
                 <p className={`mt-1 text-sm ${comment.isDeleted ? 'text-muted-foreground italic' : ''}`}>{comment.body}</p>
             )}
+            {!comment.isDeleted && <CommentReactions comment={comment} guestToken={guestToken} />}
         </div>
     );
+}
+
+const REACTION_CHOICES = ['👍', '❤️', '🎉', '😄', '👀', '✅'] as const;
+
+/**
+ * Reaction pills (count, highlighted when you reacted) and a small picker. Updates optimistically, then
+ * confirms with the server; realtime refreshes reconcile counts from other people.
+ */
+export function CommentReactions({ comment, guestToken }: { comment: ReviewThreadComment; guestToken: string | null }) {
+    const [reactions, setReactions] = useState<ReviewCommentReaction[]>(comment.reactions ?? []);
+    const [pickerOpen, setPickerOpen] = useState(false);
+    useEffect(() => setReactions(comment.reactions ?? []), [comment.reactions]);
+
+    async function toggle(emoji: string) {
+        setPickerOpen(false);
+        const previous = reactions;
+        setReactions((current) => applyToggle(current, emoji));
+        const url = guestToken
+            ? route('guest.canvases.comments.reactions.toggle', { token: guestToken, comment: comment.id })
+            : route('review.comments.reactions.toggle', comment.id);
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+                },
+                body: JSON.stringify({ emoji }),
+            });
+            if (!response.ok) setReactions(previous);
+        } catch {
+            setReactions(previous);
+        }
+    }
+
+    return (
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+            {reactions.map((reaction) => (
+                <button
+                    key={reaction.emoji}
+                    type="button"
+                    aria-pressed={reaction.reacted}
+                    aria-label={`${reaction.emoji} ${reaction.count}${reaction.reacted ? ', you reacted' : ''}`}
+                    onClick={() => void toggle(reaction.emoji)}
+                    className={`inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] ${
+                        reaction.reacted
+                            ? 'border-[#2563ff] bg-[#eef3ff] text-[#1d4ed8]'
+                            : 'border-[#e7e5e2] bg-white text-[#4b4642] hover:bg-[#f6f5f3]'
+                    }`}
+                >
+                    <span aria-hidden="true">{reaction.emoji}</span>
+                    <span aria-hidden="true">{reaction.count}</span>
+                </button>
+            ))}
+            <div className="relative">
+                <button
+                    type="button"
+                    aria-label="Add reaction"
+                    aria-expanded={pickerOpen}
+                    onClick={() => setPickerOpen((open) => !open)}
+                    className="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-[#8a847e] hover:border-[#e7e5e2] hover:bg-white"
+                >
+                    <SmilePlus className="size-3.5" aria-hidden="true" />
+                </button>
+                {pickerOpen && (
+                    <div
+                        role="menu"
+                        aria-label="Choose a reaction"
+                        className="absolute bottom-7 left-0 z-20 flex gap-0.5 rounded-lg border border-[#e7e5e2] bg-white p-1 shadow-lg"
+                        onKeyDown={(event) => event.key === 'Escape' && setPickerOpen(false)}
+                    >
+                        {REACTION_CHOICES.map((emoji) => (
+                            <button
+                                key={emoji}
+                                type="button"
+                                role="menuitem"
+                                aria-label={`React with ${emoji}`}
+                                onClick={() => void toggle(emoji)}
+                                className="grid size-7 place-items-center rounded text-base hover:bg-[#f1f0ee]"
+                            >
+                                {emoji}
+                            </button>
+                        ))}
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function applyToggle(current: ReviewCommentReaction[], emoji: string): ReviewCommentReaction[] {
+    const existing = current.find((reaction) => reaction.emoji === emoji);
+    if (!existing) {
+        const next = [...current, { emoji, count: 1, reacted: true }];
+        return next.sort((a, b) => REACTION_CHOICES.indexOf(a.emoji as never) - REACTION_CHOICES.indexOf(b.emoji as never));
+    }
+    if (existing.reacted) {
+        return existing.count <= 1
+            ? current.filter((reaction) => reaction.emoji !== emoji)
+            : current.map((reaction) => (reaction.emoji === emoji ? { ...reaction, count: reaction.count - 1, reacted: false } : reaction));
+    }
+    return current.map((reaction) => (reaction.emoji === emoji ? { ...reaction, count: reaction.count + 1, reacted: true } : reaction));
 }
 
 export function TeamOnlyBadge() {

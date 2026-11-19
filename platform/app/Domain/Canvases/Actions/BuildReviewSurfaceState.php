@@ -8,6 +8,7 @@ use App\Models\Canvas;
 use App\Models\CanvasReviewDecision;
 use App\Models\CanvasVersion;
 use App\Models\Comment;
+use App\Models\CommentReaction;
 use App\Models\CommentThread;
 use App\Models\CommentThreadRead;
 use App\Models\GuestIdentity;
@@ -165,7 +166,7 @@ class BuildReviewSurfaceState
                 'comments' => fn ($query) => $query
                     ->when($audience->isGuest(), fn ($commentQuery) => $commentQuery->where('visibility', Comment::VISIBILITY_PUBLIC))
                     ->oldest()
-                    ->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id']),
+                    ->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions']),
             ])
             ->limit(500)
             ->get();
@@ -344,6 +345,36 @@ class BuildReviewSurfaceState
             ->count();
     }
 
+    /**
+     * Reaction counts per emoji (fixed order) and whether the viewer reacted. Never reveals who reacted.
+     *
+     * @return list<array{emoji: string, count: int, reacted: bool}>
+     */
+    private function reactionSummary(Comment $comment, User|GuestIdentity|null $viewer): array
+    {
+        $reactions = $comment->relationLoaded('reactions') ? $comment->reactions : $comment->reactions()->get();
+        $summary = [];
+
+        foreach (CommentReaction::ALLOWED as $emoji) {
+            $matching = $reactions->where('emoji', $emoji);
+            if ($matching->isEmpty()) {
+                continue;
+            }
+
+            $summary[] = [
+                'emoji' => $emoji,
+                'count' => $matching->count(),
+                'reacted' => match (true) {
+                    $viewer instanceof User => $matching->contains('user_id', $viewer->id),
+                    $viewer instanceof GuestIdentity => $matching->contains('guest_identity_id', $viewer->id),
+                    default => false,
+                },
+            ];
+        }
+
+        return $summary;
+    }
+
     public function commentPayload(Comment $comment, User|GuestIdentity|null $viewer): array
     {
         $deleted = $comment->deleted_at !== null;
@@ -357,6 +388,7 @@ class BuildReviewSurfaceState
             'deletedAt' => $comment->deleted_at?->toISOString(),
             'isDeleted' => $deleted,
             'kind' => data_get($comment->metadata, 'kind'),
+            'reactions' => $this->reactionSummary($comment, $viewer),
             'visibility' => $comment->visibility ?? Comment::VISIBILITY_PUBLIC,
             'canUpdate' => $this->viewerCan('update', $comment, $viewer),
             'canDelete' => $this->viewerCan('delete', $comment, $viewer),
