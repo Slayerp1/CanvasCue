@@ -34,7 +34,7 @@ npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 | Pastel behaviour | CanvasCue | Test |
 |---|---|---|
 | Footer: comments, device preview, versions, Browse/Comment, share, export (CSV/PDF) | ✅ | passes |
-| Responsive preview: phone/tablet, exact width, device presets, drag to resize | ✅ (added 2026-11-19) | passes |
+| Responsive preview: phone/tablet, exact width, Pastel's device list (iPhone 5 … iPad Pro 11"), drag to resize with a device label, ruler and snapping | ✅ (added 2026-11-19; matched 2026-11-19) | passes |
 | Comment-mode cursor; composer with labels, emoji, visibility, attachments | ✅ (own cursor design) | passes |
 | Status-coloured pins; sidebar search, status chips, sort, filter, current page only, page groups | ✅ | passes |
 | Sidebar tabs: comments, new activity, next steps | ✅ | passes |

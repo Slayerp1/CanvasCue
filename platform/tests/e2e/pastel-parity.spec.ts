@@ -168,9 +168,36 @@ test.describe('Review screen', () => {
         await expect(toolbar.getByLabel('Phone width')).toBeVisible();
         await expect(toolbar.getByLabel('Tablet width')).toBeVisible();
         await expect(toolbar.getByLabel('Preview width in pixels')).toHaveValue('393');
-        await toolbar.getByLabel('Device').selectOption('iPad mini');
-        await expect(toolbar.getByLabel('Preview width in pixels')).toHaveValue('768');
-        await expect(page.getByRole('separator', { name: 'Resize preview width' })).toBeVisible();
+        await toolbar.getByRole('button', { name: 'Device' }).click();
+        const devices = await page.getByRole('menuitemradio').allTextContents();
+        expect(devices.map((text) => text.replace(/\s+/g, ' ').trim())).toEqual([
+            'iPhone 5 320px',
+            'Galaxy S25 360px',
+            'iPhone X 375px',
+            'Galaxy S22 Ultra 384px',
+            'iPhone 15/16 393px',
+            'iPhone 17 402px',
+            'Pixel 10/Galaxy S25+ 412px',
+            'iPhone 17 Pro Max 430px',
+            'iPad 10" 768px',
+            'iPad 11" 820px',
+            'iPad Pro 11" 834px',
+        ]);
+        await page.getByRole('menuitemradio', { name: /iPhone X/ }).click();
+        await expect(toolbar.getByLabel('Preview width in pixels')).toHaveValue('375');
+        await expect(toolbar.getByRole('button', { name: 'Device' })).toHaveText(/iPhone X/);
+
+        // Dragging the edge shows the device ruler and a device label, and snaps to device widths.
+        const handle = page.getByRole('separator', { name: 'Resize preview width' });
+        const box = (await handle.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2, { steps: 4 }); // +20px -> 395 -> snaps to 393
+        await expect(page.getByTestId('device-ruler')).toHaveAttribute('data-visible', 'true');
+        await expect(page.getByTestId('resize-label')).toHaveText(/iPhone 15\/16 · 393px/);
+        await page.mouse.up();
+        await expect(page.getByTestId('resize-label')).toHaveCount(0);
+        await expect(toolbar.getByLabel('Preview width in pixels')).toHaveValue('393');
     });
 
     test('comment mode: custom cursor, composer with labels, emoji, visibility and attachments', async ({ page }) => {

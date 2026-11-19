@@ -3,7 +3,7 @@ import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
 import { NewVersionDialog } from '@/components/review/new-version-dialog';
-import { DEFAULT_PHONE, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
+import { DEFAULT_PHONE, DeviceRuler, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
 import { ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
 import {
     appendMention,
@@ -189,6 +189,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     // Responsive preview: phone/tablet widths on a grey stage, resizable by dragging the frame edge.
     const isResponsive = viewport.id !== 'desktop';
     const [lastResponsive, setLastResponsive] = useState<ViewportPreset>(DEFAULT_PHONE);
+    const [resizing, setResizing] = useState(false);
     const changeViewport = (next: ViewportPreset) => {
         setViewport(next);
         if (next.id !== 'desktop') setLastResponsive(next);
@@ -901,12 +902,15 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         data-testid="review-stage"
                     >
                         {isResponsive && <ResponsiveToolbar viewport={viewport} onChange={changeViewport} />}
+                        {isResponsive && <DeviceRuler width={viewport.width} visible={resizing} />}
                         <div
                             className="relative mx-auto border-[6px] border-[#0F766E] bg-white shadow-none"
                             style={frameStyle}
                             data-testid="review-frame"
                         >
-                            {isResponsive && <ResizeHandle viewport={viewport} onChange={changeViewport} />}
+                            {isResponsive && (
+                                <ResizeHandle viewport={viewport} onChange={changeViewport} resizing={resizing} onResizingChange={setResizing} />
+                            )}
                             <div className="flex h-full flex-col">
                                 <div className="hidden">
                                     <div className="min-w-0 truncate">
