@@ -79,6 +79,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('review/comment-threads/{commentThread:public_id}/screenshot', [CanvasController::class, 'commentThreadScreenshot'])
             ->middleware('throttle:240,1')
             ->name('review.comment-threads.screenshot');
+        Route::get('canvases/{canvas:public_id}/viewers', [CanvasController::class, 'viewers'])
+            ->middleware('throttle:60,1')
+            ->name('canvases.viewers');
         Route::get('canvases/{canvas:public_id}/review/next-steps', [CanvasController::class, 'nextSteps'])
             ->middleware('throttle:60,1')
             ->name('canvases.review.next-steps');

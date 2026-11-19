@@ -186,18 +186,7 @@ export default function Profile({
                         </div>
                         <Separator />
 
-                        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
-                            <div>
-                                <Label htmlFor="google-sign-in">Sign in with Google</Label>
-                                <p className="text-muted-foreground mt-1 text-sm">Allow Google sign-in for this account.</p>
-                            </div>
-                            <Switch
-                                id="google-sign-in"
-                                checked={data.google_sign_in_enabled}
-                                onCheckedChange={(checked) => setData('google_sign_in_enabled', checked)}
-                                aria-label="Sign in with Google"
-                            />
-                        </div>
+                        {/* "Sign in with Google" is hidden until Google sign-in (OAuth) exists; see docs/PASTEL_GAP_ANALYSIS.md. */}
 
                         {mustVerifyEmail && auth.user.email_verified_at === null && (
                             <div>

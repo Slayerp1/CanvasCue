@@ -76,22 +76,28 @@ class DashboardController extends Controller
                 ->with(['thumbnailAsset', 'invitations'])
                 ->latest()
                 ->select(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id']),
-                'members.user:id,public_id,name',
-                'workspace.members.user:id,public_id,name,email'])
+                // Project members are users already (project_members pivot).
+                'members:id,public_id,name',
+                'workspace.members.user:id,public_id,name,email',
+                'parent:id,public_id'])
             ->latest()
-            ->limit(10)
-            ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
+            ->limit(50)
+            ->get(['id', 'public_id', 'workspace_id', 'parent_project_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
+            // Restricted projects (and their canvases) only for people who may see them.
+            ->filter(fn (Project $project): bool => $user !== null && Gate::forUser($user)->allows('view', $project))
+            ->take(10)
             ->map(fn (Project $project): array => [
                 'id' => $project->public_id,
+                'parentId' => $project->parent?->public_id,
                 'name' => $project->name,
                 'description' => $project->description,
                 'color' => $project->color,
                 'visibility' => $project->visibility,
                 'members' => $project->visibility === Project::VISIBILITY_RESTRICTED
                     ? $project->members->map(fn ($member) => [
-                        'id' => $member->user->public_id,
-                        'name' => $member->user->name,
-                    ])->all()
+                        'id' => $member->public_id,
+                        'name' => $member->name,
+                    ])->values()->all()
                     : [],
                 'archivedAt' => $project->archived_at?->toISOString(),
                 'createdAt' => $project->created_at?->toISOString(),
@@ -126,6 +132,7 @@ class DashboardController extends Controller
                 'canDelete' => Gate::forUser($user)->allows('delete', $project),
                 'canCreateCanvas' => Gate::forUser($user)->allows('create', [Canvas::class, $project]),
             ])
+            ->values()
             ->all();
     }
 

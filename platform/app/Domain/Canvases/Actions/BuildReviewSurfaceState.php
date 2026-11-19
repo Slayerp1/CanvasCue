@@ -390,6 +390,7 @@ class BuildReviewSurfaceState
             'deletedAt' => $comment->deleted_at?->toISOString(),
             'isDeleted' => $deleted,
             'kind' => data_get($comment->metadata, 'kind'),
+            'suggestion' => $comment->deleted_at === null ? data_get($comment->metadata, 'suggestion') : null,
             'reactions' => $this->reactionSummary($comment, $viewer),
             'attachments' => $deleted ? [] : ($comment->relationLoaded('attachments') ? $comment->attachments : $comment->attachments()->with('asset')->get())
                 ->filter(fn (CommentAttachment $attachment): bool => $attachment->asset !== null)

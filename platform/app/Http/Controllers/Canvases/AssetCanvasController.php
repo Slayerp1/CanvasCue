@@ -49,7 +49,7 @@ class AssetCanvasController extends Controller
             Gate::forUser($request->user())->authorize('view', $canvas);
         }
 
-        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null);
+        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null, $request->boolean('download'));
     }
 
     /** Private dashboard thumbnail, with the same access rule as the file itself. */

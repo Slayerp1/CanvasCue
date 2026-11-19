@@ -5,6 +5,7 @@ use App\Models\Canvas;
 use App\Models\CanvasShareLink;
 use App\Models\CommentThread;
 use App\Models\RenderJob;
+use App\Models\WorkspaceMember;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -282,4 +283,34 @@ test('replacement files must match the canvas kind, and only editors can add ver
     $this->actingAs($owner)->post(route('canvases.versions.store', $canvas->public_id), ['file' => pdfUpload('v2.pdf')])->assertSessionHasNoErrors();
     expect($canvas->fresh()->thumbnail_asset_id)->toBeNull()
         ->and($canvas->versions()->count())->toBe(2);
+});
+
+test('guests may download the original only when the workspace allows it; viewing always works', function () {
+    [$workspace, , , , $owner] = createCommentableCanvas();
+    uploadCanvas($this, $owner, $workspace, UploadedFile::fake()->image('a.png', 10, 10));
+    $canvas = Canvas::query()->where('type', Canvas::TYPE_IMAGE)->sole();
+    $canvas->forceFill(['guest_access_mode' => Canvas::GUEST_ACCESS_LINK])->save();
+    CanvasShareLink::query()->create(['canvas_id' => $canvas->id, 'token_hash' => hash('sha256', 'dl-guest'), 'created_by_user_id' => $owner->id]);
+    auth()->logout();
+
+    $this->get('/guest/c/dl-guest/asset?download=1')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename=a.png');
+    $this->get('/guest/c/dl-guest')->assertInertia(fn (Assert $page) => $page->where('canvas.asset.downloadUrl', '/guest/c/dl-guest/asset?version=1&download=1'));
+
+    $workspace->forceFill(['settings' => ['asset_downloads_enabled' => false]])->save();
+
+    $this->get('/guest/c/dl-guest/asset?download=1')->assertForbidden();
+    $this->get('/guest/c/dl-guest/asset')->assertOk();
+    $this->get('/guest/c/dl-guest')->assertInertia(fn (Assert $page) => $page->where('canvas.asset.downloadUrl', null));
+
+    // Members can always download.
+    $this->actingAs($owner)->get(route('canvases.asset', [$canvas->public_id, 'download' => 1]))->assertOk();
+});
+
+test('only workspace owners and admins can change the download setting', function () {
+    [$workspace, , , $member] = createCommentableCanvas(WorkspaceMember::ROLE_MEMBER);
+
+    $this->actingAs($member)->withSession(['active_workspace_id' => $workspace->id])
+        ->post(route('account.settings.update'), ['asset_downloads_enabled' => false])
+        ->assertForbidden();
+    expect($workspace->fresh()->guestAssetDownloadsEnabled())->toBeTrue();
 });

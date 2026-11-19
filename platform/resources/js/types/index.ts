@@ -140,6 +140,12 @@ export interface CanvasInProject extends Canvas {
 export interface ProjectDetail {
     id: string;
     name: string;
+    /** Parent projects (outermost first) for breadcrumbs. */
+    ancestors?: Array<{ id: string; name: string }>;
+    /** Active sub-projects the viewer can see. */
+    children?: Array<{ id: string; name: string; canvasCount: number }>;
+    canCreateSubproject?: boolean;
+    workspaceId?: string;
     description: string | null;
     color: string | null;
     visibility: string;
@@ -181,6 +187,8 @@ export interface CanvasAssetSource {
     width: number | null;
     height: number | null;
     hasThumbnail?: boolean;
+    /** Present when this viewer may download the original file. */
+    downloadUrl?: string | null;
 }
 
 export interface CanvasReview {
@@ -351,6 +359,8 @@ export interface ReviewThreadComment {
     deletedAt: string | null;
     isDeleted: boolean;
     kind: string | null;
+    /** "Suggest text changes": original page text and the proposed replacement. */
+    suggestion?: { original: string; suggested: string } | null;
     visibility: ReviewVisibility;
     reactions?: ReviewCommentReaction[];
     attachments?: ReviewCommentAttachment[];
@@ -380,6 +390,8 @@ export interface ReviewAnchorSelection {
     offset: { x: number; y: number } | null;
     document: { x: number; y: number } | null;
     text: string | null;
+    /** Full text of a plain text element, for "Suggest text changes" (bridge only). */
+    editableText?: string | null;
 }
 
 export interface ReviewDraftAnchor {

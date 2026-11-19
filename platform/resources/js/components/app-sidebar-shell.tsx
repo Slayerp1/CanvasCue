@@ -120,6 +120,34 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
         return 0;
     });
 
+    // Sub-projects: show the list as a tree (children under their parent, max 3 levels).
+    const projectRows = (() => {
+        const ids = new Set(sortedProjects.map((p) => p.id));
+        const childrenOf = new Map<string, typeof sortedProjects>();
+        const roots: typeof sortedProjects = [];
+        for (const p of sortedProjects) {
+            const parentId = (p as { parentId?: string | null }).parentId ?? null;
+            if (parentId && ids.has(parentId)) childrenOf.set(parentId, [...(childrenOf.get(parentId) ?? []), p]);
+            else roots.push(p);
+        }
+        const rows: Array<{ project: (typeof sortedProjects)[number]; depth: number }> = [];
+        const walk = (p: (typeof sortedProjects)[number], depth: number) => {
+            rows.push({ project: p, depth });
+            if (depth < 2) (childrenOf.get(p.id) ?? []).forEach((child) => walk(child, depth + 1));
+        };
+        roots.forEach((p) => walk(p, 0));
+        return rows;
+    })();
+
+    const createSubProject = (parentId: string) => {
+        if (!currentWorkspace) return;
+        router.post(route('workspaces.projects.store', currentWorkspace.id), {
+            name: 'New sub-project',
+            description: '',
+            parent_project_id: parentId,
+        });
+    };
+
     const createProject: FormEventHandler = (event) => {
         event.preventDefault();
 
@@ -315,7 +343,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                     />
                                 </div>
                             )}
-                            {sortedProjects.map((project) => {
+                            {projectRows.map(({ project, depth }) => {
                                 const isProjectActive = route().current('projects.show') && route().params.project === project.id;
                                 return (
                                     <div
@@ -329,6 +357,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                         <Link
                                             href={route('projects.show', project.id)}
                                             className="flex min-w-0 flex-1 items-center px-3.5 py-2 text-left text-sm"
+                                            style={depth > 0 ? { paddingLeft: `${14 + depth * 16}px` } : undefined}
                                         >
                                             <svg
                                                 stroke="currentColor"
@@ -460,9 +489,8 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
 
                                             <button
                                                 type="button"
-                                                onClick={() => {
-                                                    router.visit(route('projects.show', project.id));
-                                                }}
+                                                hidden={depth >= 2}
+                                                onClick={() => createSubProject(project.id)}
                                                 className="grid size-6 place-items-center rounded text-gray-500 hover:bg-gray-300 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1"
                                                 aria-label="Add sub-project"
                                             >

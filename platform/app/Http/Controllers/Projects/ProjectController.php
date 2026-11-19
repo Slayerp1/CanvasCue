@@ -12,6 +12,7 @@ use App\Http\Requests\Projects\StoreProjectRequest;
 use App\Http\Requests\Projects\UpdateProjectRequest;
 use App\Models\Canvas;
 use App\Models\Project;
+use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -83,6 +84,20 @@ class ProjectController extends Controller
             'project' => [
                 'id' => $project->public_id,
                 'name' => $project->name,
+                // Breadcrumb trail of parent projects this viewer can see (nearest last).
+                'ancestors' => $this->ancestors($project, $user),
+                'children' => $project->children()
+                    ->whereNull('archived_at')
+                    ->withCount('canvases')
+                    ->orderBy('name')
+                    ->get()
+                    ->filter(fn (Project $child): bool => $user !== null && Gate::forUser($user)->allows('view', $child))
+                    ->map(fn (Project $child): array => ['id' => $child->public_id, 'name' => $child->name, 'canvasCount' => $child->canvases_count])
+                    ->values()
+                    ->all(),
+                'canCreateSubproject' => $user !== null && $project->archived_at === null
+                    && Gate::forUser($user)->allows('update', $project) && $project->depth() < Project::MAX_DEPTH,
+                'workspaceId' => $project->workspace->public_id,
                 'description' => $project->description,
                 'color' => $project->color,
                 'visibility' => $project->visibility,
@@ -102,9 +117,31 @@ class ProjectController extends Controller
 
     public function store(StoreProjectRequest $request, Workspace $workspace, CreateProject $createProject): RedirectResponse
     {
-        $createProject->handle($workspace, $request->user(), $request->validated());
+        $parent = $request->parentProject();
+        $project = $createProject->handle($workspace, $request->user(), $request->validated(), $parent);
+
+        // A new sub-project opens straight away so it can be named.
+        if ($parent !== null) {
+            return to_route('projects.show', $project->public_id)->with('status', 'project-created');
+        }
 
         return to_route('dashboard')->with('status', 'project-created');
+    }
+
+    /** @return list<array{id: string, name: string}> */
+    private function ancestors(Project $project, ?User $user): array
+    {
+        $trail = [];
+        $current = $project->parent;
+        while ($current !== null && count($trail) < Project::MAX_DEPTH) {
+            if ($user === null || ! Gate::forUser($user)->allows('view', $current)) {
+                break;
+            }
+            array_unshift($trail, ['id' => $current->public_id, 'name' => $current->name]);
+            $current = $current->parent;
+        }
+
+        return $trail;
     }
 
     public function update(UpdateProjectRequest $request, Project $project, UpdateProject $updateProject): RedirectResponse

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\FinishCanvasReview;
+use App\Domain\Canvases\Actions\RecordCanvasView;
 use App\Domain\Canvases\Enums\ReviewAudience;
 use App\Domain\Canvases\Enums\ReviewDecisionOutcome;
 use App\Domain\Canvases\Services\CanvasAssetResponse;
@@ -48,7 +49,7 @@ class GuestAccessController extends Controller
 
         $canvas->load([
             'project:id,public_id,workspace_id,name',
-            'workspace:id,public_id,name',
+            'workspace:id,public_id,name,settings',
             'versions' => fn ($query) => $query->orderByDesc('version_number'),
             'renderJobs' => fn ($query) => $query
                 ->latest()
@@ -71,6 +72,7 @@ class GuestAccessController extends Controller
             $invitation?->email ?? $existingIdentity?->email,
         );
         $guestName = $identity->display_name;
+        rescue(fn () => app(RecordCanvasView::class)->handle($canvas, $identity), report: true);
 
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
@@ -100,7 +102,7 @@ class GuestAccessController extends Controller
                 'title' => $canvas->title,
                 'type' => $canvas->type,
                 'extensionOnly' => $canvas->isExtensionOnly(),
-                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('guest.canvases.asset', $token, false), $currentVersion),
+                'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('guest.canvases.asset', $token, false), $currentVersion, $canvas->workspace->guestAssetDownloadsEnabled()),
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
                 'normalizedUrl' => $canvas->normalized_url,
@@ -184,7 +186,8 @@ class GuestAccessController extends Controller
             canvas: $canvas,
             author: $identity,
             anchor: $request->validated('anchor'),
-            body: $request->validated('body'),
+            body: (string) ($request->validated('body') ?? ''),
+            suggestion: $request->validated('suggestion'),
             title: $request->validated('title'),
             version: $version,
             attachments: array_values($request->file('attachments', [])),
@@ -279,7 +282,11 @@ class GuestAccessController extends Controller
         $canvas = $guestAccess->resolveCanvasOrFail($token);
         $guestAccess->assertUnlocked($request, $canvas);
 
-        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null);
+        // Guests always see the file (they review it), but downloading the original follows the workspace setting.
+        $download = $request->boolean('download');
+        abort_if($download && ! $canvas->workspace->guestAssetDownloadsEnabled(), 403, 'Downloads are turned off for this canvas.');
+
+        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null, $download);
     }
 
     public function threadScreenshot(

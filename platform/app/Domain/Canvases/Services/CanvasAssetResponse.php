@@ -15,7 +15,7 @@ class CanvasAssetResponse
     /**
      * @param  int|null  $versionNumber  Serve that version's file; defaults to the canvas's current file.
      */
-    public function make(Canvas $canvas, ?int $versionNumber = null): StreamedResponse
+    public function make(Canvas $canvas, ?int $versionNumber = null, bool $download = false): StreamedResponse
     {
         $canvas->loadMissing('sourceAsset');
         $asset = $canvas->sourceAsset;
@@ -38,7 +38,7 @@ class CanvasAssetResponse
                 'Referrer-Policy' => 'no-referrer',
                 'Cross-Origin-Resource-Policy' => 'same-origin',
             ],
-            'inline',
+            $download ? 'attachment' : 'inline',
         );
     }
 
@@ -63,7 +63,7 @@ class CanvasAssetResponse
     /**
      * @return array{kind: string, url: string, name: string|null, width: int|null, height: int|null}|null
      */
-    public function payload(Canvas $canvas, string $url, ?CanvasVersion $version = null): ?array
+    public function payload(Canvas $canvas, string $url, ?CanvasVersion $version = null, bool $downloadable = true): ?array
     {
         if (! $canvas->isAssetCanvas()) {
             return null;
@@ -76,6 +76,8 @@ class CanvasAssetResponse
         return [
             'kind' => $canvas->type,
             'url' => $version !== null ? $url.'?version='.$version->version_number : $url,
+            // "Download original": always for members; for guests only when the workspace allows it.
+            'downloadUrl' => $downloadable ? $url.'?'.http_build_query(array_filter(['version' => $version?->version_number, 'download' => 1])) : null,
             'name' => $asset?->original_name,
             'width' => data_get($asset?->metadata, 'width'),
             'height' => data_get($asset?->metadata, 'height'),

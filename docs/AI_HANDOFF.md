@@ -6,6 +6,14 @@
 
 ## Outcome
 
+**2026-11-19: half-built features fixed** (see `docs/PASTEL_GAP_ANALYSIS.md` §4):
+- **Text suggestions:** bridge `editableText`, `suggest:preview` and `suggest:clear`; comment `metadata.suggestion`; `TextSuggestion` in thread parts.
+- **Sub-projects:** migration `2026_11_19_170000_add_parent_project_to_projects`; `Project::parent/children/depth`, `MAX_DEPTH = 3`; `StoreProjectRequest` parent validation; sidebar tree and project-page breadcrumbs/children.
+- **Previously viewed:** migration `2026_11_19_160000_create_canvas_views_table`; `RecordCanvasView`; `canvases.viewers`.
+- **Asset downloads:** `Workspace::guestAssetDownloadsEnabled()`, guest `?download=1` returns 403 when off, `downloadUrl` in the asset payload, settings limited to owners/admins.
+- **Google toggle:** hidden.
+- **Dashboard fixes:** a 500 for restricted projects with members (`members.user` eager load), and restricted projects now filtered by the view policy.
+
 **2026-11-19: brand colour is now teal.** This matches the teal-and-lime logo. Buttons, links, focus rings, the review frame, the CSS `--primary`/`--ring`/`--sidebar-primary` variables, `.btn-primary` and the extension popup and overlay all use `#0F766E` (white text 5.5:1, WCAG AA), with hover `#115E59`, tint `#ECFDF8` and input border `#9FCFC8`. Tailwind `blue-*` classes became `teal-*`; small blue text became `teal-700`. **The Active comment status stays blue (`#2563ff`)** so pins and chips remain distinct from Resolved green. That covers `STATUS_META`, the card legend dot, extension pins and renderer screenshot pins. The avatar palette is unchanged. Also fixed: the dashboard card placeholder text (`text-slate-400`, 11px) failed axe colour-contrast and is now `text-slate-500`.
 
 **2026-11-19: new logo (user-chosen option A, "layered canvases").** This is an original mark in a flat, overlapping-shapes style: two rounded squares, lime (#B8E62E) behind teal (#0EA5A0), green (#16C784) where they overlap, and a white pin dot. The colours were chosen by the user (teal & lime). It is used in `public/canvascue-logo.svg` (wordmark), `public/favicon.svg`/`.png`, `AppLogoIcon` (sign-in pages, review footer, home), and the extension icons. It replaces the earlier frame-and-pin mark.
@@ -356,6 +364,14 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Tests run and results
 
+- 2026-11-19 half-built fixes:
+  - `php artisan test`: 471 passed. New: `CanvasViewersTest` (3), `SubProjectTest` (5, incl. the dashboard access fix), `TextSuggestionTest` (3), and 2 download tests in `AssetCanvasTest`.
+  - Pint, Prettier, `tsc` and build pass.
+  - Browser:
+    - Text suggestion on the proxied example.com canvas 7/7: button on a paragraph, prefilled editor, live in-page preview, cancel restores, send restores, old/new shown in the thread, no errors. The test thread was removed afterwards.
+    - Sub-projects and Previously viewed 6/6.
+  - Suites: review 2/2, accessibility 7/7, realtime 5/5.
+
 - 2026-11-19 teal theme: `php artisan test` 458 passed. Accessibility suite 7/7 (axe found the placeholder contrast issue, now fixed), realtime 5/5, `laravel-review.spec.ts` 2/2, extension helper tests 8/8. Prettier, `tsc` and build pass. Dashboard and review pages checked by screenshot.
 
 - 2026-11-19 completion pass. Full `php artisan test`: 458 passed. New coverage:
@@ -610,7 +626,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Start with its section 4: fix or hide the half-built UI (Suggest text changes, sub-projects, Google sign-in toggle, unenforced asset downloads, empty Previously viewed). 
+See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Section 4 (half-built UI) is done; next are bulk actions and AI agent connections. 
 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 

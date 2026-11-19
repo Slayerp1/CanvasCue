@@ -122,4 +122,10 @@ class Workspace extends Model
             ->where('user_id', $user->id)
             ->value('role');
     }
+
+    /** Whether clients and guests may download original image/PDF canvas files (Settings → Account). */
+    public function guestAssetDownloadsEnabled(): bool
+    {
+        return filter_var(data_get($this->settings, 'asset_downloads_enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
 }

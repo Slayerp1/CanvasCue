@@ -25,7 +25,11 @@ class StoreCommentThreadRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'body' => ['required', 'string', 'min:1', 'max:5000'],
+            // A text suggestion may stand on its own; otherwise a comment needs a body.
+            'body' => ['required_without:suggestion', 'nullable', 'string', 'max:5000'],
+            'suggestion' => ['nullable', 'array'],
+            'suggestion.original' => ['required_with:suggestion', 'string', 'max:2000'],
+            'suggestion.suggested' => ['required_with:suggestion', 'string', 'max:2000', 'different:suggestion.original'],
             'title' => ['nullable', 'string', 'max:160'],
             'attachments' => ['nullable', 'array', 'max:'.CommentAttachment::MAX_FILES],
             'attachments.*' => ['file', 'max:'.CommentAttachment::MAX_KILOBYTES, 'mimetypes:'.implode(',', CommentAttachment::ALLOWED_MIME_TYPES)],

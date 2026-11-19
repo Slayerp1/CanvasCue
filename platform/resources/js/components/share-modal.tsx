@@ -11,6 +11,24 @@ import axios from 'axios';
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Info, Send, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+function timeAgo(iso: string): string {
+    const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    const units: Array<[number, Intl.RelativeTimeFormatUnit]> = [
+        [60, 'second'],
+        [60, 'minute'],
+        [24, 'hour'],
+        [30, 'day'],
+        [12, 'month'],
+        [Number.POSITIVE_INFINITY, 'year'],
+    ];
+    let value = seconds;
+    for (const [size, unit] of units) {
+        if (value < size) return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-Math.floor(value), unit);
+        value /= size;
+    }
+    return '';
+}
+
 interface ShareModalProps {
     canvas: any;
     children?: React.ReactNode;
@@ -158,8 +176,29 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         return mode;
     })();
 
-    // Use actual viewers if available, otherwise fallback to mock
-    const viewers = canvas.viewers || [];
+    // "Previously viewed": loaded when the dialog opens (only people who manage the canvas get a list).
+    const [viewers, setViewers] = useState<Array<{ id: string; name: string; email: string | null; initials: string; time: string }>>([]);
+    useEffect(() => {
+        if (!isOpen || !canvas?.id) return;
+        let cancelled = false;
+        axios
+            .get(route('canvases.viewers', canvas.id))
+            .then(({ data }) => {
+                if (cancelled) return;
+                setViewers(
+                    (data.viewers ?? []).map(
+                        (viewer: { id: string; name: string; email: string | null; initials: string; lastViewedAt: string }) => ({
+                            ...viewer,
+                            time: timeAgo(viewer.lastViewedAt),
+                        }),
+                    ),
+                );
+            })
+            .catch(() => !cancelled && setViewers([]));
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, canvas?.id]);
 
     const {
         data: settingsData,

@@ -649,6 +649,17 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             <Link href={route('dashboard')} className="transition-colors hover:text-[#111]">
                                 Home
                             </Link>
+                            {(project.ancestors ?? []).map((ancestor) => (
+                                <span key={ancestor.id} className="contents">
+                                    <span>›</span>
+                                    <Link
+                                        href={route('projects.show', ancestor.id)}
+                                        className="max-w-[10rem] truncate transition-colors hover:text-[#111]"
+                                    >
+                                        {ancestor.name}
+                                    </Link>
+                                </span>
+                            ))}
                             <span>›</span>
                             <span className="max-w-xs truncate font-medium text-[#111]">{project.name}</span>
                         </>
@@ -761,10 +772,14 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-[180px]">
-                                {project.canUpdate && !isArchived && (
+                                {project.canCreateSubproject && (
                                     <DropdownMenuItem
                                         onSelect={() => {
-                                            /* Handle New Sub-project */
+                                            router.post(route('workspaces.projects.store', project.workspaceId), {
+                                                name: 'New sub-project',
+                                                description: '',
+                                                parent_project_id: project.id,
+                                            });
                                         }}
                                         className="cursor-pointer gap-2 text-[13px]"
                                     >
@@ -879,6 +894,29 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                         {project.canvases.length} result{project.canvases.length !== 1 ? 's' : ''}
                     </span>
                 </div>
+
+                {/* Sub-projects */}
+                {(project.children ?? []).length > 0 && (
+                    <section className="mt-6" aria-labelledby="subprojects-heading">
+                        <h2 id="subprojects-heading" className="mb-2 text-[12px] font-semibold tracking-wide text-[#8c8782] uppercase">
+                            Sub-projects ({project.children!.length})
+                        </h2>
+                        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {project.children!.map((child) => (
+                                <li key={child.id}>
+                                    <Link
+                                        href={route('projects.show', child.id)}
+                                        className="flex items-center gap-2 rounded-lg border border-[#ece8e4] bg-white px-3.5 py-3 text-sm text-[#262626] transition-colors hover:bg-[#f7f6f4] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
+                                    >
+                                        <FolderPlus className="size-4 text-[#6f6964]" aria-hidden="true" />
+                                        <span className="truncate font-medium">{child.name}</span>
+                                        <span className="text-[#8c8782]">({child.canvasCount})</span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
 
                 {/* Canvas grid */}
                 <section className="mt-6" aria-label="Project canvases">

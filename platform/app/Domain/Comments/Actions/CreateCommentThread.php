@@ -30,7 +30,7 @@ class CreateCommentThread
         private readonly QueueCommentScreenshot $queueScreenshot,
     ) {}
 
-    public function handle(Canvas $canvas, User|GuestIdentity $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null, array $labels = [], string $visibility = CommentThread::VISIBILITY_PUBLIC, array $attachments = []): CommentThread
+    public function handle(Canvas $canvas, User|GuestIdentity $author, array $anchor, string $body, ?string $title = null, ?CanvasVersion $version = null, array $labels = [], string $visibility = CommentThread::VISIBILITY_PUBLIC, array $attachments = [], ?array $suggestion = null): CommentThread
     {
         // Guests can only ever author public feedback; team-only threads are a member capability.
         if ($author instanceof GuestIdentity || ! in_array($visibility, [CommentThread::VISIBILITY_PUBLIC, CommentThread::VISIBILITY_TEAM], true)) {
@@ -43,6 +43,10 @@ class CreateCommentThread
         $canvas->loadMissing('project');
         $normalizedAnchor = $this->normalizeAnchor($anchor);
         $body = trim($body);
+        $suggestion = $this->cleanSuggestion($suggestion);
+        if ($body === '' && $suggestion !== null) {
+            $body = 'Suggested a text change.';
+        }
 
         if ($body === '') {
             throw new InvalidArgumentException('Comment body is required.');
@@ -51,7 +55,7 @@ class CreateCommentThread
         $version = $version ?? $canvas->versions()->orderByDesc('version_number')->first();
         $cleanLabels = array_values(array_filter(array_unique(array_map('trim', $labels))));
 
-        [$thread, $mentionedUsers, $properties] = DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version, $cleanLabels, $visibility, $attachments): array {
+        [$thread, $mentionedUsers, $properties] = DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version, $cleanLabels, $visibility, $attachments, $suggestion): array {
             $thread = CommentThread::query()->create([
                 'workspace_id' => $canvas->workspace_id,
                 'project_id' => $canvas->project_id,
@@ -72,9 +76,11 @@ class CreateCommentThread
                 'guest_identity_id' => $author instanceof GuestIdentity ? $author->id : null,
                 'body' => $body,
                 'visibility' => $visibility === CommentThread::VISIBILITY_TEAM ? Comment::VISIBILITY_TEAM : Comment::VISIBILITY_PUBLIC,
-                'metadata' => [
+                'metadata' => array_filter([
                     'kind' => 'thread_initial_comment',
-                ],
+                    // "Suggest text changes": the page's original text and the proposed replacement.
+                    'suggestion' => $suggestion,
+                ]),
             ]);
 
             if ($attachments !== []) {
@@ -194,5 +200,22 @@ class CreateCommentThread
     private function clampCoordinate(float $value): float
     {
         return round(min(max($value, 0), 1), 4);
+    }
+
+    /**
+     * @return array{original: string, suggested: string}|null
+     */
+    private function cleanSuggestion(?array $suggestion): ?array
+    {
+        if ($suggestion === null) {
+            return null;
+        }
+
+        $original = mb_substr(trim((string) ($suggestion['original'] ?? '')), 0, 2000);
+        $suggested = mb_substr(trim((string) ($suggestion['suggested'] ?? '')), 0, 2000);
+
+        return $original !== '' && $suggested !== '' && $original !== $suggested
+            ? ['original' => $original, 'suggested' => $suggested]
+            : null;
     }
 }

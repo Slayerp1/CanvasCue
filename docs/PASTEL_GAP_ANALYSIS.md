@@ -14,20 +14,20 @@
 
 | # | Gap | Pastel | CanvasCue today | Priority |
 |---|---|---|---|---|
-| 1 | In-place text suggestions | Edit the page's text directly; save as a suggestion | Button labelled "Suggest text changes" only submits a normal comment | **P1** |
+| 1 | In-place text suggestions | Edit the page's text directly; save as a suggestion | ✅ Done 2026-11-19 (live preview on the page; old/new text in the thread) | — |
 | 2 | Bulk actions on comments | Select many, then change status / assign / visibility / delete | None | **P1** |
-| 3 | "Previously viewed" in Share | Lists who opened the canvas and when | UI exists, but the server always sends an empty list | **P1** |
-| 4 | Asset-download permission | Team setting controls whether guests can download files | Toggle is saved but never enforced | **P1** |
+| 3 | "Previously viewed" in Share | Lists who opened the canvas and when | ✅ Done 2026-11-19 | — |
+| 4 | Asset-download permission | Team setting controls whether guests can download files | ✅ Done 2026-11-19 (enforced; Download original button) | — |
 | 5 | AI agent connections (MCP/CLI) | Claude, ChatGPT/Codex, Cursor and other agents read comments and resolve them | None (only the browser-extension API) | **P1** |
 | 6 | Personal access tokens + public API | Tokens for API, MCP and CLI, revocable in settings | Only browser-extension tokens | P2 |
 | 7 | Export integrations | Asana, ClickUp, Jira, Monday, Trello, Webhook, Zapier | CSV and PDF export only | P2 |
 | 8 | Per-thread activity history | Thread shows who created it and every status/assignment change | Only canvas-level activity | P2 |
 | 9 | "Copy as prompt" | Copies a comment with page and element context for AI coding tools | None | P2 |
 | 10 | Broken-link scanner | Scans the site, lists links returning 404 with their location, and lets you suggest the correct URL | None | P2 |
-| 11 | Sub-projects | Nested projects ("Add sub-project") | Menu item and button exist; handler is empty, no data model | P2 |
+| 11 | Sub-projects | Nested projects ("Add sub-project") | ✅ Done 2026-11-19 (max 3 levels) | — |
 | 12 | "Only me" canvas access | Only me / Only my team / Anyone with the link | Team or link/invite only; no private canvas | P2 |
 | 13 | Proactive reviewer nudge | Toast on the review page: waiting on N reviewers, with a link to Next Steps | Next Steps panel exists, but no nudge | P2 |
-| 14 | Sign in with Google | Real Google sign-in | Profile toggle stored; no OAuth flow | P2 |
+| 14 | Sign in with Google | Real Google sign-in | Toggle hidden; OAuth not built (needs Socialite + Google credentials) | P2 |
 | 15 | Version naming + confirm | "New version" asks to confirm and takes an optional name | Creates an unnamed version immediately | P3 |
 | 16 | Plan limits, upgrade, billing | Limit dialog listing active canvases; plans, card, invoices, coupons | Quota enforced with a plain validation error; no billing | P3 (decision) |
 | 17 | Card menu keyboard shortcuts | S settings, M move, A archive, ⌘⌫ delete | Menu without shortcuts | P3 |
@@ -189,21 +189,32 @@ Then add Zapier, then one-click "Create Jira/Asana issue" from a thread. Each is
 
 ---
 
-## 4. Half-built items found in CanvasCue
+## 4. Half-built items found in CanvasCue (fixed 2026-11-19)
 
-These show UI that doesn't work. Fix or hide them first:
+These showed UI that didn't work. All five are now resolved:
 
-1. **"Suggest text changes"** in the comment composer only submits the comment (§3.1).
-2. **"New sub-project" / "Add sub-project"** have no handler or data model (§3.10).
-3. **"Sign in with Google"** toggle has no OAuth (§3.13).
-4. **Asset downloads** toggle is not enforced (§3.4).
-5. **"Previously viewed"** in Share is always empty (§3.3).
+1. **"Suggest text changes": built (P1 gap #1 closed).**
+   - On plain text elements the composer offers "Suggest text changes". The editor is prefilled with the element's full text (bridge `editableText`, ≤ 2,000 characters).
+   - While you type, the page shows the new text in place via bridge `suggest:preview`. It is plain text only, outlined, and restored on cancel or send.
+   - The comment stores `metadata.suggestion {original, suggested}`, and the note is optional.
+   - The thread shows old text struck through, new text highlighted, and "Copy new text". Members and guests can both suggest.
+2. **Sub-projects: built (gap #11 closed).**
+   - `projects.parent_project_id`, same workspace, max 3 levels. New sub-projects inherit the parent's visibility and restricted members.
+   - The sidebar shows a tree, the project page has breadcrumbs and a "Sub-projects" list, and both "Add sub-project" entry points work.
+3. **"Sign in with Google": toggle hidden** until real Google OAuth exists (gap #14 still open; needs Socialite and the user's Google OAuth credentials).
+4. **Asset downloads: enforced (P1 gap #4 closed).**
+   - Image/PDF canvases have "Download original": in the export menu for members, and as a footer button for guests when allowed.
+   - The guest download URL returns 403 when the workspace setting is off. Viewing still works.
+   - Only owners and admins can change the setting (previously any member could).
+5. **"Previously viewed": built (P1 gap #3 closed).** `canvas_views` records member and guest visits to the review page (at most every 5 minutes). The Share dialog loads the list from `GET canvases/{canvas}/viewers`, managers only, with public ids only.
 
----
+Also fixed while doing this:
+- **Dashboard 500:** the dashboard crashed for workspaces with a restricted project that had members (wrong eager load).
+- **Restricted projects shown to everyone:** the dashboard listed restricted projects, and their canvases, to every workspace member. It now checks project access.
 
 ## 5. Recommended order
 
-1. **Fix or hide the half-built items (§4).** Small, removes broken promises. Enforcing asset downloads and real viewer tracking are quick wins.
+1. ~~Fix or hide the half-built items (§4)~~ (done 2026-11-19).
 2. **Bulk actions.**
 3. **In-place text suggestions.**
 4. **Per-thread activity and "Copy as prompt".**

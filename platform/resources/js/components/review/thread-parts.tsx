@@ -134,6 +134,7 @@ export function ReviewCommentItem({ comment, guestToken }: { comment: ReviewThre
             ) : (
                 <p className={`mt-1 text-sm ${comment.isDeleted ? 'text-muted-foreground italic' : ''}`}>{comment.body}</p>
             )}
+            {!comment.isDeleted && comment.suggestion && <TextSuggestion suggestion={comment.suggestion} />}
             {!comment.isDeleted && (comment.attachments?.length ?? 0) > 0 && (
                 <AttachmentList attachments={comment.attachments ?? []} guestToken={guestToken} />
             )}
@@ -516,4 +517,29 @@ export function AttachmentPicker({ files, onChange, compact = false }: { files: 
 export function firstAttachmentError(errors: Record<string, string | undefined>): string | null {
     const key = Object.keys(errors).find((name) => name === 'attachments' || name.startsWith('attachments.'));
     return key ? (errors[key] ?? null) : null;
+}
+
+/** A "Suggest text changes" proposal: the page's text struck through, the new text highlighted. */
+function TextSuggestion({ suggestion }: { suggestion: { original: string; suggested: string } }) {
+    const [copied, setCopied] = useState(false);
+    return (
+        <div className="mt-2 rounded-md border border-[#cdeae4] bg-white p-2.5 text-[13px]" aria-label="Suggested text change">
+            <div className="mb-1 text-[11px] font-semibold tracking-wide text-[#0F766E] uppercase">Suggested text change</div>
+            <p className="text-gray-500 line-through decoration-red-400">
+                <span className="sr-only">Current text: </span>
+                {suggestion.original}
+            </p>
+            <p className="mt-1 rounded bg-[#ECFDF8] px-1 text-gray-900">
+                <span className="sr-only">Suggested text: </span>
+                {suggestion.suggested}
+            </p>
+            <button
+                type="button"
+                className="mt-1.5 text-[12px] font-medium text-[#0F766E] hover:underline"
+                onClick={() => navigator.clipboard?.writeText(suggestion.suggested).then(() => setCopied(true))}
+            >
+                {copied ? 'Copied' : 'Copy new text'}
+            </button>
+        </div>
+    );
 }

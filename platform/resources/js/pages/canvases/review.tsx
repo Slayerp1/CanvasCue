@@ -120,6 +120,10 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     // Where the draft popover sits in the review frame when that differs from the anchor (image/PDF canvases).
     const [draftFramePoint, setDraftFramePoint] = useState<{ x: number; y: number } | null>(null);
     const versionFileInput = useRef<HTMLInputElement>(null);
+    // "Suggest text changes": the clicked element's full text (plain text elements only) and the edited version.
+    const [suggestText, setSuggestText] = useState<string | null>(null);
+    const editableText = (draftAnchor?.selection as { editableText?: string | null } | undefined)?.editableText ?? null;
+    const suggestionReady = suggestText !== null && editableText !== null && suggestText.trim() !== '' && suggestText.trim() !== editableText;
     const [versionUploadError, setVersionUploadError] = useState<string | null>(null);
     const [anchorPositions, setAnchorPositions] = useState<Record<string, AnchorPosition>>({});
     // True once the frame's bridge has reported live pin positions; older bridges never do.
@@ -694,8 +698,29 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         }
     }
 
+    function postToTargetFrame(type: string, payload: Record<string, unknown> = {}) {
+        const frame = targetFrameRef.current;
+        if (!(frame instanceof HTMLIFrameElement) || !frame.contentWindow || !frameSrc) return;
+        const targetOrigin = frameUsesProxy ? proxyTargetOrigin : expectedBridgeOrigin(frameSrc);
+        if (!targetOrigin) return;
+        frame.contentWindow.postMessage({ channel: 'canvascue.parent', version: 1, type, payload }, targetOrigin);
+    }
+
+    function previewSuggestion(text: string) {
+        const selector = draftAnchor?.selection?.selector;
+        if (selector) postToTargetFrame('suggest:preview', { selector, text });
+    }
+
+    function clearSuggestionPreview() {
+        postToTargetFrame('suggest:clear');
+    }
+
     function submitCommentThread(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        commentThreadForm.transform((data) => ({
+            ...data,
+            suggestion: suggestionReady ? { original: editableText, suggested: suggestText!.trim() } : undefined,
+        }));
 
         if (!draftAnchor) {
             commentThreadForm.setError('anchor', 'Create a draft anchor before saving a comment.');
@@ -717,6 +742,13 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
             },
         });
     }
+
+    // A new or closed draft ends any text suggestion and restores the page.
+    useEffect(() => {
+        setSuggestText(null);
+        clearSuggestionPreview();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [draftAnchor]);
 
     return (
         <div className="flex min-h-screen flex-col bg-white text-[#242424]">
@@ -1064,23 +1096,72 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                         }}
                                                     >
                                                         <form data-testid="draft-anchor-form" onSubmit={submitCommentThread}>
-                                                            <div className="border-b border-[#f1f1f1] bg-[#fdfdfd] p-1.5">
-                                                                <Button
-                                                                    type="submit"
-                                                                    variant="default"
-                                                                    className="h-8 w-full justify-start rounded-xl bg-[#0F766E] text-xs font-medium text-white hover:bg-[#115E59]"
-                                                                >
-                                                                    <Type className="mr-2 size-3.5" />
-                                                                    Suggest text changes
-                                                                </Button>
-                                                            </div>
+                                                            {editableText !== null && suggestText === null && (
+                                                                <div className="border-b border-[#f1f1f1] bg-[#fdfdfd] p-1.5">
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="default"
+                                                                        onClick={() => {
+                                                                            setSuggestText(editableText);
+                                                                            previewSuggestion(editableText);
+                                                                        }}
+                                                                        className="h-8 w-full justify-start rounded-xl bg-[#0F766E] text-xs font-medium text-white hover:bg-[#115E59]"
+                                                                    >
+                                                                        <Type className="mr-2 size-3.5" />
+                                                                        Suggest text changes
+                                                                    </Button>
+                                                                </div>
+                                                            )}
+                                                            {suggestText !== null && editableText !== null && (
+                                                                <div className="border-b border-[#f1f1f1] bg-[#f7fdfb] p-3">
+                                                                    <label
+                                                                        htmlFor="suggested-text"
+                                                                        className="mb-1 block text-[11px] font-semibold tracking-wide text-[#0F766E] uppercase"
+                                                                    >
+                                                                        Suggested text
+                                                                    </label>
+                                                                    <textarea
+                                                                        id="suggested-text"
+                                                                        autoFocus
+                                                                        value={suggestText}
+                                                                        maxLength={2000}
+                                                                        onChange={(event) => {
+                                                                            setSuggestText(event.target.value);
+                                                                            previewSuggestion(event.target.value);
+                                                                        }}
+                                                                        className="min-h-[60px] w-full resize-y rounded-md border border-[#9FCFC8] bg-white p-2 text-[13px] leading-relaxed text-gray-800 focus:border-[#0F766E] focus:ring-1 focus:ring-[#0F766E]"
+                                                                    />
+                                                                    <div className="mt-1 flex items-center justify-between text-[11px] text-gray-500">
+                                                                        <span>Previewed on the page while you type.</span>
+                                                                        <button
+                                                                            type="button"
+                                                                            className="font-medium text-[#0F766E] hover:underline"
+                                                                            onClick={() => {
+                                                                                setSuggestText(null);
+                                                                                clearSuggestionPreview();
+                                                                            }}
+                                                                        >
+                                                                            Cancel suggestion
+                                                                        </button>
+                                                                    </div>
+                                                                    {commentThreadForm.errors['suggestion.suggested'] && (
+                                                                        <p className="mt-1 text-xs text-red-600">
+                                                                            {commentThreadForm.errors['suggestion.suggested']}
+                                                                        </p>
+                                                                    )}
+                                                                </div>
+                                                            )}
                                                             <div className="p-3">
                                                                 <textarea
-                                                                    autoFocus
+                                                                    autoFocus={suggestText === null}
                                                                     value={commentThreadForm.data.body}
                                                                     onChange={(event) => commentThreadForm.setData('body', event.target.value)}
                                                                     className="min-h-[70px] w-full resize-none border-0 p-1 text-[13px] leading-relaxed text-gray-700 placeholder:text-gray-400 focus:ring-0"
-                                                                    placeholder="Or type your comment here..."
+                                                                    placeholder={
+                                                                        suggestText !== null
+                                                                            ? 'Add a note (optional)...'
+                                                                            : 'Or type your comment here...'
+                                                                    }
                                                                     onKeyDown={(event) => {
                                                                         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
                                                                             // Trigger manual form submission if needed, handled by onSubmit
@@ -1120,7 +1201,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                                             onChange={(files) => commentThreadForm.setData('attachments', files)}
                                                                         />
                                                                     </div>
-                                                                    {commentThreadForm.data.body.trim().length > 0 && (
+                                                                    {(commentThreadForm.data.body.trim().length > 0 || suggestionReady) && (
                                                                         <Button
                                                                             type="submit"
                                                                             size="sm"
@@ -1372,6 +1453,15 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         </>
                     )}
 
+                    {isGuest && assetSource?.downloadUrl && (
+                        <Button variant="ghost" size="icon" asChild className="hidden h-9 w-9 text-[#64748b] sm:inline-flex">
+                            <a href={assetSource.downloadUrl} title={`Download original ${assetSource.kind === 'pdf' ? 'PDF' : 'image'}`}>
+                                <Download className="size-5" />
+                                <span className="sr-only">Download original {assetSource.kind === 'pdf' ? 'PDF' : 'image'}</span>
+                            </a>
+                        </Button>
+                    )}
+
                     {!isGuest && (
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -1381,6 +1471,13 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                                {assetSource?.downloadUrl && (
+                                    <DropdownMenuItem asChild>
+                                        <a href={assetSource.downloadUrl} className="w-full cursor-pointer">
+                                            Download original {assetSource.kind === 'pdf' ? 'PDF' : 'image'}
+                                        </a>
+                                    </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem asChild>
                                     <a href={route('canvases.export.csv', canvas.id)} className="w-full cursor-pointer">
                                         Export to CSV

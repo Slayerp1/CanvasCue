@@ -211,7 +211,37 @@ class TargetBridgeScript
       },
       document: doc,
       text: rawText ? String(rawText).replace(/\s+/g, ' ').trim().slice(0, 160) || null : null,
+      // Full text of a plain text element (headings, paragraphs, buttons...), for "Suggest text changes".
+      editableText: isField ? null : editableTextOf(el),
     };
+  }
+
+  const INLINE_TAGS = new Set(['A', 'ABBR', 'B', 'BR', 'CITE', 'CODE', 'EM', 'I', 'MARK', 'S', 'SMALL', 'SPAN', 'STRONG', 'SUB', 'SUP', 'TIME', 'U']);
+  function editableTextOf(el) {
+    if (!el || !el.children) return null;
+    for (const child of el.children) {
+      if (!INLINE_TAGS.has(child.nodeName)) return null; // contains blocks, images, etc.
+    }
+    const text = String(el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+    return text && text.length <= 2000 ? text : null;
+  }
+
+  // Live preview of a suggested text change: swap in plain text (never HTML) and restore on clear.
+  const previews = new Map();
+  function previewText(selector, text) {
+    let el = null;
+    try { el = selector ? document.querySelector(selector) : null; } catch (err) { el = null; }
+    if (!el || editableTextOf(el) === null) return;
+    if (!previews.has(el)) previews.set(el, { nodes: Array.from(el.childNodes).map((n) => n.cloneNode(true)), outline: el.style.outline });
+    el.textContent = String(text).slice(0, 2000);
+    el.style.outline = '2px dashed #0F766E';
+  }
+  function clearPreviews() {
+    previews.forEach((saved, el) => {
+      el.replaceChildren(...saved.nodes);
+      el.style.outline = saved.outline;
+    });
+    previews.clear();
   }
 
   window.addEventListener('click', (e) => {
@@ -300,6 +330,15 @@ class TargetBridgeScript
     if (e.data.type === 'anchor:focus') {
       const id = e.data.payload && typeof e.data.payload.id === 'string' ? e.data.payload.id.slice(0, 64) : null;
       focusAnchor(id);
+      return;
+    }
+    if (e.data.type === 'suggest:preview') {
+      const p = e.data.payload || {};
+      if (typeof p.selector === 'string' && typeof p.text === 'string') previewText(p.selector.slice(0, 1024), p.text);
+      return;
+    }
+    if (e.data.type === 'suggest:clear') {
+      clearPreviews();
       return;
     }
     if (e.data.type !== 'anchors:set') return;

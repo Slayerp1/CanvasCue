@@ -9,6 +9,7 @@ use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\DeleteCanvas;
 use App\Domain\Canvases\Actions\FinishCanvasReview;
 use App\Domain\Canvases\Actions\MoveCanvas;
+use App\Domain\Canvases\Actions\RecordCanvasView;
 use App\Domain\Canvases\Actions\ReopenCanvasReview;
 use App\Domain\Canvases\Actions\RestoreCanvas;
 use App\Domain\Canvases\Actions\StoreDirectIframeCompatibility;
@@ -38,6 +39,7 @@ use App\Http\Requests\Comments\UpdateCommentRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadStatusRequest;
 use App\Http\Requests\Comments\UpdateCommentThreadTriageRequest;
 use App\Models\Canvas;
+use App\Models\CanvasView;
 use App\Models\Comment;
 use App\Models\CommentAttachment;
 use App\Models\CommentReaction;
@@ -161,6 +163,9 @@ class CanvasController extends Controller
 
         $viewer = $this->authorizedReviewViewer($request, $canvas);
         $isGuest = $viewer === null;
+
+        // "Previously viewed" in the Share dialog. Best effort: never blocks the page.
+        rescue(fn () => app(RecordCanvasView::class)->handle($canvas, $viewer), report: true);
 
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
@@ -444,7 +449,8 @@ HTML;
             canvas: $canvas,
             author: $request->user(),
             anchor: $request->validated('anchor'),
-            body: $request->validated('body'),
+            body: (string) ($request->validated('body') ?? ''),
+            suggestion: $request->validated('suggestion'),
             title: $request->validated('title'),
             version: $version,
             visibility: $request->validated('visibility') ?? CommentThread::VISIBILITY_PUBLIC,
@@ -768,6 +774,39 @@ HTML;
         $reopenCanvasReview->handle($canvas, $request->user());
 
         return back()->with('status', 'canvas-review-reopened');
+    }
+
+    /**
+     * Who has opened this canvas and when (members and guests), for people who manage it.
+     */
+    public function viewers(Request $request, Canvas $canvas): JsonResponse
+    {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $views = CanvasView::query()
+            ->where('canvas_id', $canvas->id)
+            ->with(['user:id,public_id,name,email', 'guestIdentity:id,public_id,display_name,email'])
+            ->orderByDesc('last_viewed_at')
+            ->limit(50)
+            ->get();
+
+        return response()->json([
+            'viewers' => $views->map(function (CanvasView $view) use ($request): ?array {
+                $name = $view->user?->name ?? $view->guestIdentity?->display_name;
+                if ($name === null) {
+                    return null;
+                }
+
+                return [
+                    'id' => $view->user?->public_id ?? $view->guestIdentity?->public_id,
+                    'name' => $view->user?->is($request->user()) ? $name.' (You)' : $name,
+                    'email' => $view->user?->email ?? $view->guestIdentity?->email,
+                    'initials' => collect(preg_split('/\s+/', trim($name)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode(''),
+                    'isGuest' => $view->user_id === null,
+                    'lastViewedAt' => $view->last_viewed_at->toISOString(),
+                ];
+            })->filter()->values(),
+        ]);
     }
 
     private function authorizedReviewViewer(Request $request, Canvas $canvas): ?User

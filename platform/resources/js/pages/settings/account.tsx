@@ -95,10 +95,14 @@ export default function Account({ assetDownloadsEnabled = true, members = [], in
                                     checked={data.asset_downloads_enabled}
                                     onCheckedChange={(checked) => setData('asset_downloads_enabled', checked)}
                                     aria-label="Toggle asset downloads"
+                                    disabled={!canManageInvitations}
                                 />
                                 <span className="text-[13px] font-medium text-gray-500">
                                     Asset downloads are turned {data.asset_downloads_enabled ? 'on' : 'off'}.
                                 </span>
+                                {!canManageInvitations && (
+                                    <span className="text-[12px] text-gray-500">Only workspace owners and admins can change this.</span>
+                                )}
                             </div>
                         </div>
                     </form>

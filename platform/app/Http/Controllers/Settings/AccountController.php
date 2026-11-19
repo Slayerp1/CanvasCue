@@ -89,6 +89,8 @@ class AccountController extends Controller
         $workspace = $membership?->workspace;
 
         if ($workspace) {
+            abort_unless($request->user()->canManageWorkspace($workspace), 403);
+
             $validated = $request->validate([
                 'asset_downloads_enabled' => ['required', 'boolean'],
             ]);
