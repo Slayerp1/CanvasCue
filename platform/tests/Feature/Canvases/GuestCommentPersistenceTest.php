@@ -105,12 +105,12 @@ test('identified guests can create public threads and replies on their shared ca
         ->and(json_encode($activities->pluck('properties')))->not->toContain('Guest-created feedback.')
         ->not->toContain('Guest follow-up reply.');
 
-    $notifications = $owner->notifications()->oldest()->get();
+    // Both notifications can share a created_at second (MySQL), so assert without relying on order.
+    $notifications = $owner->notifications()->get();
     expect($notifications)->toHaveCount(2)
-        ->and($notifications[0]->type)->toBe(CommentThreadActivityNotification::class)
-        ->and($notifications[0]->data['event_type'])->toBe('comment_thread.created')
-        ->and($notifications[1]->data['event_type'])->toBe('comment.created')
-        ->and($notifications[0]->data['actor_name'])->toBe('Client Reviewer')
+        ->and($notifications->pluck('type')->unique()->all())->toBe([CommentThreadActivityNotification::class])
+        ->and($notifications->pluck('data.event_type')->sort()->values()->all())->toBe(['comment.created', 'comment_thread.created'])
+        ->and($notifications->pluck('data.actor_name')->unique()->all())->toBe(['Client Reviewer'])
         ->and(json_encode($notifications->pluck('data')))->not->toContain('Guest-created feedback.')
         ->not->toContain('Guest follow-up reply.')
         ->not->toContain('private-client@example.test');

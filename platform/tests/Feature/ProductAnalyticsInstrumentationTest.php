@@ -16,6 +16,7 @@ use App\Models\ProductAnalyticsEvent;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 
 function analyticsAnchor(): array
@@ -87,7 +88,7 @@ test('allowlisted member and guest product actions record anonymous categorical 
         ProductAnalyticsEventName::CommentReplyCreated->value,
         ProductAnalyticsEventName::ReviewFinished->value,
         ProductAnalyticsEventName::ReviewFinished->value,
-    ])->and($events->pluck('properties')->all())->toBe([
+    ])->and($events->pluck('properties')->map(fn (array $properties): array => Arr::sortRecursive($properties))->all())->toBe(array_map(fn (array $properties): array => Arr::sortRecursive($properties), [
         ['canvas_type' => 'website'],
         ['actor_type' => 'member'],
         ['actor_type' => 'member'],
@@ -95,7 +96,7 @@ test('allowlisted member and guest product actions record anonymous categorical 
         ['actor_type' => 'guest'],
         ['actor_type' => 'member', 'outcome' => 'changes_requested'],
         ['actor_type' => 'guest', 'outcome' => 'approved'],
-    ]);
+    ]));
 
     $serialized = json_encode($events->map->toArray());
     expect($serialized)->not->toContain('Private Canvas Title')
