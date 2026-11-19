@@ -6,6 +6,8 @@
 
 ## Outcome
 
+**2026-11-19: new logo (user-chosen option A, "layered canvases").** This is an original mark in a flat, overlapping-shapes style: a yellow and a blue rounded square, cyan where they overlap, and a white pin dot. It is used in `public/canvascue-logo.svg` (wordmark), `public/favicon.svg`/`.png`, `AppLogoIcon` (sign-in pages, review footer, home), and the extension icons. It replaces the earlier frame-and-pin mark.
+
 **2026-11-19: third-party screenshot fallback removed.** Dashboard canvas cards and the project-settings canvas list used to load `api.microlink.io?url=<canvas URL>` whenever a canvas had no thumbnail, which sent every canvas address to a third party. Both now use only CanvasCue's own thumbnails, and otherwise show a local placeholder (domain + "Preview on its way"). A browser check of the dashboard found no screenshot-service requests; the only outside requests are font files from cdn.jsdelivr.net.
 
 **2026-11-19: remaining items completed.**
