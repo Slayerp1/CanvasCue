@@ -487,12 +487,10 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                     onClick={() => setSelectedCanvasIdForDeadline(c.id)}
                                                     className="group relative flex cursor-pointer items-center gap-3 p-3 transition-colors hover:bg-gray-50"
                                                 >
-                                                    {c.thumbnailUrl || c.normalizedUrl ? (
+                                                    {/* Only CanvasCue's own thumbnails; addresses never go to third-party services. */}
+                                                    {c.thumbnailUrl ? (
                                                         <img
-                                                            src={
-                                                                c.thumbnailUrl ||
-                                                                `https://api.microlink.io?url=${encodeURIComponent(c.normalizedUrl!)}&screenshot=true&embed=screenshot.url`
-                                                            }
+                                                            src={c.thumbnailUrl}
                                                             alt={c.title}
                                                             className="h-10 w-16 rounded border border-[#ece8e4] object-cover"
                                                         />

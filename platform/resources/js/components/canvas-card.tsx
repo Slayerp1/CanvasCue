@@ -18,6 +18,7 @@ import {
     ExternalLink,
     FileText,
     FolderInput,
+    Globe,
     LoaderCircle,
     MessageSquare,
     Monitor,
@@ -165,12 +166,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         }
     };
 
-    const previewUrl =
-        canvas.thumbnailUrl ||
-        // Never send private (extension-only) site addresses to the external screenshot service.
-        (canvas.normalizedUrl && !canvas.extensionOnly
-            ? `https://api.microlink.io?url=${encodeURIComponent(canvas.normalizedUrl)}&screenshot=true&embed=screenshot.url`
-            : null);
+    // Only CanvasCue's own thumbnails: canvas addresses are never sent to third-party screenshot services.
+    const previewUrl = canvas.thumbnailUrl || null;
 
     return (
         <article className="flex h-full w-full flex-col justify-between pb-4">
@@ -206,9 +203,10 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                 <span className="text-[12px] font-medium text-slate-500 select-none">PDF document</span>
                             </div>
                         ) : (
-                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-sm text-slate-500">
-                                <LoaderCircle className="mb-2 size-6 animate-spin text-slate-400" strokeWidth={2.5} />
-                                <span className="text-[12px] font-medium text-slate-400 select-none">Generating preview...</span>
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <Globe className="mb-1 size-7 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">{canvasDomain(canvas)}</span>
+                                <span className="text-[11px] text-slate-400 select-none">Preview on its way</span>
                             </div>
                         )}
                     </div>

@@ -6,6 +6,8 @@
 
 ## Outcome
 
+**2026-11-19: third-party screenshot fallback removed.** Dashboard canvas cards and the project-settings canvas list used to load `api.microlink.io?url=<canvas URL>` whenever a canvas had no thumbnail, which sent every canvas address to a third party. Both now use only CanvasCue's own thumbnails, and otherwise show a local placeholder (domain + "Preview on its way"). A browser check of the dashboard found no screenshot-service requests; the only outside requests are font files from cdn.jsdelivr.net.
+
 **2026-11-19: remaining items completed.**
 - **Branding.** No Pastel branding remains. `public/canvascue-logo.svg` and the favicon (`favicon.svg`/`.png`) are an original CanvasCue mark built from `AppLogoIcon`, and the share-modal text reads "Team CanvasCue".
 - **PDF thumbnails.** The upload dialog renders page 1 with PDF.js and sends it as `thumbnail`, waiting at most 5 s. When a manager opens a PDF with no thumbnail, the review page backfills one via `POST canvases/{canvas}/thumbnail` (update policy, sniffed JPEG/PNG ≤ 2 MB, private; `StoreCanvasThumbnail`). Private thumbnails are served by `GET canvases/{canvas}/thumbnail`, and `Canvas::thumbnailUrl()` now points there.
@@ -577,7 +579,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Known limitations
 
-- Extension: attachments, reactions, edits and assignment stay in CanvasCue. The Firefox manifest is untested. Web Store publishing (listing and review) is not done; only the zip is built. Live updates are 15 s polling, not Reverb. Pre-existing and unchanged: dashboard cards for website canvases without a thumbnail still send the site URL to microlink.io for a screenshot, and only extension-only canvases are excluded. Removing that third-party call is recommended.
+- Extension: attachments, reactions, edits and assignment stay in CanvasCue. The Firefox manifest is untested. Web Store publishing (listing and review) is not done; only the zip is built. Live updates are 15 s polling, not Reverb. Canvas cards no longer call microlink.io (removed 2026-11-19); without a CanvasCue thumbnail they show the domain and "Preview on its way".
 
 
 - On first use after installing packages, the Vite dev server optimises `pdfjs-dist` and reloads the page once. A PDF thumbnail is created at upload or the first time a manager opens the canvas. Encrypted PDFs get none and show the "PDF document" placeholder.
@@ -602,7 +604,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Remove the microlink.io screenshot fallback from dashboard cards (it sends canvas URLs to a third party). 
+
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
 ## Required handoff format
