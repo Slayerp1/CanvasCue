@@ -43,6 +43,16 @@ class StoreCommentThreadRequest extends FormRequest
             'anchor.scroll' => ['nullable', 'array'],
             'anchor.scroll.x' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'anchor.scroll.y' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // Element anchor reported by the target bridge: the clicked element and the click's offset within it.
+            'anchor.selection' => ['nullable', 'array'],
+            'anchor.selection.selector' => ['nullable', 'string', 'max:1024'],
+            'anchor.selection.text' => ['nullable', 'string', 'max:300'],
+            'anchor.selection.offset' => ['nullable', 'array'],
+            'anchor.selection.offset.x' => ['nullable', 'numeric', 'between:0,1'],
+            'anchor.selection.offset.y' => ['nullable', 'numeric', 'between:0,1'],
+            'anchor.selection.document' => ['nullable', 'array'],
+            'anchor.selection.document.x' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
+            'anchor.selection.document.y' => ['nullable', 'numeric', 'min:0', 'max:1000000'],
         ];
     }
 }

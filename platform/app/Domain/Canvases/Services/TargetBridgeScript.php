@@ -192,23 +192,89 @@ class TargetBridgeScript
     }
   });
 
-  window.addEventListener('click', (e) => {
-    if (mode === 'comment') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (currentSelection) {
-        post('target:click', { selection: currentSelection });
-      } else {
-        post('target:click', { 
-          selection: {
-            rect: { x: e.clientX + window.scrollX, y: e.clientY + window.scrollY, width: 0, height: 0 },
-            text: null,
-            selector: ''
-          }
-        });
-      }
+  // Describe the clicked element so a pin can follow it: selector, the click's offset within
+  // the element, the absolute document point, and a short text snippet (never form values).
+  function describeElementAnchor(el, clientX, clientY) {
+    const doc = { x: clientX + window.scrollX, y: clientY + window.scrollY };
+    if (!el || el.nodeType !== Node.ELEMENT_NODE || el === document.documentElement || el === document.body) {
+      return { selector: '', offset: null, document: doc, text: null };
     }
+    const r = el.getBoundingClientRect();
+    const tag = el.nodeName.toLowerCase();
+    const isField = tag === 'input' || tag === 'textarea' || tag === 'select' || el.isContentEditable;
+    const rawText = isField ? null : (currentSelection && currentSelection.text) || (el.innerText || el.textContent || '');
+    return {
+      selector: generateSelector(el),
+      offset: {
+        x: r.width > 0 ? Math.min(1, Math.max(0, (clientX - r.left) / r.width)) : 0.5,
+        y: r.height > 0 ? Math.min(1, Math.max(0, (clientY - r.top) / r.height)) : 0.5,
+      },
+      document: doc,
+      text: rawText ? String(rawText).replace(/\s+/g, ' ').trim().slice(0, 160) || null : null,
+    };
+  }
+
+  window.addEventListener('click', (e) => {
+    if (mode !== 'comment') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.target && e.target.nodeType === Node.ELEMENT_NODE ? e.target : document.elementFromPoint(e.clientX, e.clientY);
+    post('target:click', {
+      point: { x: e.clientX, y: e.clientY },
+      selection: describeElementAnchor(el, e.clientX, e.clientY),
+    });
   }, true);
+
+  // Live pin positions: the review shell sends the anchors for this page; we resolve each to its
+  // current on-screen point (element first, document point as fallback) and report back whenever
+  // the page scrolls, resizes or its layout changes.
+  let anchors = [];
+  let anchorFrame = 0;
+  function resolveAnchors() {
+    anchorFrame = 0;
+    if (anchors.length === 0) return;
+    const positions = anchors.map((a) => {
+      let el = null;
+      if (a.selector) {
+        try { el = document.querySelector(a.selector); } catch (_) { el = null; }
+      }
+      if (el) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 || r.height > 0) {
+          return { id: a.id, x: r.left + a.offsetX * r.width, y: r.top + a.offsetY * r.height, resolved: true };
+        }
+      }
+      if (a.docX !== null && a.docY !== null) {
+        return { id: a.id, x: a.docX - window.scrollX, y: a.docY - window.scrollY, resolved: false };
+      }
+      return { id: a.id, x: null, y: null, resolved: false };
+    });
+    post('target:anchors', { positions });
+  }
+  function scheduleAnchors() {
+    if (!anchorFrame) anchorFrame = requestAnimationFrame(resolveAnchors);
+  }
+  const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  window.addEventListener('message', (e) => {
+    if (e.source !== window.parent || !e.data || e.data.channel !== 'canvascue.parent' || e.data.type !== 'anchors:set') return;
+    const list = Array.isArray(e.data.payload && e.data.payload.anchors) ? e.data.payload.anchors.slice(0, 500) : [];
+    anchors = list
+      .filter((a) => a && typeof a.id === 'string')
+      .map((a) => ({
+        id: a.id.slice(0, 64),
+        selector: typeof a.selector === 'string' ? a.selector.slice(0, 1024) : '',
+        offsetX: Math.min(1, Math.max(0, num(a.offset && a.offset.x, 0.5))),
+        offsetY: Math.min(1, Math.max(0, num(a.offset && a.offset.y, 0.5))),
+        docX: a.document ? num(a.document.x, null) : null,
+        docY: a.document ? num(a.document.y, null) : null,
+      }));
+    resolveAnchors();
+  });
+  window.addEventListener('scroll', scheduleAnchors, { passive: true, capture: true });
+  window.addEventListener('resize', scheduleAnchors);
+  window.addEventListener('load', scheduleAnchors, true); // images and fonts shift layout as they load
+  // Ignore our own hover-highlight changes; react to real page layout changes.
+  new MutationObserver((records) => { if (records.some((r) => r.target !== overlay)) scheduleAnchors(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
 
   post('target:ready');
   document.addEventListener('DOMContentLoaded', () => post('target:ready'), { once: true });

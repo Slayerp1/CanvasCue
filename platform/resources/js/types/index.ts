@@ -330,6 +330,14 @@ export interface ReviewTargetBridgeState {
     message: string;
 }
 
+/** Element anchor reported by the target bridge when a reviewer clicks in Comment mode. */
+export interface ReviewAnchorSelection {
+    selector: string;
+    offset: { x: number; y: number } | null;
+    document: { x: number; y: number } | null;
+    text: string | null;
+}
+
 export interface ReviewDraftAnchor {
     normalized: {
         x: number;
@@ -347,16 +355,11 @@ export interface ReviewDraftAnchor {
         x: number;
         y: number;
     } | null;
-    selection?: {
-        rect: {
-            x: number;
-            y: number;
-            width: number;
-            height: number;
-        };
-        text: string | null;
-        selector: string;
-    };
+    selection?: ReviewAnchorSelection;
+    /** Element anchor (selector + click offset within the element); null for older comments. */
+    element?: { selector: string; offset: { x: number; y: number } } | null;
+    /** Absolute document point of the click. */
+    document?: { x: number; y: number } | null;
 }
 
 export interface ViewportPreset {

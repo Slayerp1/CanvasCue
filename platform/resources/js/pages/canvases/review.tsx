@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
     type CanvasReview,
+    type ReviewAnchorSelection,
     type ReviewAssignee,
     type ReviewDraftAnchor,
     type ReviewMentionSuggestion,
@@ -94,13 +95,13 @@ type BridgePayload = {
     viewport?: unknown;
     scroll?: unknown;
     appliedWheel?: unknown;
-    selection?: {
-        rect: { x: number; y: number; width: number; height: number };
-        text: string | null;
-        selector: string;
-    };
+    point?: { x: number; y: number };
+    selection?: ReviewAnchorSelection;
+    positions?: unknown;
 };
-type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click';
+type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click' | 'target:anchors';
+/** Live on-screen pin positions reported by the target bridge (frame viewport pixels). */
+type AnchorPosition = { x: number | null; y: number | null; resolved: boolean };
 
 export default function CanvasReviewPage({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
@@ -133,7 +134,9 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     );
     const targetFrameRef = useRef<HTMLIFrameElement | null>(null);
     const pendingWheelDelta = useRef({ x: 0, y: 0 });
+    const connectedFrameSrcRef = useRef<string | null>(null);
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
+    const [anchorPositions, setAnchorPositions] = useState<Record<string, AnchorPosition>>({});
     const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
     const isFinished = canvas.status === 'review_finished';
 
@@ -162,6 +165,12 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
 
     function toggleReviewMode() {
         pendingWheelDelta.current = { x: 0, y: 0 };
+        // With the preferred proxy the same frame serves both modes and stays connected,
+        // so only reset the bridge when switching modes reloads the frame.
+        if (proxyPreferred) {
+            setMode(mode === 'browse' ? 'comment' : 'browse');
+            return;
+        }
         setBridgeState({
             status: 'waiting',
             type: null,
@@ -253,15 +262,19 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
             return;
         }
 
-        setBridgeState({
-            status: 'waiting',
-            type: null,
-            path: null,
-            title: null,
-            viewport: null,
-            scroll: null,
-            message: 'Waiting for a local fixture bridge message.',
-        });
+        // Reset only when a different document loads; a mode switch on the same frame keeps the connection.
+        if (connectedFrameSrcRef.current !== frameSrc) {
+            connectedFrameSrcRef.current = frameSrc;
+            setBridgeState({
+                status: 'waiting',
+                type: null,
+                path: null,
+                title: null,
+                viewport: null,
+                scroll: null,
+                message: 'Waiting for a local fixture bridge message.',
+            });
+        }
         setDraftAnchor(null);
 
         function handleMessage(event: MessageEvent<BridgeMessage>) {
@@ -300,16 +313,14 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 if (mode !== 'comment' || !canRenderTargetFrame) {
                     return;
                 }
-                const selection = parsed.selection;
-                if (!selection) return;
+                const point = parsed.point;
+                if (!point) return;
 
+                // The pin goes exactly where the reviewer clicked (frame viewport pixels -> 0..1).
                 const iframeRect = iframe.getBoundingClientRect();
-
-                // If we didn't get a valid rect from bridge (fallback), use raw coords roughly, or just center of iframe
-                const rect = selection.rect;
-                const selectionScroll = parsed.scroll ?? bridgeState.scroll ?? { x: 0, y: 0 };
-                const x = rect.width ? (rect.x - selectionScroll.x + rect.width / 2) / iframeRect.width : 0.5;
-                const y = rect.height ? (rect.y - selectionScroll.y + rect.height / 2) / iframeRect.height : 0.5;
+                const x = point.x / Math.max(1, iframeRect.width);
+                const y = point.y / Math.max(1, iframeRect.height);
+                const selection = parsed.selection;
 
                 const nextDraftAnchor = {
                     normalized: { x: clamp(x, 0, 1), y: clamp(y, 0, 1) },
@@ -322,7 +333,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         title: parsed.title ?? bridgeState.title,
                     },
                     scroll: parsed.scroll ?? bridgeState.scroll,
-                    selection: selection,
+                    selection: selection ?? undefined,
                 };
 
                 setDraftAnchor(nextDraftAnchor);
@@ -331,6 +342,13 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 setActiveThreadId(canvas.review.highlightedThreadId);
                 commentThreadForm.setData('anchor', draftAnchorToFormPayload(nextDraftAnchor));
                 return; // don't update general bridge state for a click
+            }
+
+            if (parsed.type === 'target:anchors') {
+                const next = parseAnchorPositions(parsed.positions);
+                setAnchorPositions((current) => (sameAnchorPositions(current, next) ? current : next));
+                setBridgeState((current) => ({ ...current, viewport: parsed.viewport, scroll: parsed.scroll }));
+                return;
             }
 
             if (parsed.type === 'target:scroll' && parsed.appliedWheel) {
@@ -367,7 +385,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 // The fixture retries target:ready while the parent listener
                 // attaches. Do not let those retries overwrite newer scroll,
                 // viewport, or click state.
-                if (parsed.type === 'target:click') {
+                if (parsed.type === 'target:click' || parsed.type === 'target:anchors') {
                     return current;
                 }
 
@@ -391,6 +409,35 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
 
         return () => window.removeEventListener('message', handleMessage);
     }, [frameSrc, mode, canRenderTargetFrame, frameUsesProxy]);
+
+    // Pins on the current page, sent to the bridge so it can report their live on-screen positions.
+    const pageAnchors = useMemo(
+        () =>
+            canvas.review.threads
+                .filter((thread) => isThreadOnPage(thread.anchor.route.path, bridgeState.path))
+                .map((thread) => ({
+                    id: thread.id,
+                    selector: thread.anchor.element?.selector ?? '',
+                    offset: thread.anchor.element?.offset ?? null,
+                    document: thread.anchor.document ?? null,
+                })),
+        [canvas.review.threads, bridgeState.path],
+    );
+
+    useEffect(() => {
+        const iframe = targetFrameRef.current;
+        if (bridgeState.status !== 'connected' || !iframe?.contentWindow) return;
+        const targetOrigin = frameUsesProxy ? proxyTargetOrigin : expectedBridgeOrigin(frameSrc);
+        if (!targetOrigin) return;
+        iframe.contentWindow.postMessage(
+            { channel: 'canvascue.parent', version: 1, type: 'anchors:set', payload: { anchors: pageAnchors } },
+            targetOrigin,
+        );
+    }, [pageAnchors, bridgeState.status, frameSrc, frameUsesProxy, proxyTargetOrigin]);
+
+    useEffect(() => {
+        setAnchorPositions({});
+    }, [frameSrc, bridgeState.path]);
 
     // Sync mode with iframe
     useEffect(() => {
@@ -726,57 +773,55 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                             className="pointer-events-none absolute inset-0 z-20"
                                             style={{ cursor: mode === 'comment' ? 'crosshair' : 'auto' }}
                                         >
-                                            {canvas.review.threads.map((thread, i) => (
-                                                <div
-                                                    key={thread.id}
-                                                    className="pointer-events-auto absolute"
-                                                    onWheel={forwardTargetWheel}
-                                                    style={{
-                                                        ...pinPosition(
-                                                            thread,
-                                                            mode === 'comment' ? bridgeState.scroll : thread.anchor.scroll,
-                                                            bridgeState.viewport ?? viewport,
-                                                        ),
-                                                    }}
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        aria-label={`View thread ${i + 1}`}
-                                                        aria-expanded={activeThreadId === thread.id}
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
-                                                            setDraftAnchor(null);
-                                                        }}
-                                                        className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110 ${
-                                                            activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id
-                                                                ? 'bg-[#2563ff] ring-4 ring-white'
-                                                                : thread.status === 'resolved'
-                                                                  ? 'bg-[#10b981] opacity-80 ring-2 ring-white/50'
-                                                                  : 'bg-[#2563ff] ring-2 ring-white/80'
-                                                        }`}
+                                            {canvas.review.threads.map((thread, i) => {
+                                                const style = livePinStyle(thread, anchorPositions[thread.id], bridgeState, viewport);
+                                                if (!style) return null;
+                                                return (
+                                                    <div
+                                                        key={thread.id}
+                                                        className="pointer-events-auto absolute"
+                                                        onWheel={forwardTargetWheel}
+                                                        style={style}
                                                     >
-                                                        {i + 1}
-                                                    </button>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`View thread ${i + 1}`}
+                                                            aria-expanded={activeThreadId === thread.id}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setActiveThreadId(activeThreadId === thread.id ? null : thread.id);
+                                                                setDraftAnchor(null);
+                                                            }}
+                                                            className={`absolute flex size-6 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-sm transition-transform hover:scale-110 ${
+                                                                activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id
+                                                                    ? 'bg-[#2563ff] ring-4 ring-white'
+                                                                    : thread.status === 'resolved'
+                                                                      ? 'bg-[#10b981] opacity-80 ring-2 ring-white/50'
+                                                                      : 'bg-[#2563ff] ring-2 ring-white/80'
+                                                            }`}
+                                                        >
+                                                            {i + 1}
+                                                        </button>
 
-                                                    {activeThreadId === thread.id && (
-                                                        <div className="animate-in fade-in zoom-in-95 absolute top-[16px] left-[-170px] z-50 w-[340px] duration-100">
-                                                            <div className="overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white text-left shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
-                                                                <ReviewThreadCard
-                                                                    thread={thread}
-                                                                    assignees={canvas.review.assignees}
-                                                                    availableLabels={canvas.review.availableLabels}
-                                                                    currentPath={bridgeState.path}
-                                                                    mentionSuggestions={canvas.review.mentionSuggestions}
-                                                                    reviewUrl={reviewUrl}
-                                                                    guestToken={isGuest ? guestToken : null}
-                                                                    isGuest={isGuest}
-                                                                />
+                                                        {activeThreadId === thread.id && (
+                                                            <div className="animate-in fade-in zoom-in-95 absolute top-[16px] left-[-170px] z-50 w-[340px] duration-100">
+                                                                <div className="overflow-hidden rounded-[16px] border border-[#eaeaea] bg-white text-left shadow-[0_12px_40px_rgb(0,0,0,0.12)]">
+                                                                    <ReviewThreadCard
+                                                                        thread={thread}
+                                                                        assignees={canvas.review.assignees}
+                                                                        availableLabels={canvas.review.availableLabels}
+                                                                        currentPath={bridgeState.path}
+                                                                        mentionSuggestions={canvas.review.mentionSuggestions}
+                                                                        reviewUrl={reviewUrl}
+                                                                        guestToken={isGuest ? guestToken : null}
+                                                                        isGuest={isGuest}
+                                                                    />
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ))}
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     )}
 
@@ -1662,6 +1707,71 @@ function priorityLabel(priority: ReviewThreadPriority) {
     return priority.charAt(0).toUpperCase() + priority.slice(1);
 }
 
+function isThreadOnPage(threadPath: string | null, currentPath: string | null) {
+    if (!threadPath || !currentPath) return true;
+    const strip = (path: string) => path.split('#')[0].replace(/\/+$/, '') || '/';
+    return strip(threadPath) === strip(currentPath);
+}
+
+function isPoint(value: unknown): value is { x: number; y: number } {
+    return (
+        typeof value === 'object' && value !== null && Number.isFinite((value as { x: unknown }).x) && Number.isFinite((value as { y: unknown }).y)
+    );
+}
+
+function parseAnchorPositions(value: unknown): Record<string, AnchorPosition> {
+    const result: Record<string, AnchorPosition> = {};
+    if (!Array.isArray(value)) return result;
+    for (const item of value.slice(0, 500)) {
+        if (!item || typeof item !== 'object' || typeof (item as { id: unknown }).id !== 'string') continue;
+        const { id, x, y, resolved } = item as { id: string; x: unknown; y: unknown; resolved: unknown };
+        result[id] = {
+            x: typeof x === 'number' && Number.isFinite(x) ? x : null,
+            y: typeof y === 'number' && Number.isFinite(y) ? y : null,
+            resolved: resolved === true,
+        };
+    }
+    return result;
+}
+
+function sameAnchorPositions(a: Record<string, AnchorPosition>, b: Record<string, AnchorPosition>) {
+    const keys = Object.keys(b);
+    if (keys.length !== Object.keys(a).length) return false;
+    return keys.every(
+        (key) =>
+            a[key] &&
+            Math.round(a[key].x ?? -1) === Math.round(b[key].x ?? -1) &&
+            Math.round(a[key].y ?? -1) === Math.round(b[key].y ?? -1) &&
+            a[key].resolved === b[key].resolved,
+    );
+}
+
+/**
+ * Where to draw a pin. With a connected bridge the page reports each pin's live position, so pins
+ * follow their element through scrolling, resizing and layout shifts; pins on other pages or
+ * scrolled out of view are hidden. Without a bridge, fall back to the stored point and current scroll.
+ */
+function livePinStyle(
+    thread: ReviewThread,
+    live: AnchorPosition | undefined,
+    bridge: ReviewTargetBridgeState,
+    fallbackViewport: { width: number; height: number },
+): React.CSSProperties | null {
+    const viewport = bridge.viewport ?? fallbackViewport;
+
+    if (bridge.status === 'connected') {
+        if (!isThreadOnPage(thread.anchor.route.path, bridge.path)) return null;
+        if (!live || live.x === null || live.y === null) return null;
+        if (live.x < -12 || live.y < -12 || live.x > viewport.width + 12 || live.y > viewport.height + 12) return null;
+        return {
+            left: `${(live.x / Math.max(1, viewport.width)) * 100}%`,
+            top: `${(live.y / Math.max(1, viewport.height)) * 100}%`,
+        };
+    }
+
+    return pinPosition(thread, bridge.scroll, viewport);
+}
+
 function pinPosition(thread: ReviewThread, scroll: { x: number; y: number } | null, viewport: { width: number; height: number }) {
     const anchorScroll = thread.anchor.scroll ?? { x: 0, y: 0 };
     const currentScroll = scroll ?? { x: 0, y: 0 };
@@ -1764,11 +1874,15 @@ function parseBridgeMessage(data: BridgeMessage) {
         scroll: payload.scroll,
         appliedWheel: payload.appliedWheel === true,
         selection: payload.selection,
+        point: isPoint(payload.point) ? payload.point : null,
+        positions: payload.positions,
     };
 }
 
 function isBridgeEventType(value: unknown): value is BridgeEventType {
-    return value === 'target:ready' || value === 'target:viewport' || value === 'target:scroll' || value === 'target:click';
+    return (
+        value === 'target:ready' || value === 'target:viewport' || value === 'target:scroll' || value === 'target:click' || value === 'target:anchors'
+    );
 }
 
 function isViewport(value: unknown): value is { width: number; height: number } {
@@ -1827,9 +1941,10 @@ function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertibl
         },
         selection: anchor.selection
             ? {
-                  rect: anchor.selection.rect,
-                  text: anchor.selection.text,
-                  selector: anchor.selection.selector,
+                  selector: anchor.selection.selector || null,
+                  text: anchor.selection.text ?? null,
+                  offset: anchor.selection.offset ?? null,
+                  document: anchor.selection.document ?? null,
               }
             : undefined,
     };

@@ -216,6 +216,22 @@ class BuildReviewSurfaceState
                     'x' => (int) data_get($thread->anchor, 'scroll.x', 0),
                     'y' => (int) data_get($thread->anchor, 'scroll.y', 0),
                 ],
+                'element' => is_string(data_get($thread->anchor, 'element.selector'))
+                    ? [
+                        'selector' => (string) data_get($thread->anchor, 'element.selector'),
+                        'offset' => [
+                            'x' => (float) data_get($thread->anchor, 'element.offset.x', 0.5),
+                            'y' => (float) data_get($thread->anchor, 'element.offset.y', 0.5),
+                        ],
+                    ]
+                    : null,
+                // Older anchors have no document point; derive it from the viewport point plus scroll.
+                'document' => is_numeric(data_get($thread->anchor, 'document.x'))
+                    ? ['x' => (int) data_get($thread->anchor, 'document.x'), 'y' => (int) data_get($thread->anchor, 'document.y')]
+                    : [
+                        'x' => (int) round((float) data_get($thread->anchor, 'normalized.x', 0) * (int) data_get($thread->anchor, 'viewport.width', 0) + (int) data_get($thread->anchor, 'scroll.x', 0)),
+                        'y' => (int) round((float) data_get($thread->anchor, 'normalized.y', 0) * (int) data_get($thread->anchor, 'viewport.height', 0) + (int) data_get($thread->anchor, 'scroll.y', 0)),
+                    ],
             ],
             'firstComment' => $firstComment
                 ? [

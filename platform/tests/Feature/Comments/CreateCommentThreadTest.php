@@ -25,7 +25,7 @@ test('it creates an anchored comment thread with an initial comment', function (
         ->and($thread->canvas_id)->toBe($canvas->id)
         ->and($thread->created_by_user_id)->toBe($author->id)
         ->and($thread->status)->toBe(CommentThread::STATUS_OPEN)
-        ->and($thread->anchor['schemaVersion'])->toBe(1)
+        ->and($thread->anchor['schemaVersion'])->toBe(2)
         ->and($thread->anchor['strategy'])->toBe('viewport_normalized')
         ->and($thread->anchor['normalized']['x'])->toBe(0.2346)
         ->and($thread->anchor['normalized']['y'])->toBe(1)

@@ -132,9 +132,29 @@ class CreateCommentThread
             throw new InvalidArgumentException('Anchor normalized coordinates and viewport are required.');
         }
 
+        $selector = data_get($anchor, 'selection.selector');
+        $element = is_string($selector) && trim($selector) !== ''
+            ? [
+                'selector' => mb_substr(trim($selector), 0, 1024),
+                'offset' => [
+                    'x' => $this->clampCoordinate((float) (data_get($anchor, 'selection.offset.x') ?? 0.5)),
+                    'y' => $this->clampCoordinate((float) (data_get($anchor, 'selection.offset.y') ?? 0.5)),
+                ],
+                'text' => is_string(data_get($anchor, 'selection.text')) ? mb_substr(trim((string) data_get($anchor, 'selection.text')), 0, 300) : null,
+            ]
+            : null;
+        $documentX = data_get($anchor, 'selection.document.x');
+        $documentY = data_get($anchor, 'selection.document.y');
+        $document = is_numeric($documentX) && is_numeric($documentY)
+            ? ['x' => max(0, (int) round((float) $documentX)), 'y' => max(0, (int) round((float) $documentY))]
+            : null;
+
+        // Keep every anchor strategy (AGENTS.md): element + offset, document point, normalized viewport point.
         return [
-            'schemaVersion' => 1,
-            'strategy' => 'viewport_normalized',
+            'schemaVersion' => 2,
+            'strategy' => $element !== null ? 'element_offset' : 'viewport_normalized',
+            'element' => $element,
+            'document' => $document,
             'normalized' => [
                 'x' => $this->clampCoordinate((float) $x),
                 'y' => $this->clampCoordinate((float) $y),
