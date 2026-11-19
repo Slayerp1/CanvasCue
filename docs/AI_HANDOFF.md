@@ -6,6 +6,18 @@
 
 ## Outcome
 
+**2026-11-19: Pastel parity pass.**
+- **Parity suite:** `platform/tests/e2e/pastel-parity.spec.ts` with report `docs/PASTEL_PARITY_TEST.md`: 21 passing, 5 pending (broken-link scanner, export integrations, Google sign-in, plus plan limits and billing, which don't apply to self-hosting).
+- **Added in this pass:**
+  - **Refresh preview** in canvas settings (`canvases.thumbnail.refresh`): re-captures websites; for PDFs, clears the thumbnail so it is rebuilt; never fetches extension-only canvases.
+  - **Version naming:** a `NewVersionDialog` with an optional name (`canvas_versions.name`) and the replacement file for image/PDF canvases; names show in the versions menu.
+  - **Reviewer nudge:** a "Waiting on N reviewers" toast for managers, once per session, whose View opens the Next steps tab (`ReviewSidebar.tabRequest`).
+  - **Real "Only me":** `canvases.is_private` set from the share menu.
+    - Visible only to the canvas author and workspace owners/admins (`Canvas::privateVisibleTo`, `scopeVisibleTo`).
+    - Enforced in every `CanvasPolicy` ability, every listing (dashboard, project page, project API, search, counts) and the public-project shortcuts; guest access is forced off.
+    - Canvas authors may now manage their own canvases (needed to make them private).
+- **Fixed while doing this:** the review page's share dialog never received the canvas's access settings (it always showed "Anyone with the link").
+
 **2026-11-19: comment cursor and responsive preview (Pastel parity).**
 - **Comment cursor:** comment mode uses CanvasCue's own cursor, a teal speech bubble with a plus whose tail tip is the hotspot (`resources/js/lib/comment-cursor.ts`). It applies inside the reviewed page (bridge `setCommentCursor`, injected only in comment mode), on image/PDF canvases, in the fallback overlay, and in the browser extension. Pastel's cursor could not be read (its proxy blocks direct access) and is not copied.
 - **Responsive preview:** the footer device button toggles phone/tablet mode, returning to the last responsive size used. A grey stage holds the frame. The `ResponsiveToolbar` offers Phone/Tablet toggles, an exact width input (240–1600 px) and device presets (`DEVICE_PRESETS`). A `ResizeHandle` on the frame edge resizes by drag (pointer capture) or by arrow keys (10 px, Shift 50 px). The page inside gets exactly the chosen width (the frame adds its 12 px border).

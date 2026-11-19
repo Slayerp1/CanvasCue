@@ -131,7 +131,7 @@ class HandleInertiaRequests extends Middleware
         }
 
         $projects = $workspace->projects()
-            ->withCount('canvases')
+            ->withCount(['canvases' => fn ($query) => $query->visibleTo($user)])
             ->latest()
             ->get(['id', 'public_id', 'workspace_id', 'parent_project_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
             ->filter(fn (Project $project) => Gate::forUser($user)->allows('view', $project));

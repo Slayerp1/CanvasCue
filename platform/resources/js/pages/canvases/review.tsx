@@ -2,6 +2,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
+import { NewVersionDialog } from '@/components/review/new-version-dialog';
 import { DEFAULT_PHONE, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
 import { ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
 import {
@@ -121,12 +122,45 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const [draftAnchor, setDraftAnchor] = useState<ReviewDraftAnchor | null>(null);
     // Where the draft popover sits in the review frame when that differs from the anchor (image/PDF canvases).
     const [draftFramePoint, setDraftFramePoint] = useState<{ x: number; y: number } | null>(null);
-    const versionFileInput = useRef<HTMLInputElement>(null);
+    const [newVersionOpen, setNewVersionOpen] = useState(false);
+    // "Waiting on N reviewers" nudge for people who manage the canvas, once per browser session.
+    const [nudge, setNudge] = useState<string | null>(null);
+    const [sidebarTabRequest, setSidebarTabRequest] = useState<{ tab: 'comments' | 'activity' | 'next'; nonce: number } | null>(null);
+    useEffect(() => {
+        if (isGuest || canvas.review.capabilities?.manage !== true) return;
+        const key = `canvascue:nudge:${canvas.id}`;
+        try {
+            if (window.sessionStorage.getItem(key)) return;
+        } catch {
+            // Storage unavailable: show the nudge anyway.
+        }
+        let cancelled = false;
+        fetch(route('canvases.review.next-steps', canvas.id), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then((response) => (response.ok ? response.json() : null))
+            .then((data) => {
+                if (cancelled || !data) return;
+                const waiting = (data.reviewers ?? []).filter(
+                    (row: { status: string }) => row.status === 'invited' || row.status === 'opened',
+                ).length;
+                if (waiting > 0) setNudge(`Waiting on ${waiting} ${waiting === 1 ? 'reviewer' : 'reviewers'} to leave feedback`);
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, [canvas.id, isGuest, canvas.review.capabilities?.manage]);
+    const dismissNudge = () => {
+        setNudge(null);
+        try {
+            window.sessionStorage.setItem(`canvascue:nudge:${canvas.id}`, '1');
+        } catch {
+            // ignore
+        }
+    };
     // "Suggest text changes": the clicked element's full text (plain text elements only) and the edited version.
     const [suggestText, setSuggestText] = useState<string | null>(null);
     const editableText = (draftAnchor?.selection as { editableText?: string | null } | undefined)?.editableText ?? null;
     const suggestionReady = suggestText !== null && editableText !== null && suggestText.trim() !== '' && suggestText.trim() !== editableText;
-    const [versionUploadError, setVersionUploadError] = useState<string | null>(null);
     const [anchorPositions, setAnchorPositions] = useState<Record<string, AnchorPosition>>({});
     // True once the frame's bridge has reported live pin positions; older bridges never do.
     const [liveAnchorsSupported, setLiveAnchorsSupported] = useState(false);
@@ -828,6 +862,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         canvasId={canvas.id}
                         canManage={!isGuest && canvas.review.capabilities.manage === true}
                         siteUrl={canvas.asset ? null : canvas.normalizedUrl || null}
+                        tabRequest={sidebarTabRequest}
                         onThreadsRead={markThreadsReadLocally}
                     />
                 )}
@@ -1295,39 +1330,6 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         </span>
                     ) : (
                         <DropdownMenu>
-                            {assetSource && (
-                                <input
-                                    ref={versionFileInput}
-                                    type="file"
-                                    className="sr-only"
-                                    aria-label="Replacement file for the new version"
-                                    accept={assetSource.kind === 'pdf' ? 'application/pdf' : 'image/png,image/jpeg,image/gif,image/webp'}
-                                    onChange={(event) => {
-                                        const file = event.target.files?.[0];
-                                        event.target.value = '';
-                                        if (!file) return;
-                                        if (file.size > 25 * 1024 * 1024) {
-                                            setVersionUploadError('Files can be up to 25 MB.');
-                                            return;
-                                        }
-                                        setVersionUploadError(null);
-                                        router.post(
-                                            route('canvases.versions.store', canvas.id),
-                                            { file },
-                                            {
-                                                forceFormData: true,
-                                                onError: (errors) => setVersionUploadError(errors.file ?? 'The new version could not be created.'),
-                                                onSuccess: () => router.visit(route('canvases.review', canvas.id)),
-                                            },
-                                        );
-                                    }}
-                                />
-                            )}
-                            {versionUploadError && (
-                                <span role="alert" className="mr-2 text-[12px] text-red-600">
-                                    {versionUploadError}
-                                </span>
-                            )}
                             <DropdownMenuTrigger asChild>
                                 <Button
                                     type="button"
@@ -1345,7 +1347,10 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                             href={route('canvases.review', { canvas: canvas.id, version: v.versionNumber })}
                                             className="flex w-full cursor-pointer items-center justify-between"
                                         >
-                                            <span>Version {v.versionNumber}</span>
+                                            <span className="truncate">
+                                                Version {v.versionNumber}
+                                                {v.name ? ` · ${v.name}` : ''}
+                                            </span>
                                             {v.id === canvas.currentVersion.id && <CheckCircle2 className="size-4 text-[#16b980]" />}
                                         </Link>
                                     </DropdownMenuItem>
@@ -1364,12 +1369,10 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                     <button
                                         type="button"
                                         className="flex w-full cursor-pointer items-center text-[#0F766E]"
-                                        onClick={() =>
-                                            assetSource ? versionFileInput.current?.click() : router.post(route('canvases.versions.store', canvas.id))
-                                        }
+                                        onClick={() => setNewVersionOpen(true)}
                                     >
                                         <FilePlus2 className="mr-2 size-4" />
-                                        {assetSource ? `New version (upload ${assetSource.kind === 'pdf' ? 'PDF' : 'image'})` : 'New version'}
+                                        New version
                                     </button>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -1520,6 +1523,39 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     {!isGuest && (
                         <div className="hidden sm:block">
                             <ShareModal canvas={canvas} />
+                            {nudge && (
+                                <div
+                                    role="status"
+                                    className="fixed right-6 bottom-20 z-50 flex max-w-sm items-start gap-3 rounded-lg border border-[#cdeae4] bg-[#f6fbfa] p-3 text-[13px] text-[#1f3f3b] shadow-lg"
+                                >
+                                    <span>
+                                        <span className="block font-medium">{nudge}</span>
+                                        <span className="text-[#3f5f5a]">Open Next steps to send a reminder.</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="font-medium text-[#0F766E] hover:underline"
+                                        onClick={() => {
+                                            setCommentsOpen(true);
+                                            setSidebarTabRequest({ tab: 'next', nonce: Date.now() });
+                                            dismissNudge();
+                                        }}
+                                    >
+                                        View
+                                    </button>
+                                    <button
+                                        type="button"
+                                        aria-label="Dismiss reminder"
+                                        className="text-[#6b6661] hover:text-[#242424]"
+                                        onClick={dismissNudge}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                            )}
+                            {!isGuest && (
+                                <NewVersionDialog open={newVersionOpen} onOpenChange={setNewVersionOpen} canvasId={canvas.id} asset={assetSource} />
+                            )}
                         </div>
                     )}
                     {auth.user?.name && (

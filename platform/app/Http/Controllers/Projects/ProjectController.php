@@ -33,7 +33,7 @@ class ProjectController extends Controller
             // If the project is public and the user is a guest:
             // Redirect them to the canvas review surface directly instead of the project dashboard.
             if (! auth()->check()) {
-                $latestCanvas = $project->canvases()->latest()->first();
+                $latestCanvas = $project->canvases()->visibleTo(null)->latest()->first();
                 if ($latestCanvas) {
                     return redirect()->route('canvases.review', $latestCanvas);
                 }
@@ -48,6 +48,7 @@ class ProjectController extends Controller
         $canvasFilter = in_array($canvasFilter, ['active', 'archived', 'all'], true) ? $canvasFilter : 'active';
 
         $canvases = $project->canvases()
+            ->visibleTo($request->user())
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
             ->withCount(['versions', 'commentThreads'])
@@ -72,6 +73,7 @@ class ProjectController extends Controller
                     'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
                     'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                     'guestAccessMode' => $canvas->guest_access_mode,
+                    'isPrivate' => (bool) $canvas->is_private,
                     'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                     'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
                     'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
@@ -103,7 +105,7 @@ class ProjectController extends Controller
                 'visibility' => $project->visibility,
                 'archivedAt' => $project->archived_at?->toISOString(),
                 'createdAt' => $project->created_at?->toISOString(),
-                'canvasCount' => $project->canvases()->count(),
+                'canvasCount' => $project->canvases()->visibleTo($request->user())->count(),
                 'canvases' => $canvases,
                 'canUpdate' => $user ? Gate::forUser($user)->allows('update', $project) : false,
                 'canArchive' => $user ? Gate::forUser($user)->allows('archive', $project) : false,

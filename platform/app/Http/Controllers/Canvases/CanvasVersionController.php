@@ -20,6 +20,8 @@ class CanvasVersionController extends Controller
     ): RedirectResponse {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
+        $validated = $request->validate(['name' => ['nullable', 'string', 'max:120']]);
+
         // Image/PDF canvases may upload a replacement file of the same kind for the new round.
         $asset = null;
         if ($canvas->isAssetCanvas() && $request->hasFile('file')) {
@@ -28,7 +30,7 @@ class CanvasVersionController extends Controller
         }
 
         try {
-            $createCanvasVersion->execute($canvas, $request->user(), sourceAsset: $asset);
+            $createCanvasVersion->execute($canvas, $request->user(), sourceAsset: $asset, name: $validated['name'] ?? null);
         } catch (\Throwable $exception) {
             if ($asset !== null) {
                 $storeSourceFile->discard($asset);

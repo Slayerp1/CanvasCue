@@ -95,6 +95,8 @@ type ReviewSidebarProps = {
     onThreadsRead: (threadIds: string[] | 'all') => void;
     /** Website address of the canvas (for "Copy as prompt"); null for image/PDF canvases. */
     siteUrl?: string | null;
+    /** Ask the sidebar to switch tab (e.g. the reviewer nudge opens Next steps); `nonce` re-triggers it. */
+    tabRequest?: { tab: 'comments' | 'activity' | 'next'; nonce: number } | null;
 };
 
 /** POST with the page's CSRF token; read-state updates are fire-and-forget. */
@@ -141,7 +143,10 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const [readFilter, setReadFilter] = useState<Array<'unread' | 'read'>>([]);
     const [timeframe, setTimeframe] = useState<Timeframe>('any');
     const [mentionFilter, setMentionFilter] = useState<string[]>([]);
-    const [tab, setTab] = useState<'comments' | 'activity' | 'next'>('comments');
+    const [tab, setTab] = useState<'comments' | 'activity' | 'next'>(props.tabRequest?.tab ?? 'comments');
+    useEffect(() => {
+        if (props.tabRequest) setTab(props.tabRequest.tab);
+    }, [props.tabRequest]);
     const [confirmReadAll, setConfirmReadAll] = useState(false);
     const tracksReads = !props.isGuest;
     const unreadThreads = useMemo(

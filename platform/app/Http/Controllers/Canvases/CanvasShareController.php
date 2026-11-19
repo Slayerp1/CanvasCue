@@ -32,7 +32,8 @@ class CanvasShareController extends Controller
             guestAccessMode: $request->validated('guest_access_mode'),
             guestCommentingEnabled: $request->validated('guest_commenting_enabled'),
             password: $request->validated('password'),
-            feedbackDeadlineAt: $request->validated('feedback_deadline_at') ? new \DateTimeImmutable($request->validated('feedback_deadline_at')) : null
+            feedbackDeadlineAt: $request->validated('feedback_deadline_at') ? new \DateTimeImmutable($request->validated('feedback_deadline_at')) : null,
+            private: $request->has('private') ? $request->boolean('private') : null,
         );
 
         if ($request->input('reminders_updated')) {

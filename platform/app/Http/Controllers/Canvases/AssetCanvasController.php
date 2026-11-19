@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\CreateAssetCanvas;
+use App\Domain\Canvases\Actions\QueueThumbnailRender;
 use App\Domain\Canvases\Actions\StoreCanvasThumbnail;
 use App\Domain\Canvases\Services\CanvasAssetResponse;
 use App\Domain\Canvases\Services\QuotaExceeded;
@@ -44,7 +45,8 @@ class AssetCanvasController extends Controller
     {
         $canvas->loadMissing('project');
 
-        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
+        // Private ("Only me") canvases never use the public-project shortcut.
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC || $canvas->is_private) {
             abort_unless($request->user() !== null, 401);
             Gate::forUser($request->user())->authorize('view', $canvas);
         }
@@ -57,12 +59,36 @@ class AssetCanvasController extends Controller
     {
         $canvas->loadMissing('project');
 
-        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
+        // Private ("Only me") canvases never use the public-project shortcut.
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC || $canvas->is_private) {
             abort_unless($request->user() !== null, 401);
             Gate::forUser($request->user())->authorize('view', $canvas);
         }
 
         return $assetResponse->thumbnail($canvas);
+    }
+
+    /**
+     * "Refresh" in canvas settings: re-capture a website's thumbnail, or let a PDF's page-1 preview
+     * be regenerated the next time a manager opens it. Image canvases already show the image itself.
+     */
+    public function refreshThumbnail(Request $request, Canvas $canvas, QueueThumbnailRender $queueThumbnail): JsonResponse
+    {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        if ($canvas->serverMayFetch()) {
+            $queueThumbnail->handle($canvas);
+
+            return response()->json(['status' => 'queued', 'message' => 'A new preview is being captured. It appears in a minute.']);
+        }
+
+        if ($canvas->type === Canvas::TYPE_PDF) {
+            $canvas->forceFill(['thumbnail_asset_id' => null])->save();
+
+            return response()->json(['status' => 'cleared', 'message' => 'The preview is rebuilt from page 1 the next time the PDF is opened.']);
+        }
+
+        return response()->json(['message' => 'This canvas has no preview to refresh.'], 422);
     }
 
     /** Page-1 thumbnail for a PDF canvas, rendered in the browser of someone who can edit the canvas. */

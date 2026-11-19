@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Database\Factories\CanvasFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -60,6 +61,7 @@ class Canvas extends Model
         'source_asset_id',
         'guest_access_mode',
         'guest_commenting_enabled',
+        'is_private',
         'password_hash',
         'feedback_deadline_at',
         'review_finished_at',
@@ -71,6 +73,7 @@ class Canvas extends Model
     {
         return [
             'guest_commenting_enabled' => 'boolean',
+            'is_private' => 'boolean',
             'feedback_deadline_at' => 'datetime',
             'review_finished_at' => 'datetime',
             'archived_at' => 'datetime',
@@ -201,5 +204,34 @@ class Canvas extends Model
             : route('canvases.thumbnail', $this->public_id, false);
 
         return $url.'?v='.$asset->updated_at?->timestamp;
+    }
+
+    /**
+     * Whether this user may see a private ("Only me") canvas: its owner, or a workspace owner/admin.
+     * Non-private canvases are governed by the normal project/workspace rules.
+     */
+    public function privateVisibleTo(User $user): bool
+    {
+        return ! $this->is_private
+            || $this->created_by_user_id === $user->id
+            || ($this->workspace !== null && $user->canManageWorkspace($this->workspace));
+    }
+
+    /** Hide other people's private canvases from listings (owners and workspace owners/admins still see them). */
+    public function scopeVisibleTo(Builder $query, ?User $user): Builder
+    {
+        if ($user === null) {
+            return $query->where($query->qualifyColumn('is_private'), false);
+        }
+
+        return $query->where(fn (Builder $inner) => $inner
+            ->where($inner->qualifyColumn('is_private'), false)
+            ->orWhere($inner->qualifyColumn('created_by_user_id'), $user->id)
+            ->orWhereExists(fn ($members) => $members
+                ->selectRaw('1')
+                ->from('workspace_members')
+                ->whereColumn('workspace_members.workspace_id', $inner->qualifyColumn('workspace_id'))
+                ->where('workspace_members.user_id', $user->id)
+                ->whereIn('workspace_members.role', [WorkspaceMember::ROLE_OWNER, WorkspaceMember::ROLE_ADMIN])));
     }
 }

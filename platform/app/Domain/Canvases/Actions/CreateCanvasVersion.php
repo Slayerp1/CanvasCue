@@ -17,9 +17,9 @@ class CreateCanvasVersion
     /**
      * @param  Asset|null  $sourceAsset  Replacement file for an image/PDF canvas; becomes the canvas's current file.
      */
-    public function execute(Canvas $canvas, User $actor, bool $recordActivity = true, ?Asset $sourceAsset = null): CanvasVersion
+    public function execute(Canvas $canvas, User $actor, bool $recordActivity = true, ?Asset $sourceAsset = null, ?string $name = null): CanvasVersion
     {
-        return DB::transaction(function () use ($canvas, $actor, $recordActivity, $sourceAsset): CanvasVersion {
+        return DB::transaction(function () use ($canvas, $actor, $recordActivity, $sourceAsset, $name): CanvasVersion {
             Canvas::query()->lockForUpdate()->findOrFail($canvas->getKey());
             $latestVersion = $canvas->versions()->max('version_number') ?? 0;
 
@@ -27,6 +27,7 @@ class CreateCanvasVersion
                 'workspace_id' => $canvas->workspace_id,
                 'project_id' => $canvas->project_id,
                 'version_number' => $latestVersion + 1,
+                'name' => $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 120) : null,
                 'created_by_user_id' => $actor->id,
                 'source_url' => $canvas->source_url,
                 'normalized_url' => $canvas->normalized_url,

@@ -20,6 +20,7 @@ class CanvasVersion extends Model
         'project_id',
         'canvas_id',
         'version_number',
+        'name',
         'created_by_user_id',
         'source_url',
         'normalized_url',

@@ -18,6 +18,7 @@ class ProjectCanvasesController extends Controller
         $user = $request->user();
 
         $canvases = $project->canvases()
+            ->visibleTo($user)
             ->withCount(['versions', 'commentThreads'])
             ->with('thumbnailAsset')
             ->latest()
@@ -41,6 +42,7 @@ class ProjectCanvasesController extends Controller
                 'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
                 'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                 'guestAccessMode' => $canvas->guest_access_mode,
+                'isPrivate' => (bool) $canvas->is_private,
                 'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                 'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
                 'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,

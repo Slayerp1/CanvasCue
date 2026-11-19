@@ -213,6 +213,7 @@ export interface CanvasReview {
     versions: Array<{
         id: string;
         versionNumber: number;
+        name?: string | null;
         status: string;
         createdAt: string;
     }>;

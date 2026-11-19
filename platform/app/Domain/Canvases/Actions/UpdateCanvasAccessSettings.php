@@ -17,13 +17,19 @@ class UpdateCanvasAccessSettings
         string $guestAccessMode,
         bool $guestCommentingEnabled,
         ?string $password,
-        ?\DateTimeInterface $feedbackDeadlineAt
+        ?\DateTimeInterface $feedbackDeadlineAt,
+        ?bool $private = null,
     ): void {
         $data = [
-            'guest_access_mode' => $guestAccessMode,
+            // Private canvases never have guest access.
+            'guest_access_mode' => $private === true ? Canvas::GUEST_ACCESS_DISABLED : $guestAccessMode,
             'guest_commenting_enabled' => $guestCommentingEnabled,
             'feedback_deadline_at' => $feedbackDeadlineAt,
         ];
+
+        if ($private !== null) {
+            $data['is_private'] = $private;
+        }
 
         if ($password !== null) {
             $data['password_hash'] = $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null;

@@ -24,6 +24,7 @@ import {
     Monitor,
     MoreHorizontal,
     Puzzle,
+    RefreshCw,
     Settings,
     Share,
     Trash2,
@@ -163,6 +164,28 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         } catch {
             setErrorMsg('An error occurred while saving.');
             setIsSaving(false);
+        }
+    };
+
+    const [refreshState, setRefreshState] = useState<'idle' | 'busy'>('idle');
+    const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
+    const refreshThumbnail = async () => {
+        setRefreshState('busy');
+        try {
+            const response = await fetch(route('canvases.thumbnail.refresh', canvas.id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                },
+            });
+            const data = await response.json().catch(() => ({}));
+            setRefreshMessage(data.message ?? (response.ok ? 'Refreshing…' : 'The preview could not be refreshed.'));
+        } catch {
+            setRefreshMessage('The preview could not be refreshed.');
+        } finally {
+            setRefreshState('idle');
         }
     };
 
@@ -464,9 +487,33 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
                                 {/* Edit Canvas Tab */}
                                 <TabsContent value="edit" className="min-h-[320px] space-y-4 pt-4 text-left">
-                                    {previewUrl && (
+                                    {(previewUrl || canvas.canvasType !== 'image') && (
                                         <div className="relative mb-5 h-[140px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
-                                            <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
+                                            {previewUrl ? (
+                                                <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
+                                            ) : (
+                                                <div className="grid h-full place-items-center text-[12px] text-slate-500">No preview yet</div>
+                                            )}
+                                            {canvas.canvasType !== 'image' && !canvas.extensionOnly && canvas.canUpdate !== false && (
+                                                <button
+                                                    type="button"
+                                                    onClick={refreshThumbnail}
+                                                    disabled={refreshState === 'busy'}
+                                                    aria-label="Refresh preview"
+                                                    title="Refresh preview"
+                                                    className="absolute top-2 right-2 grid size-8 place-items-center rounded-md border border-gray-200 bg-white/90 text-gray-700 shadow-sm hover:bg-white disabled:opacity-50"
+                                                >
+                                                    <RefreshCw className={`size-4 ${refreshState === 'busy' ? 'animate-spin' : ''}`} />
+                                                </button>
+                                            )}
+                                            {refreshMessage && (
+                                                <p
+                                                    role="status"
+                                                    className="absolute inset-x-2 bottom-2 rounded bg-white/90 px-2 py-1 text-[11px] text-gray-700"
+                                                >
+                                                    {refreshMessage}
+                                                </p>
+                                            )}
                                         </div>
                                     )}
                                     <div className="space-y-4">

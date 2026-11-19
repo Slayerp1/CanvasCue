@@ -68,7 +68,8 @@ class CanvasController extends Controller
     {
         $canvas->load('project:id,public_id,workspace_id,name,visibility');
 
-        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
+        // Private ("Only me") canvases never use the public-project shortcut.
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC || $canvas->is_private) {
             if (! auth()->check()) {
                 return redirect()->route('login');
             }
@@ -121,7 +122,8 @@ class CanvasController extends Controller
     {
         $canvas->load('project:id,public_id,workspace_id,name,visibility');
 
-        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
+        // Private ("Only me") canvases never use the public-project shortcut.
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC || $canvas->is_private) {
             if (! auth()->check()) {
                 return redirect()->route('login');
             }
@@ -200,6 +202,11 @@ class CanvasController extends Controller
                 'title' => $canvas->title,
                 'type' => $canvas->type,
                 'extensionOnly' => $canvas->isExtensionOnly(),
+                // Share dialog state.
+                'guestAccessMode' => $canvas->guest_access_mode,
+                'isPrivate' => (bool) $canvas->is_private,
+                'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
+                'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
                 'asset' => app(CanvasAssetResponse::class)->payload($canvas, route('canvases.asset', $canvas->public_id, false), $currentVersion),
                 'status' => $canvas->status,
                 'sourceUrl' => $canvas->source_url,
@@ -215,12 +222,14 @@ class CanvasController extends Controller
                 'versions' => $canvas->versions->map(fn ($v) => [
                     'id' => $v->public_id,
                     'versionNumber' => $v->version_number,
+                    'name' => $v->name,
                     'status' => $v->status,
                     'createdAt' => $v->created_at?->toISOString(),
                 ])->values()->all(),
                 'currentVersion' => [
                     'id' => $currentVersion->public_id,
                     'versionNumber' => $currentVersion->version_number,
+                    'name' => $currentVersion->name,
                 ],
                 'review' => $review,
             ],
@@ -236,7 +245,8 @@ class CanvasController extends Controller
     ): Response|RedirectResponse {
         $canvas->load('project:id,public_id,workspace_id,name,visibility');
 
-        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC) {
+        // Private ("Only me") canvases never use the public-project shortcut.
+        if ($canvas->project?->visibility !== Project::VISIBILITY_PUBLIC || $canvas->is_private) {
             if (! auth()->check()) {
                 return redirect()->route('login');
             }
@@ -325,6 +335,7 @@ class CanvasController extends Controller
                 'versions' => $canvas->versions->map(fn ($v) => [
                     'id' => $v->public_id,
                     'versionNumber' => $v->version_number,
+                    'name' => $v->name,
                     'status' => $v->status,
                     'createdAt' => $v->created_at?->toISOString(),
                 ])->values()->all(),

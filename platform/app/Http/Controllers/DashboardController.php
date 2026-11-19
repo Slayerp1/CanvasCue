@@ -21,7 +21,7 @@ class DashboardController extends Controller
             'projects' => fn () => $workspace ? $this->projects($workspace, $canvasFilter) : [],
             'unassignedCanvases' => fn () => $workspace ? $this->unassignedCanvases($workspace, $canvasFilter) : [],
             'projectCount' => fn () => $workspace ? $workspace->projects()->count() : 0,
-            'canvasCount' => fn () => $workspace ? $workspace->canvases()->count() : 0,
+            'canvasCount' => fn () => $workspace ? $workspace->canvases()->visibleTo($request->user())->count() : 0,
             'canvasFilter' => $canvasFilter,
             'canCreateProjects' => fn () => $workspace
                 ? Gate::forUser($request->user())->allows('create', [Project::class, $workspace])
@@ -70,8 +70,8 @@ class DashboardController extends Controller
         $user = request()->user();
 
         return $workspace->projects()
-            ->withCount('canvases')
-            ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query, $canvasFilter)
+            ->withCount(['canvases' => fn ($query) => $query->visibleTo($user)])
+            ->with(['canvases' => fn ($query) => $this->applyCanvasFilter($query->visibleTo($user), $canvasFilter)
                 ->withCount('versions')
                 ->with(['thumbnailAsset', 'invitations'])
                 ->latest()
@@ -121,6 +121,7 @@ class DashboardController extends Controller
                         'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
                         'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                         'guestAccessMode' => $canvas->guest_access_mode,
+                        'isPrivate' => (bool) $canvas->is_private,
                         'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                         'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
                         'viewers' => $viewers,
@@ -150,6 +151,7 @@ class DashboardController extends Controller
         $user = request()->user();
 
         return $workspace->canvases()
+            ->visibleTo($user)
             ->whereNull('project_id')
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
@@ -177,6 +179,7 @@ class DashboardController extends Controller
                     'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
                     'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                     'guestAccessMode' => $canvas->guest_access_mode,
+                    'isPrivate' => (bool) $canvas->is_private,
                     'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                     'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
                     'viewers' => $viewers,

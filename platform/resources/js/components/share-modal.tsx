@@ -162,15 +162,19 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         return d.toISOString().split('T')[1].substring(0, 5);
     });
 
+    // "private" is CanvasCue's "Only me": hidden from teammates, no guest access. "Only my team" covers
+    // both no-guest modes (disabled / invited-only); "Anyone with the link" is the shared link.
     const accessModeLabels: Record<string, string> = {
-        disabled: 'Only me',
+        private: 'Only me',
+        disabled: 'Only my team',
         invited: 'Only my team',
         link: 'Anyone with the link',
     };
 
     const initialAccessMode = (() => {
+        if (canvas.isPrivate) return 'private';
         const mode = canvas.guestAccessMode || 'link';
-        if (mode === 'Only me') return 'disabled';
+        if (mode === 'Only me') return 'private';
         if (mode === 'Only my team') return 'invited';
         if (mode === 'Anyone with the link') return 'link';
         return mode;
@@ -255,20 +259,20 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         setIsDropdownOpen(false);
     };
 
+    // The server stores "Only me" as a private flag with guest access off.
+    const toServerSettings = (data: Record<string, unknown>) =>
+        data.guest_access_mode === 'private' ? { ...data, guest_access_mode: 'disabled', private: true } : { ...data, private: false };
+
     const updateSettings = (overrideData: any = {}, onSuccessCallback?: () => void) => {
-        router.post(
-            route('canvases.settings.update', canvas.id),
-            { ...settingsData, ...overrideData },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onSuccess: () => {
-                    if (onSuccessCallback) {
-                        onSuccessCallback();
-                    }
-                },
+        router.post(route('canvases.settings.update', canvas.id), toServerSettings({ ...settingsData, ...overrideData }), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                if (onSuccessCallback) {
+                    onSuccessCallback();
+                }
             },
-        );
+        });
     };
 
     const handleUpdateDeadline = (e: React.MouseEvent) => {
@@ -521,7 +525,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             <DropdownMenuItem
                                 onSelect={(e) => {
                                     e.preventDefault();
-                                    handleAccessModeChange('disabled');
+                                    handleAccessModeChange('private');
                                 }}
                                 className="cursor-pointer rounded-md py-2 text-[13px] text-[#1a1a1a]"
                             >

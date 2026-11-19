@@ -166,8 +166,10 @@ class SearchWorkspace
 
     private function whereCanvasVisible(Builder $query, User $viewer): void
     {
-        $query->whereNull('project_id')
-            ->orWhereHas('project', fn (Builder $project) => $this->whereProjectVisible($project, $viewer));
+        $query->where(fn (Builder $inner) => $inner->whereNull('project_id')
+            ->orWhereHas('project', fn (Builder $project) => $this->whereProjectVisible($project, $viewer)))
+            // Other people's private ("Only me") canvases never appear in search.
+            ->visibleTo($viewer);
     }
 
     private function whereThreadVisible(Builder $query, User $viewer): void

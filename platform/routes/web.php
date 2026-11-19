@@ -126,6 +126,9 @@ Route::middleware(['auth'])->group(function () {
         Route::post('projects/{project:public_id}/canvases/upload', [AssetCanvasController::class, 'store'])
             ->middleware('throttle:20,1')
             ->name('projects.canvases.upload');
+        Route::post('canvases/{canvas:public_id}/thumbnail/refresh', [AssetCanvasController::class, 'refreshThumbnail'])
+            ->middleware('throttle:10,1')
+            ->name('canvases.thumbnail.refresh');
         Route::post('canvases/{canvas:public_id}/thumbnail', [AssetCanvasController::class, 'storeThumbnail'])
             ->middleware('throttle:20,1')
             ->name('canvases.thumbnail.store');

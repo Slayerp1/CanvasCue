@@ -48,6 +48,6 @@ class ReviewProxySiteController extends Controller
     private function guestAccessStillOpen(Canvas $canvas): bool
     {
         return $canvas->guest_access_mode !== Canvas::GUEST_ACCESS_DISABLED
-            || $canvas->project?->visibility === Project::VISIBILITY_PUBLIC;
+            || ($canvas->project?->visibility === Project::VISIBILITY_PUBLIC && ! $canvas->is_private);
     }
 }

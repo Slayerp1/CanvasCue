@@ -117,6 +117,7 @@ class GuestAccessController extends Controller
                 'versions' => $canvas->versions->map(fn ($version) => [
                     'id' => $version->public_id,
                     'versionNumber' => $version->version_number,
+                    'name' => $version->name,
                     'status' => $version->status,
                     'createdAt' => $version->created_at?->toISOString(),
                 ])->values()->all(),
