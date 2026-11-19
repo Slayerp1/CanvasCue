@@ -610,6 +610,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
+See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Start with its section 4: fix or hide the half-built UI (Suggest text changes, sub-projects, Google sign-in toggle, unenforced asset downloads, empty Previously viewed). 
 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
