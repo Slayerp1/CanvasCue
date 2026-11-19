@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Settings\AccountController;
+use App\Http\Controllers\Settings\BrowserExtensionController;
 use App\Http\Controllers\Settings\PasswordController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\WorkspaceSettingsController;
@@ -20,6 +21,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('settings/account', [AccountController::class, 'edit'])->name('account.edit');
     Route::post('settings/account/settings', [AccountController::class, 'updateSettings'])->name('account.settings.update');
+
+    Route::get('settings/browser-extension', [BrowserExtensionController::class, 'edit'])->name('browser-extension.edit');
+    Route::post('settings/browser-extension/connections', [BrowserExtensionController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('browser-extension.connections.store');
+    Route::delete('settings/browser-extension/connections/{connection}', [BrowserExtensionController::class, 'destroy'])
+        ->where('connection', '[a-f0-9]{24}')
+        ->name('browser-extension.connections.destroy');
 
     Route::get('settings/workspace', [WorkspaceSettingsController::class, 'edit'])->name('workspace.settings.edit');
 

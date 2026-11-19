@@ -2,7 +2,7 @@ import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdow
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { type User } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Briefcase, CircleHelp, LogOut, Settings, UserRound } from 'lucide-react';
+import { Briefcase, CircleHelp, LogOut, Puzzle, Settings, UserRound } from 'lucide-react';
 
 interface UserMenuContentProps {
     user: User;
@@ -38,6 +38,15 @@ export function UserMenuContent({ user: _user }: UserMenuContentProps) {
                 <Link className="w-full" href={route('account.edit')} as="button" prefetch onClick={cleanup}>
                     <Settings className="mr-2.5 size-4 text-[#5f5b57]" />
                     Account settings
+                </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                asChild
+                className="h-9 rounded-md px-2.5 text-[13px] text-[#262626] hover:bg-[#f3f3f3] hover:text-[#262626] focus:bg-[#f3f3f3] focus:text-[#262626] data-[highlighted]:bg-[#f3f3f3] data-[highlighted]:text-[#262626]"
+            >
+                <Link className="w-full" href={route('browser-extension.edit')} as="button" prefetch onClick={cleanup}>
+                    <Puzzle className="mr-2.5 size-4 text-[#5f5b57]" />
+                    Browser extension
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />

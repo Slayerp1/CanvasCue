@@ -6,6 +6,14 @@
 
 ## Outcome
 
+**2026-11-19: Chrome extension (Phase 8 fallback).** `services/browser-extension` is a dependency-free Manifest V3 extension with no build step. Reviewers comment on pages in their own logged-in browser; CanvasCue never fetches the page.
+
+- **Connection.** User menu → **Browser extension** (`/settings/browser-extension`, `Settings\BrowserExtensionController`) creates connection codes. They are Sanctum tokens named `browser-extension` with only the `extension` ability, stored hashed, expiring after 90 days, revocable, and listed by HMAC-derived opaque ids (no sequential ids). `User` now uses `HasApiTokens`.
+- **API.** `/api/v1/extension/*` (`Api\V1\ExtensionController`, `auth:sanctum`, `EnsureExtensionToken`, throttled) offers: `session`; `canvases?url=` (website canvases in the user's workspaces with the same scheme, host and port, each Gate-checked); and `canvases/{id}/threads` GET/POST. POST reuses `StoreCommentThreadRequest` rules and authorization, minus attachments, and calls `CreateCommentThread`.
+- **Extension.** The service worker holds the token and accepts only whitelisted messages; content-script actions are bound to the canvas their tab was started with. The overlay lives in a closed shadow root and inserts text via `textContent` only. Anchors use v2 (selector + offset, document point, normalized point, viewport, scroll, page path) but send no query strings or element text. The overlay re-injects after navigation on the canvas origin.
+- **Docs.** README and OpenAPI are updated.
+
+
 **2026-11-19: image and PDF canvases.** "New canvas → PDF / Images" (dashboard menu, or the dialog's "Image or PDF" tab) uploads a file to `workspaces.canvases.upload` or `projects.canvases.upload` (`AssetCanvasController`, `StoreAssetCanvasRequest`, `CreateAssetCanvas`). The canvas type comes from the sniffed MIME type, never the extension: PNG, JPEG, GIF and WebP become `image`; PDF becomes `pdf`; SVG and anything else are rejected. The 25 MB limit is `Canvas::ASSET_MAX_KILOBYTES`. Files are stored on the private `local` disk under `workspaces/{id}/canvas-assets/` and linked via the new `canvases.source_asset_id`. Website URL columns stay `''`. Images double as the dashboard thumbnail through `Canvas::thumbnailUrl()`, which every canvas listing now uses. Files are served only through `canvases.asset` (thread `view` policy, or a public project) and `guest.canvases.asset` (the link's own canvas), with `nosniff`, a sandbox CSP and CORP same-origin (`CanvasAssetResponse`).
 
 The review page gets `canvas.type` and `canvas.asset`. For images, `AssetReviewSurface` replaces the iframe: comments anchor to normalized coordinates on the image (`route.path` `/`, viewport = the image's natural size), so pins hold at any window size. Sidebar, statuses, sharing, approvals and realtime are unchanged. PDF canvases can be created and served, but the review page shows an "Open the PDF" placeholder: the in-app PDF viewer needs the `pdfjs-dist` package, whose install was not approved in this session. Website-only paths skip asset canvases (iframe probe, comment screenshots), and canvas settings no longer require a URL for them. Dashboard and project pages use `canvasDomain()` (`resources/js/lib/canvas-type.ts`) instead of `new URL(...)`, which would throw on an empty URL.
@@ -219,6 +227,9 @@ No JSX structure, CSS, layout, or visual presentation was changed by this implem
 
 ## API changes
 
+- `GET /api/v1/extension/session`, `GET /api/v1/extension/canvases?url=`, `GET|POST /api/v1/extension/canvases/{canvas}/threads` (bearer connection code only). Settings: `GET settings/browser-extension`, `POST settings/browser-extension/connections`, `DELETE settings/browser-extension/connections/{opaque-id}`. Documented in `docs/openapi.yaml` (`ExtensionToken` scheme).
+
+
 - `POST workspaces/{workspace}/canvases/upload` and `POST projects/{project}/canvases/upload` (multipart `file`, optional `title`; throttled 20/min; same authorization as website canvas creation).
 - `GET canvases/{canvas}/asset` (`canvases.asset`) and `GET guest/c/{token}/asset` (`guest.canvases.asset`).
 - Canvas listings add `canvasType`; the review page props add `canvas.type` and `canvas.asset {kind,url,name,width,height}`.
@@ -326,6 +337,9 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Canvas events store only `canvas_type`; comment and reply events store only `actor_type`; review events store only `actor_type` and the allowlisted outcome. Titles, URLs, anchors, routes, bodies, notes, identities, and entity identifiers never reach analytics properties.
 
 ## Tests run and results
+
+- 2026-11-19 extension: `tests/Feature/Extension/ExtensionApiTest.php` (7 tests: hashed, scoped, expiring codes with opaque ids; missing, foreign-ability and revoked tokens rejected; no cross-user revoke; origin matching with lookalike/scheme/`javascript:` rejection and cross-workspace exclusion; read/create limited to own canvases, with 403 cross-workspace; validation; image canvases 404). Extension helper tests: `npm test` in `services/browser-extension`, 7 passed. End-to-end: `node services/browser-extension/test/e2e/authenticated-site.e2e.mjs`, run with the dev server up, loads the extension into Chromium against a cookie-login fixture on 127.0.0.1:8789. It passed 14 of 14 checks: code creation, bad-code refusal, connect, canvas lookup, overlay start, pin at the click point, anchor saved with path and selector but no text, pin follows scroll, overlay returns after reload, link back to CanvasCue, per-page filtering, and a revoked code returning 401. Its test copy pre-grants host access and opens the shadow root, because automation cannot click Chrome's permission prompt or see inside a closed shadow root. Full `php artisan test`: 447 passed; Pint, Prettier, `tsc` and build pass.
+
 
 - 2026-11-19 image/PDF canvases: `tests/Feature/Canvases/AssetCanvasTest.php` (13 tests: image and PDF creation, sniffed-type rejection of HTML-as-PNG, SVG, text-as-PDF and oversize files, cross-workspace upload 403, project uploads, member serving and outsider 403, website 404, review props, comments queue no website jobs, guest link scoping, dashboard thumbnail and URL-less rename). Full `php artisan test`: 440 passed; Pint, Prettier, `tsc` and build pass. Browser probe (Playwright, real dev server): upload from the dashboard menu, card thumbnail, image in review, pin at exactly the click point (0.250, 0.250), pin unchanged at a narrower window, pin opens the thread, no page errors.
 
@@ -538,6 +552,9 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Known limitations
 
+- Extension: replies, status changes and attachments happen in CanvasCue via the "Open thread" link. Canvases cannot be created from the extension. Intranet hosts that `WebsiteUrlSafety` blocks cannot become canvases, so the extension can't review them yet; that needs a decision on extension-only canvases the server never fetches. Not yet done: Firefox, Web Store packaging, extension icons, and live updates in the overlay, which refreshes on load and after posting.
+
+
 - PDF canvases show a placeholder until a PDF renderer is added. The plan is `pdfjs-dist` (Apache-2.0, pinned, worker via Vite `?url`, `isEvalSupported: false`), with pins per page via `route.path` `/page/N`. That needs approval to add the dependency. PDF canvases have no dashboard thumbnail, and new versions of image/PDF canvases cannot upload a replacement file yet.
 
 
@@ -560,6 +577,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
+Approve adding `pdfjs-dist` so PDF canvases get their viewer (design in Known limitations). Then decide whether the extension may create extension-only canvases for intranet hosts. 
 Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
 
 ## Required handoff format

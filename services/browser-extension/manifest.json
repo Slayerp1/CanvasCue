@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "CanvasCue",
+  "version": "0.1.0",
+  "description": "Leave CanvasCue feedback on pages you open in your own browser, including pages behind a login.",
+  "minimum_chrome_version": "116",
+  "action": {
+    "default_title": "CanvasCue",
+    "default_popup": "src/popup.html"
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "permissions": ["storage", "activeTab", "scripting"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"]
+}

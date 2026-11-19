@@ -111,6 +111,76 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /extension/session:
+    get:
+      summary: Browser extension - who is connected
+      description: Accepts only browser-extension connection codes (Sanctum tokens named browser-extension with the extension ability).
+      security: [{ExtensionToken: []}]
+      responses:
+        '200':
+          description: Connected user
+          content:
+            application/json:
+              schema: {type: object, properties: {user: {type: object, properties: {name: {type: string}}}}}
+        '401': {description: Missing, expired or revoked code}
+        '403': {description: 'Token is not an extension connection (error: extension_token_required)'}
+  /extension/canvases:
+    get:
+      summary: Browser extension - website canvases for a page
+      description: Website canvases the reviewer can view whose normalized URL has the same scheme, host and port as `url`.
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: url, in: query, required: true, schema: {type: string, maxLength: 2048}}
+      responses:
+        '200':
+          description: Matching canvases
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canvases:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        url: {type: string}
+                        workspace: {type: string}
+                        project: {type: [string, 'null']}
+                        reviewUrl: {type: string}
+                        canComment: {type: boolean}
+  /extension/canvases/{canvas_id}/threads:
+    get:
+      summary: Browser extension - threads on a canvas
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: canvas_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 'Threads (same shape as the review page)'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Not a website canvas}
+    post:
+      summary: Browser extension - pin a new comment
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: canvas_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, anchor]
+              properties:
+                body: {type: string}
+                visibility: {type: string, enum: [public, team]}
+                anchor: {type: object, description: 'Anchor v2: normalized, viewport, route, scroll, selection {selector, offset, document}, client'}
+      responses:
+        '201': {description: Thread created}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
 components:
   parameters:
     ProjectId:
@@ -132,7 +202,7 @@ components:
       properties:
         id: {type: string, description: Public ULID}
         title: {type: string}
-        type: {type: string, enum: [website]}
+        type: {type: string, enum: [website, image, pdf]}
         status: {type: string, enum: [draft, active, review_finished]}
         source_url: {type: string}
         normalized_url: {type: string}
@@ -164,6 +234,7 @@ components:
               examples:
                 - 01J00000000000000000000000
   securitySchemes:
+    ExtensionToken: {type: http, scheme: bearer, description: 'Browser-extension connection code from Settings -> Browser extension'}
     SessionCookie:
       type: apiKey
       in: cookie
