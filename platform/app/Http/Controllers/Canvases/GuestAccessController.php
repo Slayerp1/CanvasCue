@@ -85,6 +85,7 @@ class GuestAccessController extends Controller
         $review['capabilities'] = [
             'refreshFixtureIframe' => false,
             'refreshPublicIframe' => false,
+            'manage' => false,
         ];
 
         $review['guest'] = [

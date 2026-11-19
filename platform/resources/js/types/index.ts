@@ -250,6 +250,8 @@ export interface CanvasReview {
         capabilities: {
             refreshFixtureIframe: boolean;
             refreshPublicIframe: boolean;
+            /** Viewer can manage the canvas (Next steps, settings). */
+            manage?: boolean;
         };
         viewportPresets: ViewportPreset[];
     };

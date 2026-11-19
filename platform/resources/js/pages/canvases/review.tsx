@@ -773,6 +773,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         availableLabels={canvas.review.availableLabels}
                         mentionSuggestions={canvas.review.mentionSuggestions}
                         canvasId={canvas.id}
+                        canManage={!isGuest && canvas.review.capabilities.manage === true}
                         onThreadsRead={markThreadsReadLocally}
                     />
                 )}

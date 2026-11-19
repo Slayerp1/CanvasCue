@@ -1,4 +1,5 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { NextStepsPanel } from '@/components/review/next-steps-panel';
 import {
     appendMention,
     AttachmentPicker,
@@ -36,6 +37,7 @@ import {
     ChevronRight,
     ChevronUp,
     Filter,
+    ListChecks,
     LoaderCircle,
     MessageSquare,
     Monitor,
@@ -83,8 +85,10 @@ type ReviewSidebarProps = {
     assignees: ReviewAssignee[];
     availableLabels: Array<{ id: string; name: string; color: string | null }>;
     mentionSuggestions: ReviewMentionSuggestion[];
-    /** Canvas public id, for "Mark all as read". */
+    /** Canvas public id, for "Mark all as read" and Next steps. */
     canvasId: string;
+    /** True when the viewer can manage the canvas (shows the Next steps tab). */
+    canManage: boolean;
     /** Called after threads were marked read on the server ('all' = every thread on the canvas). */
     onThreadsRead: (threadIds: string[] | 'all') => void;
 };
@@ -116,7 +120,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const [readFilter, setReadFilter] = useState<Array<'unread' | 'read'>>([]);
     const [timeframe, setTimeframe] = useState<Timeframe>('any');
     const [mentionFilter, setMentionFilter] = useState<string[]>([]);
-    const [tab, setTab] = useState<'comments' | 'activity'>('comments');
+    const [tab, setTab] = useState<'comments' | 'activity' | 'next'>('comments');
     const [confirmReadAll, setConfirmReadAll] = useState(false);
     const tracksReads = !props.isGuest;
     const unreadThreads = useMemo(
@@ -253,13 +257,31 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                     )}
                                 </button>
                             )}
+                            {props.canManage && (
+                                <button
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === 'next'}
+                                    aria-label="Next steps"
+                                    title="Next steps"
+                                    onClick={() => setTab('next')}
+                                    className={cn(
+                                        'flex h-8 items-center rounded-md px-2 text-sm',
+                                        tab === 'next' ? 'bg-[#f1f0ee] text-[#242424]' : 'text-[#6b6661] hover:text-[#242424]',
+                                    )}
+                                >
+                                    <ListChecks className="size-4" aria-hidden="true" />
+                                </button>
+                            )}
                         </div>
                         <Button type="button" size="icon" variant="ghost" className="size-7" onClick={onClose} aria-label="Close comments">
                             <X className="size-4" />
                         </Button>
                     </div>
 
-                    {tab === 'activity' && tracksReads ? (
+                    {tab === 'next' && props.canManage ? (
+                        <NextStepsPanel canvasId={props.canvasId} />
+                    ) : tab === 'activity' && tracksReads ? (
                         <div className="flex min-h-0 flex-1 flex-col">
                             <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#6b6661]">
                                 <span>

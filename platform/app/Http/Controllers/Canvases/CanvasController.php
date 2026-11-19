@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\ArchiveCanvas;
+use App\Domain\Canvases\Actions\BuildNextSteps;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
 use App\Domain\Canvases\Actions\CreateWebsiteCanvas;
 use App\Domain\Canvases\Actions\DeleteCanvas;
@@ -174,6 +175,7 @@ class CanvasController extends Controller
         $review['capabilities'] = [
             'refreshFixtureIframe' => $viewer ? $this->canRefreshFixtureIframeCompatibility($request, $canvas) : false,
             'refreshPublicIframe' => $viewer ? Gate::forUser($viewer)->allows('update', $canvas) : false,
+            'manage' => $viewer ? Gate::forUser($viewer)->allows('update', $canvas) : false,
         ];
 
         if ($isGuest) {
@@ -472,6 +474,16 @@ HTML;
                 unread: $buildReviewSurfaceState->isUnread($commentThread, $request->user(), $lastRead ? Carbon::parse($lastRead) : null),
             ),
         ])->header('Cache-Control', 'no-store');
+    }
+
+    /**
+     * Owner-facing Next steps (summary, reviewers, suggestions, activity). Requires permission to manage the canvas.
+     */
+    public function nextSteps(Canvas $canvas, BuildNextSteps $buildNextSteps): JsonResponse
+    {
+        Gate::authorize('update', $canvas);
+
+        return response()->json($buildNextSteps->handle($canvas))->header('Cache-Control', 'no-store');
     }
 
     /**
