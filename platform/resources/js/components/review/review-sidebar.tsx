@@ -1,0 +1,723 @@
+import {
+    appendMention,
+    isThreadOnPage,
+    MentionSuggestions,
+    nextThreadStatuses,
+    ReviewCommentItem,
+    TeamOnlyBadge,
+    TeamOnlyToggle,
+    type ReplyForm,
+    type ThreadStatusForm,
+    type ThreadTriageForm,
+} from '@/components/review/thread-parts';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+import { type ReviewAssignee, type ReviewMentionSuggestion, type ReviewThread, type ReviewThreadStatus } from '@/types';
+import { useForm } from '@inertiajs/react';
+import {
+    ArrowDownUp,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    ChevronUp,
+    Filter,
+    LoaderCircle,
+    MessageSquare,
+    Monitor,
+    Search,
+    Send,
+    Smartphone,
+    Tablet,
+    X,
+} from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+
+/** Status presentation shared by sidebar chips, cards and pins. */
+export const STATUS_META: Record<ReviewThreadStatus, { label: string; color: string }> = {
+    open: { label: 'Active', color: '#2563ff' },
+    in_progress: { label: 'In Progress', color: '#f59e0b' },
+    in_review: { label: 'In Review', color: '#a855f7' },
+    resolved: { label: 'Resolved', color: '#10b981' },
+};
+
+const STATUS_ORDER: ReviewThreadStatus[] = ['open', 'in_progress', 'in_review', 'resolved'];
+
+/** Unresolved work is shown by default; resolved comments are one click away. */
+export const statusFilterDefault: ReviewThreadStatus[] = ['open', 'in_progress', 'in_review'];
+
+type SortMode = 'newest' | 'oldest' | 'page';
+
+type ReviewSidebarProps = {
+    threads: ReviewThread[];
+    statusFilter: ReviewThreadStatus[];
+    onStatusFilterChange: (next: ReviewThreadStatus[]) => void;
+    currentPath: string | null;
+    activeThreadId: string | null;
+    onSelectThread: (threadId: string | null) => void;
+    onClose: () => void;
+    isGuest: boolean;
+    guestToken: string | null;
+    assignees: ReviewAssignee[];
+    availableLabels: Array<{ id: string; name: string; color: string | null }>;
+    mentionSuggestions: ReviewMentionSuggestion[];
+};
+
+export function ReviewSidebar(props: ReviewSidebarProps) {
+    const { threads, statusFilter, onStatusFilterChange, currentPath, activeThreadId, onSelectThread, onClose } = props;
+    const [search, setSearch] = useState('');
+    const [sort, setSort] = useState<SortMode>('page');
+    const [currentPageOnly, setCurrentPageOnly] = useState(false);
+    const [authorFilter, setAuthorFilter] = useState<string[]>([]);
+    const [labelFilter, setLabelFilter] = useState<string[]>([]);
+
+    const counts = useMemo(() => {
+        const result: Record<ReviewThreadStatus, number> = { open: 0, in_progress: 0, in_review: 0, resolved: 0 };
+        threads.forEach((thread) => {
+            result[thread.status] += 1;
+        });
+        return result;
+    }, [threads]);
+
+    const authors = useMemo(() => [...new Set(threads.map((thread) => thread.creator.name))].sort(), [threads]);
+    const labels = useMemo(() => [...new Set(threads.flatMap((thread) => thread.labels))].sort(), [threads]);
+
+    const visible = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        const filtered = threads.filter((thread) => {
+            if (!statusFilter.includes(thread.status)) return false;
+            if (currentPageOnly && !isThreadOnPage(thread.anchor.route.path, currentPath)) return false;
+            if (authorFilter.length > 0 && !authorFilter.includes(thread.creator.name)) return false;
+            if (labelFilter.length > 0 && !thread.labels.some((label) => labelFilter.includes(label))) return false;
+            if (term === '') return true;
+            return (
+                thread.creator.name.toLowerCase().includes(term) ||
+                (thread.title ?? '').toLowerCase().includes(term) ||
+                thread.comments.some((comment) => !comment.isDeleted && comment.body.toLowerCase().includes(term))
+            );
+        });
+        const byDate = (a: ReviewThread, b: ReviewThread) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+        return sort === 'oldest' ? filtered.sort(byDate) : filtered.sort((a, b) => byDate(b, a));
+    }, [threads, statusFilter, currentPageOnly, currentPath, authorFilter, labelFilter, search, sort]);
+
+    const activeThread = activeThreadId ? (threads.find((thread) => thread.id === activeThreadId) ?? null) : null;
+    const filtersActive = search !== '' || currentPageOnly || authorFilter.length > 0 || labelFilter.length > 0;
+
+    function toggleStatus(status: ReviewThreadStatus) {
+        onStatusFilterChange(statusFilter.includes(status) ? statusFilter.filter((s) => s !== status) : [...statusFilter, status]);
+    }
+
+    function clearFilters() {
+        setSearch('');
+        setCurrentPageOnly(false);
+        setAuthorFilter([]);
+        setLabelFilter([]);
+        onStatusFilterChange(STATUS_ORDER);
+    }
+
+    return (
+        <aside
+            aria-label="Comments"
+            className="absolute inset-y-0 left-0 z-40 flex w-full min-w-0 flex-col overflow-hidden border-r border-[#e7e5e2] bg-[#fafaf9] sm:static sm:w-[300px] sm:shrink-0"
+        >
+            {activeThread ? (
+                <ThreadDetail
+                    key={activeThread.id}
+                    thread={activeThread}
+                    position={visible.findIndex((thread) => thread.id === activeThread.id)}
+                    total={visible.length}
+                    onBack={() => onSelectThread(null)}
+                    onStep={(direction) => {
+                        const index = visible.findIndex((thread) => thread.id === activeThread.id);
+                        const next = visible[index + direction];
+                        if (next) onSelectThread(next.id);
+                    }}
+                    {...props}
+                />
+            ) : (
+                <>
+                    <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-3 py-2.5">
+                        <h2 className="flex items-center gap-2 text-sm font-semibold text-[#242424]">
+                            <MessageSquare className="size-4" aria-hidden="true" />
+                            {threads.length} {threads.length === 1 ? 'Comment' : 'Comments'}
+                        </h2>
+                        <Button type="button" size="icon" variant="ghost" className="size-7" onClick={onClose} aria-label="Close comments">
+                            <X className="size-4" />
+                        </Button>
+                    </div>
+
+                    <div className="grid gap-3 border-b border-[#e7e5e2] bg-white px-3 py-3">
+                        <label className="relative block">
+                            <span className="sr-only">Search comments</span>
+                            <Search
+                                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-[#9ca3af]"
+                                aria-hidden="true"
+                            />
+                            <input
+                                type="search"
+                                value={search}
+                                onChange={(event) => setSearch(event.target.value)}
+                                placeholder={`Search ${threads.length} comments…`}
+                                className="h-9 w-full rounded-md border border-[#e2e0dd] bg-white pr-2 pl-8 text-sm outline-none placeholder:text-[#9ca3af] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
+                            />
+                        </label>
+
+                        <div>
+                            <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold tracking-wide text-[#6b6661] uppercase">
+                                <span>Status</span>
+                                <button
+                                    type="button"
+                                    className="text-[#2563ff] hover:underline"
+                                    onClick={() => onStatusFilterChange(statusFilter.length === STATUS_ORDER.length ? [] : STATUS_ORDER)}
+                                >
+                                    {statusFilter.length === STATUS_ORDER.length ? 'Clear' : 'Select all'}
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Filter by status">
+                                {STATUS_ORDER.map((status) => {
+                                    const selected = statusFilter.includes(status);
+                                    return (
+                                        <button
+                                            key={status}
+                                            type="button"
+                                            aria-pressed={selected}
+                                            onClick={() => toggleStatus(status)}
+                                            className={cn(
+                                                'flex h-8 items-center gap-1.5 rounded-md border px-2 text-[13px] transition-colors',
+                                                selected ? 'bg-white shadow-xs' : 'border-transparent bg-[#f1f0ee] text-[#8a847e]',
+                                            )}
+                                            style={selected ? { borderColor: STATUS_META[status].color } : undefined}
+                                        >
+                                            <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_META[status].color }} />
+                                            <span className="truncate">{STATUS_META[status].label}</span>
+                                            <span className="ml-auto text-[12px] text-[#8a847e]">{counts[status]}</span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-1">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button type="button" variant="ghost" size="sm" className="h-7 gap-1.5 px-2 text-[13px]">
+                                        <ArrowDownUp className="size-3.5" /> Sort
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="w-44">
+                                    <DropdownMenuRadioGroup value={sort} onValueChange={(value) => setSort(value as SortMode)}>
+                                        <DropdownMenuRadioItem value="newest">Newest first</DropdownMenuRadioItem>
+                                        <DropdownMenuRadioItem value="oldest">Oldest first</DropdownMenuRadioItem>
+                                        <DropdownMenuRadioItem value="page">By page</DropdownMenuRadioItem>
+                                    </DropdownMenuRadioGroup>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className={cn(
+                                            'h-7 gap-1.5 px-2 text-[13px]',
+                                            (authorFilter.length > 0 || labelFilter.length > 0) && 'text-[#2563ff]',
+                                        )}
+                                    >
+                                        <Filter className="size-3.5" /> Filter
+                                        {authorFilter.length + labelFilter.length > 0 && <span>({authorFilter.length + labelFilter.length})</span>}
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="start" className="max-h-80 w-56 overflow-y-auto">
+                                    <DropdownMenuLabel>Comments by</DropdownMenuLabel>
+                                    {authors.map((author) => (
+                                        <DropdownMenuCheckboxItem
+                                            key={author}
+                                            checked={authorFilter.includes(author)}
+                                            onSelect={(event) => event.preventDefault()}
+                                            onCheckedChange={(checked) =>
+                                                setAuthorFilter((current) => (checked ? [...current, author] : current.filter((a) => a !== author)))
+                                            }
+                                        >
+                                            {author}
+                                        </DropdownMenuCheckboxItem>
+                                    ))}
+                                    {labels.length > 0 && (
+                                        <>
+                                            <DropdownMenuSeparator />
+                                            <DropdownMenuLabel>Labels</DropdownMenuLabel>
+                                            {labels.map((label) => (
+                                                <DropdownMenuCheckboxItem
+                                                    key={label}
+                                                    checked={labelFilter.includes(label)}
+                                                    onSelect={(event) => event.preventDefault()}
+                                                    onCheckedChange={(checked) =>
+                                                        setLabelFilter((current) =>
+                                                            checked ? [...current, label] : current.filter((l) => l !== label),
+                                                        )
+                                                    }
+                                                >
+                                                    {label}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
+                                        </>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </div>
+
+                    <label className="flex items-center gap-2 border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#4b4642]">
+                        <input
+                            type="checkbox"
+                            checked={currentPageOnly}
+                            onChange={(event) => setCurrentPageOnly(event.target.checked)}
+                            className="size-4 accent-[#2563ff]"
+                        />
+                        Show comments on current page only
+                    </label>
+
+                    <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-2 py-2">
+                        {threads.length === 0 ? (
+                            <EmptyState title="No comments yet" body="Switch to Comment mode and click anywhere on the page to leave feedback." />
+                        ) : visible.length === 0 ? (
+                            <EmptyState
+                                title="No comments match"
+                                body="Try other statuses or clear the filters."
+                                action={
+                                    <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                                        Clear filters
+                                    </Button>
+                                }
+                            />
+                        ) : sort === 'page' ? (
+                            <PageGroups threads={visible} currentPath={currentPath} onSelect={onSelectThread} filtersActive={filtersActive} />
+                        ) : (
+                            <ul className="grid min-w-0 gap-1.5">
+                                {visible.map((thread) => (
+                                    <li key={thread.id}>
+                                        <ThreadCard thread={thread} onSelect={onSelectThread} />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                </>
+            )}
+        </aside>
+    );
+}
+
+function PageGroups({
+    threads,
+    currentPath,
+    onSelect,
+    filtersActive,
+}: {
+    threads: ReviewThread[];
+    currentPath: string | null;
+    onSelect: (id: string) => void;
+    filtersActive: boolean;
+}) {
+    const groups = useMemo(() => {
+        const map = new Map<string, ReviewThread[]>();
+        threads.forEach((thread) => {
+            const key = (thread.anchor.route.path ?? '').split('#')[0] || 'Unknown page';
+            map.set(key, [...(map.get(key) ?? []), thread]);
+        });
+        return [...map.entries()];
+    }, [threads]);
+    const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+    return (
+        <div className="grid min-w-0 gap-1">
+            {groups.map(([path, items]) => {
+                const isCurrent = isThreadOnPage(path === 'Unknown page' ? null : path, currentPath) && currentPath !== null;
+                // Groups start open for the current page, a single group, or while filtering; otherwise collapsed.
+                const open = collapsed[path] === undefined ? isCurrent || groups.length === 1 || filtersActive : !collapsed[path];
+                return (
+                    <section key={path} className="min-w-0">
+                        <button
+                            type="button"
+                            aria-expanded={open}
+                            onClick={() => setCollapsed((current) => ({ ...current, [path]: open }))}
+                            className="flex w-full min-w-0 items-center gap-1.5 rounded px-1.5 py-1.5 text-left text-[11px] font-semibold tracking-wide text-[#6b6661] uppercase hover:bg-[#f1f0ee]"
+                        >
+                            <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden="true" />
+                            <span className="min-w-0 truncate" title={path}>
+                                {path}
+                            </span>
+                            <span className="ml-auto shrink-0 font-normal">{items.length}</span>
+                        </button>
+                        {open && (
+                            <ul className="mt-1 mb-2 grid min-w-0 gap-1.5">
+                                {items.map((thread) => (
+                                    <li key={thread.id}>
+                                        <ThreadCard thread={thread} onSelect={onSelect} />
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+                );
+            })}
+        </div>
+    );
+}
+
+function ThreadCard({ thread, onSelect }: { thread: ReviewThread; onSelect: (id: string) => void }) {
+    const DeviceIcon = deviceIcon(thread);
+    return (
+        <button
+            type="button"
+            onClick={() => onSelect(thread.id)}
+            className="flex w-full items-start gap-2.5 rounded-lg border border-[#ebe9e6] bg-white p-2.5 text-left shadow-xs transition-colors hover:border-[#d6d3cf] focus-visible:ring-2 focus-visible:ring-[#2563ff]/40 focus-visible:outline-none"
+        >
+            <NumberBadge thread={thread} />
+            <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-1.5 text-[13px]">
+                    <span className="truncate font-semibold text-[#242424]">{thread.creator.name}</span>
+                    <span className="shrink-0 text-[#8a847e]">{shortDate(thread.createdAt)}</span>
+                    {thread.visibility === 'team' && <TeamOnlyBadge />}
+                    <DeviceIcon className="ml-auto size-3.5 shrink-0 text-[#a8a29e]" aria-label={deviceLabel(thread)} />
+                </span>
+                <span className="mt-0.5 line-clamp-3 text-[13px] leading-snug whitespace-pre-line text-[#3f3b37]">
+                    {thread.firstComment?.body || thread.title || 'No comment text'}
+                </span>
+                {thread.replyCount > 0 && (
+                    <span className="mt-1 block text-[12px] text-[#8a847e]">
+                        {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
+                    </span>
+                )}
+            </span>
+        </button>
+    );
+}
+
+function ThreadDetail({
+    thread,
+    position,
+    total,
+    onBack,
+    onStep,
+    isGuest,
+    guestToken,
+    assignees,
+    availableLabels,
+    mentionSuggestions,
+}: ReviewSidebarProps & {
+    thread: ReviewThread;
+    position: number;
+    total: number;
+    onBack: () => void;
+    onStep: (direction: -1 | 1) => void;
+}) {
+    const isTeamThread = thread.visibility === 'team';
+    const replyForm = useForm<ReplyForm>({ body: '', visibility: isTeamThread ? 'team' : 'public' });
+    const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
+    const triageForm = useForm<ThreadTriageForm>({
+        assigned_to_user_id: thread.assignee ? String(thread.assignee.id) : '',
+        priority: thread.priority,
+        labels: thread.labels.join(', '),
+    });
+    const [labelDraft, setLabelDraft] = useState('');
+    const statusOptions = [thread.status, ...nextThreadStatuses(thread.status)];
+    const DeviceIcon = deviceIcon(thread);
+    const client = thread.anchor.client;
+
+    useEffect(() => {
+        function onKey(event: KeyboardEvent) {
+            const target = event.target as HTMLElement | null;
+            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+            if (event.key === 'Escape') onBack();
+            if (event.key === 'j') onStep(1);
+            if (event.key === 'k') onStep(-1);
+        }
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onBack, onStep]);
+
+    function updateStatus(status: ReviewThreadStatus) {
+        if (status === thread.status) return;
+        statusForm.transform(() => ({ status }));
+        statusForm.post(route('review.comment-threads.status.update', thread.id), { preserveScroll: true });
+    }
+
+    function saveTriage(changes: Partial<{ assigned_to_user_id: string; labels: string[] }>) {
+        triageForm.transform(() => ({
+            assigned_to_user_id: changes.assigned_to_user_id ?? (thread.assignee ? String(thread.assignee.id) : ''),
+            priority: thread.priority,
+            labels: changes.labels ?? thread.labels,
+        }));
+        triageForm.post(route('review.comment-threads.triage.update', thread.id), { preserveScroll: true });
+    }
+
+    function submitReply(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        const url = guestToken
+            ? route('guest.canvases.comment-replies.store', { token: guestToken, thread: thread.id })
+            : route('review.comment-threads.comments.store', thread.id);
+        const sent = replyForm.data.body;
+        replyForm.post(url, {
+            preserveScroll: true,
+            // The reply may already be visible via realtime before this request finishes; if the reviewer has
+            // started typing the next reply meanwhile, keep that text instead of clearing it.
+            onSuccess: () => replyForm.setData((current) => (current.body === sent ? { ...current, body: '' } : current)),
+        });
+    }
+
+    return (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-2 py-2">
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[13px]" onClick={onBack}>
+                    <ChevronLeft className="size-4" /> Back
+                </Button>
+                {position >= 0 && (
+                    <div className="flex items-center gap-1 text-[13px] text-[#6b6661]">
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7"
+                            disabled={position <= 0}
+                            onClick={() => onStep(-1)}
+                            aria-label="Previous comment (K)"
+                        >
+                            <ChevronUp className="size-4" />
+                        </Button>
+                        <span aria-live="polite">
+                            {position + 1} of {total}
+                        </span>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="size-7"
+                            disabled={position >= total - 1}
+                            onClick={() => onStep(1)}
+                            aria-label="Next comment (J)"
+                        >
+                            <ChevronDown className="size-4" />
+                        </Button>
+                    </div>
+                )}
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+                <div className="grid min-w-0 gap-3 border-b border-[#e7e5e2] bg-white p-3">
+                    <div className="flex items-center gap-2">
+                        <NumberBadge thread={thread} />
+                        <span className="truncate text-[13px] font-semibold">{thread.creator.name}</span>
+                        <span className="text-[13px] text-[#8a847e]">{shortDate(thread.createdAt)}</span>
+                        {isTeamThread && <TeamOnlyBadge />}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0">
+                        <label className="grid gap-1 text-[12px] font-medium text-[#6b6661]">
+                            Status
+                            {isGuest ? (
+                                <span className="flex h-8 items-center gap-1.5 rounded-md border border-[#e2e0dd] px-2 text-[13px] text-[#242424]">
+                                    <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_META[thread.status].color }} />
+                                    {STATUS_META[thread.status].label}
+                                </span>
+                            ) : (
+                                <span className="relative">
+                                    <span
+                                        className="pointer-events-none absolute top-1/2 left-2 size-2 -translate-y-1/2 rounded-full"
+                                        style={{ backgroundColor: STATUS_META[thread.status].color }}
+                                    />
+                                    <select
+                                        value={thread.status}
+                                        disabled={statusForm.processing}
+                                        onChange={(event) => updateStatus(event.target.value as ReviewThreadStatus)}
+                                        className="h-8 w-full rounded-md border border-[#e2e0dd] bg-white pr-1 pl-6 text-[13px] text-[#242424]"
+                                    >
+                                        {statusOptions.map((status) => (
+                                            <option key={status} value={status}>
+                                                {status === thread.status ? STATUS_META[status].label : `Move to ${STATUS_META[status].label}`}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </span>
+                            )}
+                        </label>
+                        <label className="grid gap-1 text-[12px] font-medium text-[#6b6661]">
+                            Assignee
+                            {isGuest ? (
+                                <span className="flex h-8 items-center rounded-md border border-[#e2e0dd] px-2 text-[13px] text-[#242424]">
+                                    {thread.assignee?.name ?? 'Unassigned'}
+                                </span>
+                            ) : (
+                                <select
+                                    value={thread.assignee ? String(thread.assignee.id) : ''}
+                                    disabled={triageForm.processing}
+                                    onChange={(event) => saveTriage({ assigned_to_user_id: event.target.value })}
+                                    className="h-8 w-full rounded-md border border-[#e2e0dd] bg-white px-1.5 text-[13px] text-[#242424]"
+                                >
+                                    <option value="">Unassigned</option>
+                                    {assignees.map((assignee) => (
+                                        <option key={assignee.id} value={String(assignee.id)}>
+                                            {assignee.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                        </label>
+                    </div>
+                    {(statusForm.errors.status || triageForm.errors.assigned_to_user_id) && (
+                        <p className="text-[12px] text-red-600">{statusForm.errors.status ?? triageForm.errors.assigned_to_user_id}</p>
+                    )}
+
+                    <div className="min-w-0 rounded-md border border-[#ebe9e6] bg-[#fafaf9] p-2.5 text-[12px] text-[#6b6661]">
+                        <div className="mb-1 font-medium text-[#242424]">Comment left on</div>
+                        <div className="truncate" title={thread.anchor.route.path ?? undefined}>
+                            {thread.anchor.route.path ?? 'Unknown page'}
+                        </div>
+                        <div className="mt-0.5 flex items-center gap-1.5">
+                            <DeviceIcon className="size-3.5" aria-hidden="true" />
+                            {[client?.browser, client?.os].filter(Boolean).join(' · ') || deviceLabel(thread)}
+                            <span className="text-[#a8a29e]">·</span>
+                            {thread.anchor.viewport.width}×{thread.anchor.viewport.height}
+                        </div>
+                    </div>
+
+                    {!isGuest && (
+                        <div className="grid gap-1.5">
+                            <div className="text-[12px] font-medium text-[#6b6661]">Labels</div>
+                            <div className="flex flex-wrap items-center gap-1">
+                                {thread.labels.map((label) => (
+                                    <span
+                                        key={label}
+                                        className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[12px] text-blue-700"
+                                    >
+                                        {label}
+                                        <button
+                                            type="button"
+                                            aria-label={`Remove label ${label}`}
+                                            onClick={() => saveTriage({ labels: thread.labels.filter((l) => l !== label) })}
+                                        >
+                                            <X className="size-3" />
+                                        </button>
+                                    </span>
+                                ))}
+                                <form
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        const next = labelDraft.trim();
+                                        if (next && !thread.labels.includes(next)) saveTriage({ labels: [...thread.labels, next] });
+                                        setLabelDraft('');
+                                    }}
+                                >
+                                    <input
+                                        value={labelDraft}
+                                        onChange={(event) => setLabelDraft(event.target.value)}
+                                        list={`labels-${thread.id}`}
+                                        placeholder="+ Add label"
+                                        aria-label="Add label"
+                                        className="h-6 w-24 rounded border border-transparent bg-transparent px-1 text-[12px] outline-none hover:border-[#e2e0dd] focus:border-[#2563ff]"
+                                    />
+                                    <datalist id={`labels-${thread.id}`}>
+                                        {availableLabels.map((label) => (
+                                            <option key={label.id} value={label.name} />
+                                        ))}
+                                    </datalist>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                <div className="grid gap-2 p-3">
+                    {thread.comments.map((comment) => (
+                        <ReviewCommentItem key={comment.id} comment={comment} guestToken={guestToken} />
+                    ))}
+                </div>
+            </div>
+
+            <form className="grid gap-2 border-t border-[#e7e5e2] bg-white p-3" onSubmit={submitReply}>
+                <label htmlFor={`reply-${thread.id}`} className="sr-only">
+                    Reply
+                </label>
+                <textarea
+                    id={`reply-${thread.id}`}
+                    value={replyForm.data.body}
+                    onChange={(event) => replyForm.setData('body', event.target.value)}
+                    onKeyDown={(event) => {
+                        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') event.currentTarget.form?.requestSubmit();
+                    }}
+                    rows={2}
+                    placeholder="Add a reply…"
+                    className="w-full resize-none rounded-md border border-[#e2e0dd] px-2.5 py-2 text-[13px] outline-none focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20"
+                />
+                <MentionSuggestions
+                    suggestions={mentionSuggestions}
+                    onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
+                />
+                {replyForm.errors.body && <p className="text-[12px] text-red-600">{replyForm.errors.body}</p>}
+                <div className="flex items-center gap-2">
+                    {!guestToken && !isGuest && !isTeamThread && (
+                        <TeamOnlyToggle value={replyForm.data.visibility} onChange={(next) => replyForm.setData('visibility', next)} showLabel />
+                    )}
+                    <Button
+                        type="submit"
+                        size="sm"
+                        className="ml-auto h-8 gap-1.5"
+                        disabled={replyForm.processing || replyForm.data.body.trim() === ''}
+                    >
+                        {replyForm.processing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                        Reply
+                    </Button>
+                </div>
+            </form>
+        </div>
+    );
+}
+
+export function NumberBadge({ thread }: { thread: ReviewThread }) {
+    return (
+        <span
+            className="grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white"
+            style={{ backgroundColor: STATUS_META[thread.status].color }}
+            aria-label={`Comment ${thread.number ?? ''}, ${STATUS_META[thread.status].label}`}
+        >
+            {thread.number ?? '•'}
+        </span>
+    );
+}
+
+function EmptyState({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
+    return (
+        <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+            <MessageSquare className="size-8 text-[#d1ccc8]" strokeWidth={1.5} aria-hidden="true" />
+            <p className="text-[13px] font-medium text-[#4b4642]">{title}</p>
+            <p className="text-[12px] text-[#8c8782]">{body}</p>
+            {action}
+        </div>
+    );
+}
+
+function deviceIcon(thread: ReviewThread) {
+    const device =
+        thread.anchor.client?.device ?? (thread.anchor.viewport.width < 600 ? 'mobile' : thread.anchor.viewport.width < 1024 ? 'tablet' : 'desktop');
+    return device === 'mobile' ? Smartphone : device === 'tablet' ? Tablet : Monitor;
+}
+
+function deviceLabel(thread: ReviewThread) {
+    const device =
+        thread.anchor.client?.device ?? (thread.anchor.viewport.width < 600 ? 'mobile' : thread.anchor.viewport.width < 1024 ? 'tablet' : 'desktop');
+    return device.charAt(0).toUpperCase() + device.slice(1);
+}
+
+function shortDate(iso: string | null) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}

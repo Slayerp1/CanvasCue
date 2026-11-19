@@ -44,6 +44,11 @@ class StoreCommentThreadRequest extends FormRequest
             'anchor.scroll.x' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'anchor.scroll.y' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             // Element anchor reported by the target bridge: the clicked element and the click's offset within it.
+            // Reviewer's browser context ("Comment left on"), derived client-side from the user agent.
+            'anchor.client' => ['nullable', 'array'],
+            'anchor.client.browser' => ['nullable', 'string', 'max:60'],
+            'anchor.client.os' => ['nullable', 'string', 'max:60'],
+            'anchor.client.device' => ['nullable', 'string', 'in:desktop,tablet,mobile'],
             'anchor.selection' => ['nullable', 'array'],
             'anchor.selection.selector' => ['nullable', 'string', 'max:1024'],
             'anchor.selection.text' => ['nullable', 'string', 'max:300'],

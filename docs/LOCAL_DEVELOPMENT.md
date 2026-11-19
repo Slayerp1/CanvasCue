@@ -175,6 +175,20 @@ CANVASCUE_PROXY_FRAME_ANCESTORS=http://127.0.0.1:8000,http://localhost:8000
 
 Leave `CANVASCUE_PROXY_DOMAIN` empty to fall back to the legacy same-origin sandboxed proxy. In production, use a separate registrable domain with wildcard DNS and TLS. See `docs/architecture/ADR-007-separate-origin-review-proxy.md`.
 
+## PHP OPcache (realistic request timing)
+
+XAMPP's PHP CLI ships with OPcache disabled, so `php artisan serve` recompiles Laravel on every request (about 300+ ms each). Realtime refreshes and the `<1 s` realtime E2E check then measure PHP compile time, not the app. To get production-like timing for a single run without changing XAMPP's global `php.ini`, put this in a temporary ini file:
+
+```ini
+zend_extension=opcache.so
+opcache.enable=1
+opcache.enable_cli=1
+opcache.validate_timestamps=1
+opcache.revalidate_freq=0
+```
+
+Then run with `PHP_INI_SCAN_DIR=/path/to/that/dir` prefixed. To make it permanent, enable the same settings in `/Applications/XAMPP/xamppfiles/etc/php.ini`.
+
 ## Quality Gate
 
 Run before committing meaningful app changes:

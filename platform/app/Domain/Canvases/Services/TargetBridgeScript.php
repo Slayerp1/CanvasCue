@@ -250,13 +250,59 @@ class TargetBridgeScript
       return { id: a.id, x: null, y: null, resolved: false };
     });
     post('target:anchors', { positions });
+    updateSpotlight();
   }
+  // Spotlight: dim the page around the focused comment's element (pointer-events none, so clicks pass through).
+  let focusId = null;
+  let spotlight = null;
+  function focusedElement() {
+    const a = focusId ? anchors.find((x) => x.id === focusId) : null;
+    if (!a || !a.selector) return null;
+    try { return document.querySelector(a.selector); } catch (_) { return null; }
+  }
+  function updateSpotlight() {
+    const el = focusedElement();
+    if (!el) { if (spotlight) spotlight.style.display = 'none'; return; }
+    if (!spotlight) {
+      spotlight = document.createElement('div');
+      spotlight.id = 'canvascue-spotlight';
+      Object.assign(spotlight.style, {
+        position: 'fixed', pointerEvents: 'none', zIndex: '2147483646', borderRadius: '6px',
+        boxShadow: '0 0 0 2px #2563ff, 0 0 0 100vmax rgba(15, 23, 42, 0.32)', transition: 'all 0.15s ease',
+      });
+      document.documentElement.appendChild(spotlight);
+    }
+    const r = el.getBoundingClientRect();
+    Object.assign(spotlight.style, { display: 'block', left: (r.left - 4) + 'px', top: (r.top - 4) + 'px', width: (r.width + 8) + 'px', height: (r.height + 8) + 'px' });
+  }
+  let focusPending = false;
+  function focusAnchor(id) {
+    focusId = id;
+    // The pin list may arrive after the focus request; scroll once it does.
+    focusPending = !!id && !anchors.some((x) => x.id === id);
+    const a = id ? anchors.find((x) => x.id === id) : null;
+    const el = focusedElement();
+    if (el) {
+      el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' });
+    } else if (a && a.docY !== null) {
+      window.scrollTo({ top: Math.max(0, a.docY - window.innerHeight / 2), behavior: 'smooth' });
+    }
+    updateSpotlight();
+    scheduleAnchors();
+  }
+
   function scheduleAnchors() {
     if (!anchorFrame) anchorFrame = requestAnimationFrame(resolveAnchors);
   }
   const num = (v, fallback) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   window.addEventListener('message', (e) => {
-    if (e.source !== window.parent || !e.data || e.data.channel !== 'canvascue.parent' || e.data.type !== 'anchors:set') return;
+    if (e.source !== window.parent || !e.data || e.data.channel !== 'canvascue.parent') return;
+    if (e.data.type === 'anchor:focus') {
+      const id = e.data.payload && typeof e.data.payload.id === 'string' ? e.data.payload.id.slice(0, 64) : null;
+      focusAnchor(id);
+      return;
+    }
+    if (e.data.type !== 'anchors:set') return;
     const list = Array.isArray(e.data.payload && e.data.payload.anchors) ? e.data.payload.anchors.slice(0, 500) : [];
     anchors = list
       .filter((a) => a && typeof a.id === 'string')
@@ -268,13 +314,17 @@ class TargetBridgeScript
         docX: a.document ? num(a.document.x, null) : null,
         docY: a.document ? num(a.document.y, null) : null,
       }));
+    if (focusPending && focusId) {
+      focusAnchor(focusId);
+      return;
+    }
     resolveAnchors();
   });
   window.addEventListener('scroll', scheduleAnchors, { passive: true, capture: true });
   window.addEventListener('resize', scheduleAnchors);
   window.addEventListener('load', scheduleAnchors, true); // images and fonts shift layout as they load
   // Ignore our own hover-highlight changes; react to real page layout changes.
-  new MutationObserver((records) => { if (records.some((r) => r.target !== overlay)) scheduleAnchors(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
+  new MutationObserver((records) => { if (records.some((r) => r.target !== overlay && r.target !== spotlight)) scheduleAnchors(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true });
 
   post('target:ready');
   document.addEventListener('DOMContentLoaded', () => post('target:ready'), { once: true });

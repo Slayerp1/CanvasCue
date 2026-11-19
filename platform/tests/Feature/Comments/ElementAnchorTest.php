@@ -84,3 +84,41 @@ test('element anchors are bounded and validated', function (array $selection, st
     'negative document point' => [['document' => ['x' => -1, 'y' => 0]], 'anchor.selection.document.x'],
     'text too long' => [['text' => str_repeat('a', 301)], 'anchor.selection.text'],
 ]);
+
+test('threads carry permanent numbers, reply counts and the reviewer client context', function () {
+    [, , $canvas, $member] = createCommentableCanvas();
+
+    foreach (['First', 'Second'] as $body) {
+        $this->actingAs($member)->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'body' => $body,
+            'anchor' => elementAnchorPayload() + ['client' => ['browser' => 'Edge 154', 'os' => 'Windows 10+', 'device' => 'desktop']],
+        ])->assertSessionHasNoErrors();
+    }
+    $first = CommentThread::query()->orderBy('id')->firstOrFail();
+    $this->actingAs($member)->post(route('review.comment-threads.comments.store', $first->public_id), ['body' => 'A reply']);
+
+    // Numbers follow creation order (the first thread is #1) whatever the list sort order is.
+    foreach (['latest', 'oldest'] as $sort) {
+        $this->actingAs($member)
+            ->get(route('canvases.review', ['canvas' => $canvas->public_id, 'thread_sort' => $sort]))
+            ->assertInertia(fn (Assert $page) => $page->where('canvas.review.threads', function ($threads) use ($first): bool {
+                $byId = collect($threads)->keyBy('id');
+
+                return $byId[$first->public_id]['number'] === 1
+                    && $byId[$first->public_id]['replyCount'] === 1
+                    && collect($threads)->pluck('number')->sort()->values()->all() === [1, 2]
+                    && $byId[$first->public_id]['anchor']['client'] === ['browser' => 'Edge 154', 'os' => 'Windows 10+', 'device' => 'desktop'];
+            }));
+    }
+});
+
+test('client context values are validated', function () {
+    [, , $canvas, $member] = createCommentableCanvas();
+
+    $this->actingAs($member)
+        ->post(route('canvases.review.comment-threads.store', $canvas->public_id), [
+            'body' => 'Bad device.',
+            'anchor' => elementAnchorPayload() + ['client' => ['device' => 'smart-fridge']],
+        ])
+        ->assertSessionHasErrors('anchor.client.device');
+});

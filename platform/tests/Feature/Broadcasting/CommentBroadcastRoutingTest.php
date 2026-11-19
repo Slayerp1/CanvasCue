@@ -24,7 +24,9 @@ test('thread events derive their presence channel from the persisted thread canv
 
     expect($event->broadcastOn())->toHaveCount(1)
         ->and($event->broadcastOn()[0]->name)->toBe('presence-canvas.'.$canvas->public_id)
-        ->and($event->broadcastWith())->toBe(['thread' => $payload]);
+        // No comment content is broadcast; clients fetch the thread through an authorized endpoint.
+        ->and($event->broadcastWith())->toBe(['thread_id' => $thread->public_id])
+        ->and(json_encode($event->broadcastWith()))->not->toContain('Safe title');
 })->with([
     CommentThreadCreated::class,
     CommentThreadUpdated::class,
@@ -53,8 +55,9 @@ test('comment events derive their thread and presence channel from the persisted
         ->and($event->broadcastOn()[0]->name)->toBe('presence-canvas.'.$canvas->public_id)
         ->and($event->broadcastWith())->toBe([
             'thread_id' => $thread->public_id,
-            'comment' => $payload,
-        ]);
+            'comment_id' => $comment->public_id,
+        ])
+        ->and(json_encode($event->broadcastWith()))->not->toContain('Safe body');
 })->with([
     CommentCreated::class,
     CommentUpdated::class,

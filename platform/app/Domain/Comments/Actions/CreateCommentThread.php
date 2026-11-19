@@ -155,6 +155,11 @@ class CreateCommentThread
             'strategy' => $element !== null ? 'element_offset' : 'viewport_normalized',
             'element' => $element,
             'document' => $document,
+            'client' => is_array(data_get($anchor, 'client')) ? [
+                'browser' => is_string(data_get($anchor, 'client.browser')) ? mb_substr((string) data_get($anchor, 'client.browser'), 0, 60) : null,
+                'os' => is_string(data_get($anchor, 'client.os')) ? mb_substr((string) data_get($anchor, 'client.os'), 0, 60) : null,
+                'device' => in_array(data_get($anchor, 'client.device'), ['desktop', 'tablet', 'mobile'], true) ? data_get($anchor, 'client.device') : null,
+            ] : null,
             'normalized' => [
                 'x' => $this->clampCoordinate((float) $x),
                 'y' => $this->clampCoordinate((float) $y),

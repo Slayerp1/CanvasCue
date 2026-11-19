@@ -35,8 +35,10 @@ class CommentThreadTriageUpdated implements ShouldBroadcastNow, ShouldDispatchAf
 
     public function broadcastWith(): array
     {
+        // IDs only: clients fetch the thread through an authorized endpoint, so no comment
+        // content reaches a socket whose subscriber may have lost access since subscribing.
         return [
-            'thread' => $this->payload,
+            'thread_id' => $this->thread->public_id,
         ];
     }
 }

@@ -1,0 +1,267 @@
+import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { Button } from '@/components/ui/button';
+import {
+    type ReviewMentionSuggestion,
+    type ReviewThreadComment,
+    type ReviewThreadPriority,
+    type ReviewThreadStatus,
+    type ReviewVisibility,
+} from '@/types';
+import { type FormDataConvertible } from '@inertiajs/core';
+import { useForm } from '@inertiajs/react';
+import { Eye, EyeOff, LoaderCircle, Lock } from 'lucide-react';
+import { useState } from 'react';
+
+/*
+ * Comment pieces shared by the review page and the review sidebar.
+ */
+
+export type ReplyForm = {
+    [key: string]: FormDataConvertible;
+    body: string;
+    visibility: ReviewVisibility;
+};
+
+export type CommentEditForm = {
+    [key: string]: FormDataConvertible;
+    body: string;
+};
+
+export type ThreadStatusForm = {
+    [key: string]: FormDataConvertible;
+    status: ReviewThreadStatus;
+};
+
+export type ThreadTriageForm = {
+    [key: string]: FormDataConvertible;
+    assigned_to_user_id: string;
+    priority: ReviewThreadPriority;
+    labels: string;
+};
+
+export function ReviewCommentItem({ comment, guestToken }: { comment: ReviewThreadComment; guestToken: string | null }) {
+    const [editing, setEditing] = useState(false);
+    const editForm = useForm<CommentEditForm>({ body: comment.isDeleted ? '' : comment.body });
+    const deleteForm = useForm({});
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+    function submitEdit(event: React.FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+
+        editForm.patch(
+            guestToken
+                ? route('guest.canvases.comments.update', { token: guestToken, comment: comment.id })
+                : route('review.comments.update', comment.id),
+            {
+                preserveScroll: true,
+                onSuccess: () => setEditing(false),
+            },
+        );
+    }
+
+    function deleteComment() {
+        deleteForm.delete(
+            guestToken
+                ? route('guest.canvases.comments.destroy', { token: guestToken, comment: comment.id })
+                : route('review.comments.delete', comment.id),
+            {
+                preserveScroll: true,
+                onFinish: () => setConfirmingDelete(false),
+            },
+        );
+    }
+
+    return (
+        <div className={`rounded-md p-3 ${comment.isDeleted ? 'bg-muted/20 border border-dashed' : 'bg-muted/40'}`}>
+            <ConfirmationDialog
+                open={confirmingDelete}
+                onOpenChange={setConfirmingDelete}
+                title="Delete this comment?"
+                description="The comment text will be removed for everyone. The thread keeps a placeholder so the conversation still makes sense."
+                confirmLabel="Delete comment"
+                loading={deleteForm.processing}
+                onConfirm={deleteComment}
+            />
+            <div className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
+                <span>
+                    {comment.authorName} · {comment.kind === 'thread_initial_comment' ? 'Initial comment' : 'Reply'}
+                    {comment.editedAt && !comment.isDeleted ? ' · edited' : ''}
+                    {comment.isDeleted ? ' · deleted' : ''}
+                    {comment.visibility === 'team' && comment.kind !== 'thread_initial_comment' && (
+                        <span className="ml-1.5 align-middle">
+                            <TeamOnlyBadge />
+                        </span>
+                    )}
+                </span>
+                {!comment.isDeleted && (comment.canUpdate || comment.canDelete) && (
+                    <span className="flex gap-2">
+                        {comment.canUpdate && (
+                            <button type="button" className="font-medium text-[#2563ff]" onClick={() => setEditing((value) => !value)}>
+                                {editing ? 'Cancel' : 'Edit'}
+                            </button>
+                        )}
+                        {comment.canDelete && (
+                            <button
+                                type="button"
+                                className="font-medium text-red-600"
+                                disabled={deleteForm.processing}
+                                onClick={() => setConfirmingDelete(true)}
+                            >
+                                Delete
+                            </button>
+                        )}
+                    </span>
+                )}
+            </div>
+            {editing ? (
+                <form className="mt-2 grid gap-2" onSubmit={submitEdit}>
+                    <textarea
+                        value={editForm.data.body}
+                        onChange={(event) => editForm.setData('body', event.target.value)}
+                        className="border-input bg-background min-h-20 w-full rounded-md border px-3 py-2 text-sm"
+                    />
+                    {editForm.errors.body && <p className="text-xs text-red-600">{editForm.errors.body}</p>}
+                    <div>
+                        <Button type="submit" size="sm" disabled={editForm.processing}>
+                            {editForm.processing && <LoaderCircle className="size-4 animate-spin" />}
+                            Save edit
+                        </Button>
+                    </div>
+                </form>
+            ) : (
+                <p className={`mt-1 text-sm ${comment.isDeleted ? 'text-muted-foreground italic' : ''}`}>{comment.body}</p>
+            )}
+        </div>
+    );
+}
+
+export function TeamOnlyBadge() {
+    return (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#f3f0ff] px-1.5 py-0.5 text-[11px] font-medium text-[#6d28d9]">
+            <Lock className="size-3" aria-hidden="true" />
+            Team only
+        </span>
+    );
+}
+
+export function TeamOnlyToggle({
+    value,
+    onChange,
+    showLabel = false,
+}: {
+    value: ReviewVisibility;
+    onChange: (next: ReviewVisibility) => void;
+    showLabel?: boolean;
+}) {
+    const teamOnly = value === 'team';
+    const label = teamOnly ? 'Visible to your team only' : 'Visible to everyone with access, including guests';
+
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={teamOnly}
+            aria-label="Team only"
+            title={label}
+            onClick={() => onChange(teamOnly ? 'public' : 'team')}
+            className={`inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-[#2563ff]/40 focus-visible:outline-none ${
+                teamOnly ? 'bg-[#f3f0ff] text-[#6d28d9]' : 'text-[#9ca3af] hover:text-gray-600'
+            }`}
+        >
+            {teamOnly ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+            {(showLabel || teamOnly) && <span>{teamOnly ? 'Team only' : 'Everyone'}</span>}
+        </button>
+    );
+}
+
+export function threadStatusBadgeClass(status: ReviewThreadStatus) {
+    const base = 'rounded-full border px-2 py-1 text-xs font-medium capitalize';
+
+    if (status === 'resolved') {
+        return `${base} border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100`;
+    }
+
+    if (status === 'in_progress' || status === 'in_review') {
+        return `${base} border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950/30 dark:text-sky-100`;
+    }
+
+    return `${base} text-muted-foreground`;
+}
+
+export function threadStatusLabel(status: ReviewThreadStatus) {
+    if (status === 'open') {
+        return 'Active';
+    }
+
+    return status.replace('_', ' ');
+}
+
+export function priorityLabel(priority: ReviewThreadPriority) {
+    return priority.charAt(0).toUpperCase() + priority.slice(1);
+}
+
+export function isThreadOnPage(threadPath: string | null, currentPath: string | null) {
+    if (!threadPath || !currentPath) return true;
+    const strip = (path: string) => path.split('#')[0].replace(/\/+$/, '') || '/';
+    return strip(threadPath) === strip(currentPath);
+}
+
+export function nextThreadStatuses(status: ReviewThreadStatus): ReviewThreadStatus[] {
+    if (status === 'open') {
+        return ['in_progress', 'resolved'];
+    }
+
+    if (status === 'in_progress') {
+        return ['in_review', 'resolved'];
+    }
+
+    if (status === 'in_review') {
+        return ['resolved'];
+    }
+
+    if (status === 'resolved') {
+        return ['open'];
+    }
+
+    return [];
+}
+
+export function MentionSuggestions({ suggestions, onSelect }: { suggestions: ReviewMentionSuggestion[]; onSelect: (token: string) => void }) {
+    if (suggestions.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="mt-2">
+            <div className="text-muted-foreground text-[11px] font-medium">Mention teammates</div>
+            <div className="mt-1 flex flex-wrap gap-1.5">
+                {suggestions.slice(0, 8).map((suggestion) => (
+                    <button
+                        key={suggestion.id}
+                        type="button"
+                        className="rounded-full bg-[#eef3ff] px-2.5 py-1 text-xs font-medium text-[#2563ff] hover:bg-[#dce7ff]"
+                        onClick={() => onSelect(suggestion.token)}
+                        title={`${suggestion.name} · ${suggestion.role}`}
+                    >
+                        @{suggestion.token}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+export function appendMention(currentBody: string, token: string) {
+    const trimmedEnd = currentBody.replace(/\s+$/, '');
+    const mention = `@${token}`;
+
+    if (new RegExp(`(^|\\s)${escapeRegExp(mention)}($|\\s)`).test(currentBody)) {
+        return currentBody;
+    }
+
+    return `${trimmedEnd}${trimmedEnd === '' ? '' : ' '}${mention} `;
+}
+
+export function escapeRegExp(value: string) {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}

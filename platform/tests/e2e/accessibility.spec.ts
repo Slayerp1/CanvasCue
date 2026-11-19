@@ -133,7 +133,7 @@ test.describe('WCAG 2.2 AA accessibility baseline', () => {
         await page.keyboard.press('Control+k');
 
         const searchDialog = page.getByRole('dialog');
-        const searchInput = page.getByPlaceholder('Search canvases, projects, and comments...');
+        const searchInput = page.getByPlaceholder('Search canvases, projects, comments, and people...');
         await expect(searchDialog).toBeVisible();
         await expect(searchInput).toBeFocused();
 

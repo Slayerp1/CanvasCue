@@ -69,9 +69,10 @@ test.describe('Laravel Review Surface', () => {
         await targetFrame.locator('html').evaluate(() => window.scrollTo(0, 0));
         await expect.poll(() => targetFrame.locator('html').evaluate(() => window.scrollY)).toBe(0);
 
+        // Opening a pin shows the thread in the sidebar; wheel over the pin still scrolls the page.
         await savedPin.click();
-        const openedThreadCard = savedPin.locator('xpath=..').getByRole('article');
-        await openedThreadCard.hover();
+        await expect(page.getByRole('complementary', { name: 'Comments' }).getByRole('button', { name: 'Back' })).toBeVisible();
+        await savedPin.hover();
         await page.mouse.wheel(0, 300);
         await expect.poll(() => targetFrame.locator('html').evaluate(() => window.scrollY)).toBeGreaterThan(100);
     });

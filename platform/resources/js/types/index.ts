@@ -259,6 +259,10 @@ export type ReviewVisibility = 'public' | 'team';
 
 export interface ReviewThread {
     id: string;
+    /** Permanent per-canvas comment number (creation order); stable across sorting and filtering. */
+    number?: number | null;
+    updatedAt?: string | null;
+    replyCount: number;
     title: string | null;
     status: ReviewThreadStatus;
     visibility: ReviewVisibility;
@@ -360,6 +364,8 @@ export interface ReviewDraftAnchor {
     element?: { selector: string; offset: { x: number; y: number } } | null;
     /** Absolute document point of the click. */
     document?: { x: number; y: number } | null;
+    /** Reviewer's browser context when the comment was left. */
+    client?: { browser: string | null; os: string | null; device: 'desktop' | 'tablet' | 'mobile' | null } | null;
 }
 
 export interface ViewportPreset {

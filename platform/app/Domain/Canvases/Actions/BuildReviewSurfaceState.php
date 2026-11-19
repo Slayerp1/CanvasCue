@@ -135,6 +135,15 @@ class BuildReviewSurfaceState
         string $threadLabelFilter,
         ReviewAudience $audience,
     ): array {
+        // Permanent, per-canvas comment numbers (creation order) among threads this audience may see,
+        // so a pin keeps its number regardless of sorting or filtering and guests see no gaps.
+        $numbers = $canvas->commentThreads()
+            ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
+            ->orderBy('id')
+            ->pluck('id')
+            ->flip()
+            ->map(fn (int $index): int => $index + 1);
+
         return $canvas->commentThreads()
             ->when($version, fn ($query) => $query->where('canvas_version_id', $version->id))
             ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
@@ -156,10 +165,10 @@ class BuildReviewSurfaceState
                     ->oldest()
                     ->with(['author:id,name', 'guestIdentity:id,display_name']),
             ])
-            ->limit(20)
+            ->limit(500)
             ->get()
-            ->map(function (CommentThread $thread) use ($viewer, $audience): array {
-                return $this->threadPayload($thread, $viewer, $audience);
+            ->map(function (CommentThread $thread) use ($viewer, $audience, $numbers): array {
+                return $this->threadPayload($thread, $viewer, $audience, $numbers->get($thread->id));
             })
             ->all();
     }
@@ -168,6 +177,7 @@ class BuildReviewSurfaceState
         CommentThread $thread,
         User|GuestIdentity|null $viewer,
         ReviewAudience $audience = ReviewAudience::Team,
+        ?int $number = null,
     ): array {
         $comments = $thread->relationLoaded('comments')
             ? $thread->comments
@@ -182,6 +192,8 @@ class BuildReviewSurfaceState
 
         return [
             'id' => $thread->public_id,
+            // Lists pass a precomputed number; single-thread payloads (realtime broadcasts) compute it.
+            'number' => $number ?? $this->threadNumber($thread, $audience),
             'title' => $thread->title,
             'status' => $thread->status,
             'visibility' => $thread->visibility ?? CommentThread::VISIBILITY_PUBLIC,
@@ -190,6 +202,8 @@ class BuildReviewSurfaceState
                 ? []
                 : array_values(array_filter($thread->labels ?? [], static fn ($label): bool => is_string($label) && $label !== '')),
             'createdAt' => $thread->created_at?->toISOString(),
+            'updatedAt' => $thread->updated_at?->toISOString(),
+            'replyCount' => max(0, $comments->count() - 1),
             'creator' => [
                 'name' => $thread->creator?->name ?? $thread->guestIdentity?->display_name ?? 'Unknown user',
             ],
@@ -216,6 +230,13 @@ class BuildReviewSurfaceState
                     'x' => (int) data_get($thread->anchor, 'scroll.x', 0),
                     'y' => (int) data_get($thread->anchor, 'scroll.y', 0),
                 ],
+                'client' => is_array(data_get($thread->anchor, 'client'))
+                    ? [
+                        'browser' => data_get($thread->anchor, 'client.browser'),
+                        'os' => data_get($thread->anchor, 'client.os'),
+                        'device' => data_get($thread->anchor, 'client.device'),
+                    ]
+                    : null,
                 'element' => is_string(data_get($thread->anchor, 'element.selector'))
                     ? [
                         'selector' => (string) data_get($thread->anchor, 'element.selector'),
@@ -261,6 +282,18 @@ class BuildReviewSurfaceState
         }
 
         return $viewer !== null && $viewer->can($ability, $comment);
+    }
+
+    /**
+     * Permanent per-canvas comment number: creation order among threads the audience can see.
+     */
+    public function threadNumber(CommentThread $thread, ReviewAudience $audience = ReviewAudience::Team): int
+    {
+        return CommentThread::query()
+            ->where('canvas_id', $thread->canvas_id)
+            ->where('id', '<=', $thread->id)
+            ->when($audience->isGuest(), fn ($query) => $query->where('visibility', CommentThread::VISIBILITY_PUBLIC))
+            ->count();
     }
 
     public function commentPayload(Comment $comment, User|GuestIdentity|null $viewer): array

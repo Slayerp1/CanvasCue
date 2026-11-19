@@ -35,9 +35,11 @@ class CommentCreated implements ShouldBroadcastNow, ShouldDispatchAfterCommit, S
 
     public function broadcastWith(): array
     {
+        // IDs only: clients fetch the thread through an authorized endpoint, so no comment
+        // content reaches a socket whose subscriber may have lost access since subscribing.
         return [
             'thread_id' => $this->comment->thread->public_id,
-            'comment' => $this->payload,
+            'comment_id' => $this->comment->public_id,
         ];
     }
 }

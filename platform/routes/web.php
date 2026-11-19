@@ -62,6 +62,10 @@ Route::middleware(['auth'])->group(function () {
         Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
         Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
             ->name('canvases.review.comment-threads.store');
+        // Realtime events carry only IDs; clients fetch the changed thread here (authorized per request).
+        Route::get('review/comment-threads/{commentThread:public_id}', [CanvasController::class, 'showCommentThread'])
+            ->middleware('throttle:240,1')
+            ->name('review.comment-threads.show');
         Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
             ->name('review.comment-threads.comments.store');
         Route::patch('review/comments/{comment:public_id}', [CanvasController::class, 'updateComment'])

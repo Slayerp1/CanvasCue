@@ -38,6 +38,7 @@ use App\Models\CommentThread;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -430,6 +431,27 @@ HTML;
         );
 
         return back()->with('status', 'comment-thread-created');
+    }
+
+    /**
+     * One thread as review-surface JSON for realtime refreshes. Authorization is re-checked on every
+     * request, so a reviewer who lost access after subscribing receives 403 instead of content.
+     */
+    public function showCommentThread(Request $request, CommentThread $commentThread, BuildReviewSurfaceState $buildReviewSurfaceState): JsonResponse
+    {
+        Gate::authorize('view', $commentThread);
+
+        $commentThread->load([
+            'canvas:id,public_id,workspace_id,project_id',
+            'creator:id,name',
+            'guestIdentity:id,display_name',
+            'assignee:id,public_id,name',
+            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name']),
+        ]);
+
+        return response()->json([
+            'thread' => $buildReviewSurfaceState->threadPayload($commentThread, $request->user(), ReviewAudience::Team),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function storeCommentReply(
