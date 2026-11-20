@@ -7,6 +7,7 @@ use App\Domain\Analytics\Actions\RecordProductAnalyticsEvent;
 use App\Domain\Analytics\Enums\ProductAnalyticsEventName;
 use App\Domain\Canvases\Services\QuotaService;
 use App\Domain\Canvases\Services\SafeWebsiteUrl;
+use App\Domain\LinkScanner\QueueAutomaticLinkScan;
 use App\Models\Canvas;
 use App\Models\Project;
 use App\Models\User;
@@ -65,6 +66,8 @@ class CreateWebsiteCanvas
             ProductAnalyticsEventName::CanvasCreated,
             ['canvas_type' => Canvas::TYPE_WEBSITE],
         );
+
+        rescue(fn () => app(QueueAutomaticLinkScan::class)->handle($canvas), report: true);
 
         return $canvas;
     }

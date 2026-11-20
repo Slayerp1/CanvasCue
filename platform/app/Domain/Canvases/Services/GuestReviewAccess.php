@@ -38,15 +38,17 @@ class GuestReviewAccess
             }
         }
 
+        // The original invitation link or its latest reminder link. Invitations also open link-shared
+        // canvases (that mode is already open to anyone with the link), never disabled ones.
         $invitation = CanvasInvitation::query()
-            ->where('token_hash', $hash)
+            ->where(fn ($query) => $query->where('token_hash', $hash)->orWhere('reminder_token_hash', $hash))
             ->whereNull('revoked_at')
             ->where('expires_at', '>', now())
             ->first();
 
         if ($invitation) {
             $canvas = Canvas::query()->find($invitation->canvas_id);
-            if ($canvas?->guest_access_mode === Canvas::GUEST_ACCESS_INVITED) {
+            if (in_array($canvas?->guest_access_mode, [Canvas::GUEST_ACCESS_INVITED, Canvas::GUEST_ACCESS_LINK], true)) {
                 return $canvas;
             }
         }
@@ -126,7 +128,7 @@ class GuestReviewAccess
         return DB::transaction(function () use ($token): ?CanvasInvitation {
             $invitation = CanvasInvitation::query()
                 ->with('canvas')
-                ->where('token_hash', hash('sha256', $token))
+                ->where(fn ($query) => $query->where('token_hash', hash('sha256', $token))->orWhere('reminder_token_hash', hash('sha256', $token)))
                 ->whereNull('revoked_at')
                 ->where('expires_at', '>', now())
                 ->lockForUpdate()

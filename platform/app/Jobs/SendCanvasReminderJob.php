@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Canvases\Services\GuestReminderLink;
 use App\Domain\Notifications\Enums\EmailDeliveryMode;
 use App\Domain\Notifications\Services\NotificationDeliveryTelemetry;
 use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
@@ -86,7 +87,16 @@ class SendCanvasReminderJob implements ShouldBeUnique, ShouldQueue
                 return;
             }
 
-            Mail::to($reminder->email)->send(new CanvasFeedbackReminderMail($reminder));
+            // Outside the workspace: a guest link that works (null when guest access is off).
+            $reviewUrl = app(GuestReminderLink::class)->forEmail($canvas, $reminder->email, $creator);
+            if ($reviewUrl === null) {
+                $reminder->forceFill(['cancelled_at' => now()])->save();
+                $telemetry->cancelled('deadline_reminder', $this->identifiers($reminder, 'external_guest'), 'guest_access_disabled');
+
+                return;
+            }
+
+            Mail::to($reminder->email)->send(new CanvasFeedbackReminderMail($reminder, $reviewUrl));
         }
 
         $reminder->update([

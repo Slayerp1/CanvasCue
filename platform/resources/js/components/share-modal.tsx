@@ -36,6 +36,12 @@ interface ShareModalProps {
 
 export function ShareModal({ canvas, children }: ShareModalProps) {
     const [isOpen, setIsOpen] = useState(false);
+    // Next steps' suggested actions open Share with this window event.
+    useEffect(() => {
+        const open = () => setIsOpen(true);
+        window.addEventListener('canvascue:open-share', open);
+        return () => window.removeEventListener('canvascue:open-share', open);
+    }, []);
     const [view, setView] = useState<'main' | 'deadline' | 'reminders' | 'password'>('main');
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -933,7 +939,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                     Object.values(
                                         reminders.reduce(
                                             (acc, rem) => {
-                                                const timeKey = new Date(rem.send_at).getTime().toString();
+                                                const timeKey = `${new Date(rem.send_at).getTime()}-${rem.status ?? 'pending'}`;
                                                 if (!acc[timeKey]) acc[timeKey] = [];
                                                 acc[timeKey].push(rem);
                                                 return acc;
@@ -943,6 +949,13 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                     ) as any[][]
                                 ).map((group) => {
                                     const primaryRem = group[0];
+                                    const status: 'pending' | 'sent' | 'cancelled' = primaryRem.status ?? 'pending';
+                                    const heading =
+                                        status === 'sent'
+                                            ? 'Reminder sent to'
+                                            : status === 'cancelled'
+                                              ? 'Reminder cancelled for'
+                                              : 'Reminder scheduled to send to';
                                     return (
                                         <div
                                             key={primaryRem.id}
@@ -953,7 +966,21 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                     <Send className="h-4 w-4" />
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[13px] leading-relaxed text-[#1a1a1a]">Reminder scheduled to send to</p>
+                                                    <p className="flex items-center gap-2 text-[13px] leading-relaxed text-[#1a1a1a]">
+                                                        {heading}
+                                                        <span
+                                                            data-testid="reminder-status"
+                                                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                                                status === 'sent'
+                                                                    ? 'bg-[#ecfdf5] text-[#047857]'
+                                                                    : status === 'cancelled'
+                                                                      ? 'bg-[#f1f0ee] text-[#6b6661]'
+                                                                      : 'bg-[#fff7ed] text-[#b45309]'
+                                                            }`}
+                                                        >
+                                                            {status === 'sent' ? 'Sent' : status === 'cancelled' ? 'Cancelled' : 'Pending'}
+                                                        </span>
+                                                    </p>
                                                     <div className="mt-1 flex flex-wrap gap-1">
                                                         {group.map((r) => (
                                                             <span
@@ -968,30 +995,35 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                         on {formatReminderDateTime(primaryRem.send_at)}, {getTimezoneName()}
                                                     </p>
                                                     <p className="text-[11px] text-gray-400">
-                                                        Created {formatCreationText(primaryRem.created_at)} by {primaryRem.created_by || 'Chetan'}
+                                                        Created {formatCreationText(primaryRem.created_at)} by {primaryRem.created_by || 'a teammate'}
                                                     </p>
                                                 </div>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setConfirmConfig({
-                                                        title: 'Delete scheduled reminder?',
-                                                        description: `This will delete ${group.length === 1 ? 'this scheduled reminder' : `these ${group.length} scheduled reminders`}. The recipients will no longer receive this email.`,
-                                                        confirmLabel: 'Delete reminder',
-                                                        variant: 'danger',
-                                                        onConfirm: async () => {
-                                                            for (const r of group) {
-                                                                await axios.delete(route('canvases.reminders.destroy', r.id)).catch(console.error);
-                                                            }
-                                                            fetchReminders();
-                                                        },
-                                                    });
-                                                }}
-                                                className="shrink-0 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
+                                            {status === 'pending' && (
+                                                <button
+                                                    type="button"
+                                                    aria-label="Delete scheduled reminder"
+                                                    onClick={() => {
+                                                        setConfirmConfig({
+                                                            title: 'Delete scheduled reminder?',
+                                                            description: `This will delete ${group.length === 1 ? 'this scheduled reminder' : `these ${group.length} scheduled reminders`}. The recipients will no longer receive this email.`,
+                                                            confirmLabel: 'Delete reminder',
+                                                            variant: 'danger',
+                                                            onConfirm: async () => {
+                                                                for (const r of group) {
+                                                                    await axios
+                                                                        .delete(route('canvases.reminders.destroy', r.id))
+                                                                        .catch(console.error);
+                                                                }
+                                                                fetchReminders();
+                                                            },
+                                                        });
+                                                    }}
+                                                    className="shrink-0 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
+                                            )}
                                         </div>
                                     );
                                 })}

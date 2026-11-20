@@ -27,6 +27,8 @@ test('it sends email and updates sent_at', function () {
         'created_by_user_id' => $user->id,
         'status' => Canvas::STATUS_ACTIVE,
         'feedback_deadline_at' => now()->addDay(),
+        // External recipients need guest access to open the reminder link.
+        'guest_access_mode' => Canvas::GUEST_ACCESS_LINK,
     ]);
 
     $reminder = CanvasReminder::factory()->create([
@@ -41,7 +43,8 @@ test('it sends email and updates sent_at', function () {
 
     Mail::assertSent(CanvasFeedbackReminderMail::class, function ($mail) use ($reminder) {
         return $mail->hasTo('test@example.com') &&
-               $mail->reminder->id === $reminder->id;
+               $mail->reminder->id === $reminder->id &&
+               str_contains((string) $mail->reviewUrl, '/guest/c/');
     });
 
     expect($reminder->fresh()->sent_at)->not->toBeNull();

@@ -6,6 +6,24 @@
 
 ## Outcome
 
+**2026-11-20: Pastel parity, batch C (Next steps, reminders, link scans).**
+- **Working reminder links for outside reviewers.** Reminder emails used to point to the member-only review page, which guests can't open.
+  - `GuestReminderLink` rotates a dedicated `canvas_invitations.reminder_token_hash`, creating an invitation for a new address if needed. The original invitation link keeps working.
+  - Invitation links now also open link-shared canvases.
+  - With guest access off, a reminder to an outside person is cancelled (`guest_access_disabled`).
+  - Migration: `2026_11_20_120000_add_reminder_token_hash_to_canvas_invitations`.
+- **Nudge:** `canvases.review.nudge` emails every reviewer who hasn't responded. At most once an hour per canvas (429 `nudge_cooldown`), and each send is logged in the reminder queue.
+- **Reminder queue:** shows Sent, Pending or Cancelled. Changing or removing the deadline cancels pending reminders.
+- **Next steps:**
+  - An approval count (`approvals.approved`/`total`).
+  - Suggestions carry an `action` (share, links or nudge). The UI opens Share through a `canvascue:open-share` window event, or opens the broken-link dialog.
+- **Automatic link scans** (`QueueAutomaticLinkScan`):
+  - Run on website canvas creation and on the first comment on a page, throttled to once per 30 minutes.
+  - Config `canvascue.link_scanner.auto`; off in `phpunit.xml`.
+  - The owner gets `LinkIssuesFoundMail` for newly broken links only, and handled issues carry over between scans.
+- **Removed:** a hardcoded personal name used as a fallback in the reminder queue.
+- **Tests:** `NextStepsActionsTest` (7). `SendCanvasReminderJobTest` now needs guest access for outside recipients. The parity suite now has 29 passing.
+
 **2026-11-20: Pastel parity, batch B (versions and approvals).**
 - **Older versions are replies-only.** `CreateCommentThread` rejects new threads on any version except the latest, with a `canvas_version_id` validation error. This covers the member, guest and extension routes.
   - The review payload has `currentVersion.isLatest`.
@@ -755,7 +773,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A and B are done; next is C (Next steps, reminders, automatic link scans). Batches E3 and F need user decisions or ADRs.
+Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A, B and C are done; next is D (dashboard bulk actions, filters, archived-canvas triage, per-canvas client emails). Batches E3 and F need user decisions or ADRs.
 
 Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
 

@@ -169,6 +169,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('canvases/{canvas:public_id}/reminders', [CanvasReminderController::class, 'index'])->name('canvases.reminders.index');
         Route::post('canvases/{canvas:public_id}/reminders', [CanvasReminderController::class, 'store'])->name('canvases.reminders.store');
         Route::delete('canvases/reminders/{reminder}', [CanvasReminderController::class, 'destroy'])->name('canvases.reminders.destroy');
+        Route::post('canvases/{canvas:public_id}/review/nudge', [CanvasReminderController::class, 'nudge'])
+            ->middleware('throttle:10,1')
+            ->name('canvases.review.nudge');
 
         Route::post('canvases/{canvas:public_id}/finish-review', [CanvasController::class, 'finishReview'])->name('canvases.review.finish');
         Route::post('canvases/{canvas:public_id}/reopen-review', [CanvasController::class, 'reopenReview'])->name('canvases.review.reopen');

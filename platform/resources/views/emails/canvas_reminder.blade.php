@@ -23,7 +23,7 @@
         </p>
 
         <div style="margin-bottom: 20px;">
-            <a href="{{ route('canvases.review', $reminder->canvas->public_id) }}" style="display: inline-block; background-color: #111111; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: 500; font-size: 13px;">Open review</a>
+            <a href="{{ $reviewUrl ?? route('canvases.review', $reminder->canvas->public_id) }}" style="display: inline-block; background-color: #0F766E; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 6px; font-weight: 500; font-size: 13px;">Leave feedback</a>
         </div>
     </div>
 

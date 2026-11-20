@@ -6,6 +6,7 @@ use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Analytics\Actions\RecordProductAnalyticsEvent;
 use App\Domain\Analytics\Enums\ProductAnalyticsEventName;
 use App\Domain\Canvases\Actions\BuildReviewSurfaceState;
+use App\Domain\LinkScanner\QueueAutomaticLinkScan;
 use App\Domain\Notifications\Actions\NotifyCommentThreadParticipants;
 use App\Events\CommentThreadCreated;
 use App\Models\Canvas;
@@ -132,6 +133,17 @@ class CreateCommentThread
             $this->queueScreenshot->handle($thread);
         } catch (Throwable $exception) {
             report($exception); // screenshots are best-effort context
+        }
+
+        // The first comment on a page scans that page's links too (best effort, throttled).
+        $path = data_get($normalizedAnchor, 'route.path');
+        if (is_string($path) && $path !== '' && $canvas->serverMayFetch()) {
+            rescue(function () use ($canvas, $path): void {
+                $onPage = CommentThread::query()->withoutGlobalScopes()->where('canvas_id', $canvas->id)->where('anchor->route->path', $path)->count();
+                if ($onPage === 1) {
+                    app(QueueAutomaticLinkScan::class)->handle($canvas);
+                }
+            }, report: true);
         }
 
         $payload = app(BuildReviewSurfaceState::class)

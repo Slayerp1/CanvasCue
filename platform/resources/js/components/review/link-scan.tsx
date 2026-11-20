@@ -58,7 +58,16 @@ const problem = (issue: LinkIssue) =>
  * Sidebar footer of the broken-link scanner (members only, website canvases the server may load):
  * "Found N issues · Fix N broken links", a dialog to turn each into a pinned comment, and Rescan.
  */
-export function LinkScanFooter({ canvasId, onCommentCreated }: { canvasId: string; onCommentCreated: (threadId: string) => void }) {
+export function LinkScanFooter({
+    canvasId,
+    onCommentCreated,
+    openRequest = 0,
+}: {
+    canvasId: string;
+    onCommentCreated: (threadId: string) => void;
+    /** Changing this number opens the issues dialog (e.g. from Next steps). */
+    openRequest?: number;
+}) {
     const [state, setState] = useState<LinkScanState | null>(null);
     const [hidden, setHidden] = useState(false);
     const [open, setOpen] = useState(false);
@@ -75,6 +84,10 @@ export function LinkScanFooter({ canvasId, onCommentCreated }: { canvasId: strin
     useEffect(() => {
         void load();
     }, [load]);
+
+    useEffect(() => {
+        if (openRequest > 0) setOpen(true);
+    }, [openRequest]);
 
     const running = state?.scan?.status === 'queued' || state?.scan?.status === 'running';
     useEffect(() => {

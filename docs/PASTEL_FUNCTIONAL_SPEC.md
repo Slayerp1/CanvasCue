@@ -69,14 +69,14 @@
 | Filters: commenter, labels, **assignee / unassigned**, time. | ✅ Assignee and Unassigned added 2026-11-20. |
 | Bulk select: assign, status, visibility, delete (own comments only). | ✅ |
 | Broken-link footer: "Found N issues · Fix N broken links". | ✅ (added 2026-11-19) |
-| Broken-link scan runs **automatically** when a canvas is created and when a page gets its first comment, and issues are **emailed**. | 🟡 Manual "Check links" only. |
+| Broken-link scan runs **automatically** when a canvas is created and when a page gets its first comment, and issues are **emailed**. | ✅ Added 2026-11-20. Throttled to once per 30 minutes per canvas; the owner is emailed only about newly broken links; fixed or ignored issues stay handled. |
 
 ### 2.4 Next steps (owner)
 | Pastel behaviour | CanvasCue |
 |---|---|
-| One-line status, e.g. "0 of 10 approvals in". | 🟡 Shows each reviewer's status, but no tally. |
+| One-line status, e.g. "0 of 10 approvals in". | ✅ Added 2026-11-20. |
 | Each reviewer, with when they last opened the canvas and their decision. | ✅ |
-| Suggested actions: review site issues, nudge reviewers who haven't responded, set a deadline or password. | 🟡 A static checklist. Not clickable, and there is no nudge email. |
+| Suggested actions: review site issues, nudge reviewers who haven't responded, set a deadline or password. | ✅ Added 2026-11-20. Clickable; the nudge sends a "Leave feedback" email at most once an hour. |
 | Canvas activity log with a count. | ✅ |
 
 ### 2.5 Footer and menus
@@ -103,7 +103,7 @@
 | **Project access:** Team / Public (with an optional password) / Private. Logged-in members skip the password. | ✅ (restricted projects) |
 | **Pause commenting:** guests become read-only, team members can still comment, and guests can still finish their review. | ✅ |
 | **Deadline:** pauses automatically, with a calendar icon before it and a "paused" badge after. | ✅ |
-| **Reminders:** need a deadline and have a date and time. Recipients are reviewers or new emails. The **queue shows sent, pending and cancelled**. **Changing the deadline cancels its reminders.** | 🟡 Reminders work. The status queue and cancel-on-change are missing. |
+| **Reminders:** need a deadline and have a date and time. Recipients are reviewers or new emails. The **queue shows sent, pending and cancelled**. **Changing the deadline cancels its reminders.** | ✅ Added 2026-11-20. Reminder emails to outside people now carry a working guest link. |
 | Invite by email with a message; copy link; "Previously viewed". | ✅ |
 | **Client emails:** the owner can turn all client emails off, and a client can opt back in for one canvas. | 🟡 Account-level switch only. No per-canvas or per-guest control. |
 
@@ -164,7 +164,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 2. Rename and delete a version. The latest version can't be deleted, and deleting needs confirmation and a policy check.
 3. Approvals per version: a new version resets the canvas review state. Next steps and the dashboard count only the current version.
 
-**Batch C: Next steps, reminders and the link scanner**
+**Batch C: Next steps, reminders and the link scanner** ✅ Done 2026-11-20
 1. An approval tally ("X of N approvals in").
 2. Clickable suggested actions: open broken links, nudge reviewers (an email with a "Leave feedback" link, rate-limited), and set a deadline or password (opens Share).
 3. Reminder queue with sent, pending and cancelled states; changing the deadline cancels pending reminders.

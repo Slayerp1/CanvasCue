@@ -152,6 +152,8 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const [labelFilter, setLabelFilter] = useState<string[]>([]);
     /** Assignee public ids, plus UNASSIGNED for threads with no assignee. */
     const [assigneeFilter, setAssigneeFilter] = useState<string[]>([]);
+    /** Bumped by Next steps' "Review site issues" to open the broken-link dialog. */
+    const [linkIssuesRequest, setLinkIssuesRequest] = useState(0);
     const [readFilter, setReadFilter] = useState<Array<'unread' | 'read'>>([]);
     const [timeframe, setTimeframe] = useState<Timeframe>('any');
     const [mentionFilter, setMentionFilter] = useState<string[]>([]);
@@ -348,7 +350,13 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                     </div>
 
                     {tab === 'next' && props.canManage ? (
-                        <NextStepsPanel canvasId={props.canvasId} />
+                        <NextStepsPanel
+                            canvasId={props.canvasId}
+                            onShowLinkIssues={() => {
+                                setTab('comments');
+                                setLinkIssuesRequest((current) => current + 1);
+                            }}
+                        />
                     ) : tab === 'activity' && tracksReads ? (
                         <div className="flex min-h-0 flex-1 flex-col">
                             <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-3 py-2 text-[13px] text-[#6b6661]">
@@ -669,7 +677,9 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                     )}
                                 </div>
                             </BulkSelectionContext.Provider>
-                            {!props.isGuest && props.siteUrl && <LinkScanFooter canvasId={props.canvasId} onCommentCreated={onSelectThread} />}
+                            {!props.isGuest && props.siteUrl && (
+                                <LinkScanFooter canvasId={props.canvasId} onCommentCreated={onSelectThread} openRequest={linkIssuesRequest} />
+                            )}
                         </>
                     )}
                 </>

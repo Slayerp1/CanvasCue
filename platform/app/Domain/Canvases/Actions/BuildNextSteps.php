@@ -11,6 +11,8 @@ use App\Models\CanvasReviewDecision;
 use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\GuestIdentity;
+use App\Models\LinkIssue;
+use App\Models\LinkScan;
 
 /**
  * Owner-facing "Next steps" for a canvas: a one-line summary, reviewer progress, suggested setup actions and
@@ -28,10 +30,16 @@ class BuildNextSteps
             ->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
         $open = (int) ($threadCounts['open'] ?? 0) + (int) ($threadCounts['in_progress'] ?? 0) + (int) ($threadCounts['in_review'] ?? 0);
 
+        $waiting = count(array_filter($reviewers, fn (array $row): bool => in_array($row['status'], ['invited', 'opened'], true)));
+
         return [
             'summary' => $this->summary($canvas, $reviewers, $open, (int) ($threadCounts['resolved'] ?? 0)),
+            'approvals' => [
+                'approved' => count(array_filter($reviewers, fn (array $row): bool => $row['status'] === 'approved')),
+                'total' => count($reviewers),
+            ],
             'reviewers' => $reviewers,
-            'suggestions' => $this->suggestions($canvas),
+            'suggestions' => $this->suggestions($canvas, $waiting),
             'activity' => $this->activity($canvas),
         ];
     }
@@ -122,20 +130,41 @@ class BuildNextSteps
     }
 
     /**
-     * @return list<array{key: string, label: string, done: bool}>
+     * Each suggestion names the action the panel runs: "share" opens Share, "links" opens the broken-link
+     * list, "nudge" emails reviewers who have not responded.
+     *
+     * @return list<array{key: string, label: string, done: bool, action: string}>
      */
-    private function suggestions(Canvas $canvas): array
+    private function suggestions(Canvas $canvas, int $waiting): array
     {
         $hasInvites = CanvasInvitation::query()->where('canvas_id', $canvas->id)->whereNull('revoked_at')->exists()
             || $canvas->guest_access_mode !== Canvas::GUEST_ACCESS_DISABLED;
         $hasReminders = CanvasReminder::query()->where('canvas_id', $canvas->id)->whereNull('cancelled_at')->exists();
 
+        $suggestions = [];
+        $issues = $this->openLinkIssues($canvas);
+        if ($issues > 0) {
+            $suggestions[] = ['key' => 'links', 'label' => "Review {$issues} site ".($issues === 1 ? 'issue' : 'issues'), 'done' => false, 'action' => 'links'];
+        }
+        if ($waiting > 0) {
+            $suggestions[] = ['key' => 'nudge', 'label' => 'Nudge reviewers who haven’t responded', 'done' => false, 'action' => 'nudge'];
+        }
+
         return [
-            ['key' => 'invite', 'label' => 'Invite reviewers or share a link', 'done' => $hasInvites],
-            ['key' => 'deadline', 'label' => 'Set a feedback deadline', 'done' => $canvas->feedback_deadline_at !== null],
-            ['key' => 'reminders', 'label' => 'Schedule reminder emails', 'done' => $hasReminders],
-            ['key' => 'password', 'label' => 'Protect the link with a password', 'done' => $canvas->password_hash !== null],
+            ...$suggestions,
+            ['key' => 'invite', 'label' => 'Invite reviewers or share a link', 'done' => $hasInvites, 'action' => 'share'],
+            ['key' => 'deadline', 'label' => 'Set a feedback deadline', 'done' => $canvas->feedback_deadline_at !== null, 'action' => 'share'],
+            ['key' => 'reminders', 'label' => 'Schedule reminder emails', 'done' => $hasReminders, 'action' => 'share'],
+            ['key' => 'password', 'label' => 'Protect the link with a password', 'done' => $canvas->password_hash !== null, 'action' => 'share'],
         ];
+    }
+
+    /** Unhandled issues from the latest finished broken-link scan. */
+    private function openLinkIssues(Canvas $canvas): int
+    {
+        $scanId = LinkScan::query()->where('canvas_id', $canvas->id)->where('status', 'done')->latest('id')->value('id');
+
+        return $scanId ? LinkIssue::query()->where('link_scan_id', $scanId)->whereNull('fixed_at')->count() : 0;
     }
 
     /**

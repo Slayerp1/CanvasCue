@@ -3,9 +3,18 @@ import { CheckCircle2, Circle, LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 type Reviewer = { key: string; name: string; email: string | null; status: string; lastSeenAt: string | null };
-type Suggestion = { key: string; label: string; done: boolean };
+type Suggestion = { key: string; label: string; done: boolean; action: 'share' | 'links' | 'nudge' };
 type ActivityItem = { id: string; label: string; actor: string; at: string | null };
-type NextSteps = { summary: string; reviewers: Reviewer[]; suggestions: Suggestion[]; activity: ActivityItem[] };
+type NextSteps = {
+    summary: string;
+    approvals?: { approved: number; total: number };
+    reviewers: Reviewer[];
+    suggestions: Suggestion[];
+    activity: ActivityItem[];
+};
+
+/** Ask the review page to open the Share dialog (it listens for this event). */
+export const OPEN_SHARE_EVENT = 'canvascue:open-share';
 
 const STATUS_STYLE: Record<string, { label: string; className: string }> = {
     invited: { label: 'Invited', className: 'bg-[#f1f0ee] text-[#6b6661]' },
@@ -26,9 +35,36 @@ function relativeTime(iso: string | null): string {
 }
 
 /** Owner-facing summary of review progress, setup suggestions and recent activity for one canvas. */
-export function NextStepsPanel({ canvasId }: { canvasId: string }) {
+export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: string; onShowLinkIssues?: () => void }) {
     const [data, setData] = useState<NextSteps | null>(null);
     const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+    const [nudge, setNudge] = useState<{ busy: boolean; message: string | null }>({ busy: false, message: null });
+
+    async function sendNudge() {
+        setNudge({ busy: true, message: null });
+        try {
+            const response = await fetch(route('canvases.review.nudge', canvasId), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                },
+            });
+            const body = await response.json().catch(() => ({}));
+            setNudge({ busy: false, message: body.message ?? (response.ok ? 'Reminder sent.' : 'The reminder could not be sent.') });
+            if (response.ok) void load();
+        } catch {
+            setNudge({ busy: false, message: 'The reminder could not be sent.' });
+        }
+    }
+
+    function runSuggestion(suggestion: Suggestion) {
+        if (suggestion.action === 'nudge') void sendNudge();
+        else if (suggestion.action === 'links') onShowLinkIssues?.();
+        else window.dispatchEvent(new CustomEvent(OPEN_SHARE_EVENT));
+    }
 
     const load = useCallback(async () => {
         setState('loading');
@@ -70,7 +106,14 @@ export function NextStepsPanel({ canvasId }: { canvasId: string }) {
 
     return (
         <div className="min-w-0 flex-1 overflow-y-auto">
-            <p className="border-b border-[#e7e5e2] bg-white px-3 py-3 text-[13px] font-medium text-[#242424]">{data.summary}</p>
+            <div className="border-b border-[#e7e5e2] bg-white px-3 py-3">
+                <p className="text-[13px] font-medium text-[#242424]">{data.summary}</p>
+                {data.approvals && data.approvals.total > 0 && (
+                    <p className="mt-0.5 text-[12px] text-[#6b6661]" data-testid="approval-tally">
+                        {data.approvals.approved} of {data.approvals.total} {data.approvals.total === 1 ? 'approval' : 'approvals'} in.
+                    </p>
+                )}
+            </div>
 
             <section className="border-b border-[#e7e5e2] px-3 py-3" aria-labelledby="next-steps-reviewers">
                 <h3 id="next-steps-reviewers" className="mb-2 text-[11px] font-semibold tracking-wide text-[#6b6661] uppercase">
@@ -117,10 +160,26 @@ export function NextStepsPanel({ canvasId }: { canvasId: string }) {
                             ) : (
                                 <Circle className="size-4 shrink-0 text-[#c4bfba]" aria-label="Not done" />
                             )}
-                            <span className={suggestion.done ? 'text-[#8a847e] line-through' : 'text-[#242424]'}>{suggestion.label}</span>
+                            {suggestion.done ? (
+                                <span className="text-[#8a847e] line-through">{suggestion.label}</span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => runSuggestion(suggestion)}
+                                    disabled={suggestion.action === 'nudge' && nudge.busy}
+                                    className="text-left text-[#0F766E] underline-offset-2 hover:underline disabled:opacity-60"
+                                >
+                                    {suggestion.label}
+                                </button>
+                            )}
                         </li>
                     ))}
                 </ul>
+                {nudge.message && (
+                    <p role="status" className="mt-2 text-[12px] text-[#242424]">
+                        {nudge.message}
+                    </p>
+                )}
                 <p className="mt-2 text-[11px] text-[#8a847e]">Deadlines, reminders and passwords are set from Share.</p>
             </section>
 

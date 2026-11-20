@@ -6,6 +6,15 @@ return [
     ],
 
     /*
+     * Broken-link scanner: scan automatically when a website canvas is created and when a page gets its
+     * first comment (at most once per `auto_cooldown_minutes` per canvas), and email the owner new issues.
+     */
+    'link_scanner' => [
+        'auto' => filter_var(env('CANVASCUE_LINK_SCAN_AUTO', true), FILTER_VALIDATE_BOOL),
+        'auto_cooldown_minutes' => (int) env('CANVASCUE_LINK_SCAN_COOLDOWN', 30),
+    ],
+
+    /*
      * Separate-origin review proxy (ADR-007). When `domain` is null the legacy
      * same-origin sandboxed proxy is used. Production must use a domain that is
      * not a subdomain of the application's registrable domain.

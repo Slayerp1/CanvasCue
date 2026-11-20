@@ -81,6 +81,10 @@ Zapier and Make can consume these webhooks through their "Catch hook" triggers. 
   - **Visit link** opens the link in a new tab.
   - **Ignore** hides the issue.
 
+### Automatic scans
+- Run on website canvas creation and when a page gets its first comment: at most once per 30 minutes per canvas (`CANVASCUE_LINK_SCAN_AUTO`, `CANVASCUE_LINK_SCAN_COOLDOWN`). Switched off in tests.
+- The canvas owner gets one email listing how many links are **newly** broken. Fixed or ignored issues stay handled in later scans.
+
 ### Limits
 - One scan per canvas at a time.
 - 20 scans per user per hour (rate limiter `link-scan`).

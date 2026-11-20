@@ -17,8 +17,12 @@ class CanvasFeedbackReminderMail extends Mailable
     /**
      * Create a new message instance.
      */
+    /**
+     * @param  string|null  $reviewUrl  link the recipient can open (guest link for people outside the workspace)
+     */
     public function __construct(
-        public CanvasReminder $reminder
+        public CanvasReminder $reminder,
+        public ?string $reviewUrl = null,
     ) {}
 
     /**

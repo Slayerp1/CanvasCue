@@ -5,12 +5,17 @@ namespace App\Jobs;
 use App\Domain\Canvases\Services\TargetHttpClient;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\LinkScanner\ExtractPageLinks;
+use App\Domain\Notifications\Enums\EmailDeliveryMode;
+use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
+use App\Mail\LinkIssuesFoundMail;
+use App\Models\Canvas;
 use App\Models\CommentThread;
 use App\Models\LinkIssue;
 use App\Models\LinkScan;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
@@ -48,6 +53,13 @@ class ScanCanvasLinks implements ShouldQueue
         $scan->update(['status' => 'running', 'started_at' => now()]);
         $origin = $this->origin((string) $canvas->normalized_url);
 
+        // Issues from the previous finished scan: handled ones (fixed or ignored) stay handled.
+        $previousScanId = LinkScan::query()->where('canvas_id', $canvas->id)->where('status', 'done')->where('id', '<', $scan->id)->latest('id')->value('id');
+        $previous = $previousScanId
+            ? LinkIssue::query()->where('link_scan_id', $previousScanId)->get(['page_path', 'url', 'fixed_at', 'comment_thread_id'])
+                ->keyBy(fn (LinkIssue $issue): string => $issue->page_path.'|'.$issue->url)
+            : collect();
+
         try {
             $pages = $this->pages($canvas->id, (string) $canvas->normalized_url, $origin);
             $checked = [];
@@ -76,18 +88,43 @@ class ScanCanvasLinks implements ShouldQueue
                     if ($result === null) {
                         continue;
                     }
+                    $earlier = $previous->get($path.'|'.$link['url']);
                     LinkIssue::query()->firstOrCreate(
                         ['link_scan_id' => $scan->id, 'page_path' => $path, 'url' => $link['url']],
-                        ['canvas_id' => $canvas->id, 'text' => $link['text'], 'selector' => $link['selector'], 'status_code' => $result['status'], 'error' => $result['error']],
+                        [
+                            'canvas_id' => $canvas->id, 'text' => $link['text'], 'selector' => $link['selector'], 'status_code' => $result['status'], 'error' => $result['error'],
+                            'fixed_at' => $earlier?->fixed_at, 'comment_thread_id' => $earlier?->comment_thread_id,
+                        ],
                     );
                 }
             }
 
             $scan->update(['status' => 'done', 'pages_scanned' => $pagesScanned, 'links_checked' => count($checked), 'finished_at' => now()]);
+
+            // Automatic scans tell the owner about links that are newly broken.
+            if ($scan->requested_by_user_id === null) {
+                $new = LinkIssue::query()->where('link_scan_id', $scan->id)->whereNull('fixed_at')->get(['page_path', 'url'])
+                    ->reject(fn (LinkIssue $issue): bool => $previous->has($issue->page_path.'|'.$issue->url))
+                    ->count();
+                if ($new > 0) {
+                    rescue(fn () => $this->notifyOwner($canvas, $new), report: true);
+                }
+            }
         } catch (Throwable $exception) {
             Log::warning('Link scan failed', ['link_scan_id' => $scan->id, 'exception' => $exception::class]);
             $scan->update(['status' => 'failed', 'error' => 'scan_failed', 'finished_at' => now()]);
         }
+    }
+
+    private function notifyOwner(Canvas $canvas, int $newIssues): void
+    {
+        $owner = $canvas->creator;
+        if ($owner === null || ! $owner->can('view', $canvas)
+            || app(ResolveEmailDeliveryPreference::class)->mode($owner) === EmailDeliveryMode::Muted) {
+            return;
+        }
+
+        Mail::to($owner->email)->send(new LinkIssuesFoundMail($canvas, $newIssues));
     }
 
     public function failed(?Throwable $exception): void

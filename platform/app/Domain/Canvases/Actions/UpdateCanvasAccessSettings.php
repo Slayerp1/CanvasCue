@@ -4,6 +4,7 @@ namespace App\Domain\Canvases\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
 use App\Models\Canvas;
+use App\Models\CanvasReminder;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -48,6 +49,10 @@ class UpdateCanvasAccessSettings
             );
 
             if (! $previousDeadline?->equalTo($feedbackDeadlineAt) && ! ($previousDeadline === null && $feedbackDeadlineAt === null)) {
+                // Reminders belong to a deadline: a new or removed deadline cancels the ones still waiting.
+                CanvasReminder::query()->where('canvas_id', $canvas->id)->whereNull('sent_at')->whereNull('cancelled_at')
+                    ->update(['cancelled_at' => now()]);
+
                 $this->recordActivity->handle(
                     $canvas->workspace_id,
                     $actor,

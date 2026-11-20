@@ -358,6 +358,17 @@ test.describe('Review screen', () => {
         await expect(page.getByRole('menuitem', { name: /^Version 1/ })).toHaveCount(0);
     });
 
+    test('Next steps: approval count and clickable suggested actions', async ({ page }) => {
+        await openReview(page);
+        const side = await openSidebar(page);
+        await side.getByRole('tab', { name: /Next steps/i }).click();
+        await expect(side.getByTestId('approval-tally')).toContainText(/\d+ of \d+ approvals? in\./);
+        await expect(side.getByRole('button', { name: /Nudge reviewers/ })).toBeVisible();
+        const share = side.getByRole('button', { name: /Set a feedback deadline|Protect the link with a password|Invite reviewers/ }).first();
+        await share.click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+    });
+
     test('"waiting on N reviewers" reminder opens Next steps', async ({ page }) => {
         await openReview(page);
         const nudge = page.getByRole('status').filter({ hasText: /Waiting on \d+ reviewer/ });
