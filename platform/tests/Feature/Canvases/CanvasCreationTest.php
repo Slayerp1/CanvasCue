@@ -13,7 +13,8 @@ test('authorized user can create a safe website canvas', function () {
             'title' => 'Homepage Review',
             'source_url' => ' HTTPS://Example.com ',
         ])
-        ->assertRedirect(route('dashboard'));
+        // Created from a project page: back to that project.
+        ->assertRedirect(route('projects.show', $project->public_id, false));
 
     $this->assertDatabaseHas('canvases', [
         'workspace_id' => $workspace->id,
@@ -35,7 +36,7 @@ test('canvas title defaults to safe url host', function () {
         ->post(route('projects.canvases.store', $project->public_id), [
             'source_url' => 'https://example.com/docs',
         ])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('projects.show', $project->public_id, false));
 
     $this->assertDatabaseHas('canvases', [
         'project_id' => $project->id,

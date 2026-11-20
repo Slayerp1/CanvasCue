@@ -709,7 +709,8 @@ HTML;
             throw ValidationException::withMessages(['source_url' => 'This workspace has reached its canvas limit.']);
         }
 
-        return to_route('dashboard')->with('status', 'canvas-created');
+        // Back to the project the canvas was created in (relative, so the session host never changes).
+        return redirect()->to(route('projects.show', $project->public_id, false))->with('status', 'canvas-created');
     }
 
     public function storeGlobal(

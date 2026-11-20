@@ -314,3 +314,18 @@ test('only workspace owners and admins can change the download setting', functio
         ->assertForbidden();
     expect($workspace->fresh()->guestAssetDownloadsEnabled())->toBeTrue();
 });
+
+test('file canvases created from a project page land in that project and return to it', function () {
+    [$workspace, $project, , , $owner] = createCommentableCanvas();
+    [, $foreignProject] = createCommentableCanvas();
+
+    $this->actingAs($owner)
+        ->post(route('projects.canvases.upload', $project->public_id), ['file' => UploadedFile::fake()->image('hero.png', 20, 20)])
+        ->assertRedirect(route('projects.show', $project->public_id, false));
+    expect(Canvas::query()->where('title', 'hero')->sole()->project_id)->toBe($project->id);
+
+    // Another workspace's project is refused.
+    $this->actingAs($owner)
+        ->post(route('projects.canvases.upload', $foreignProject->public_id), ['file' => UploadedFile::fake()->image('x.png', 20, 20)])
+        ->assertForbidden();
+});

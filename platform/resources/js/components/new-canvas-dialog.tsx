@@ -10,6 +10,8 @@ interface NewCanvasDialogProps {
     projects: Array<{ id: string; name: string; canCreateCanvas: boolean }>;
     /** Which tab the dialog opens on. */
     initialKind?: 'website' | 'file';
+    /** Create inside this project (project page) instead of the workspace's loose canvases. */
+    project?: { id: string; name: string } | null;
 }
 
 type NewCanvasForm = {
@@ -20,7 +22,7 @@ type NewCanvasForm = {
 const ACCEPTED_FILES = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.eml,message/rfc822,.zip,application/zip,.html,.htm,text/html';
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-export function NewCanvasDialog({ open, onClose, projects, initialKind = 'website' }: NewCanvasDialogProps) {
+export function NewCanvasDialog({ open, onClose, projects, initialKind = 'website', project = null }: NewCanvasDialogProps) {
     const currentWorkspace = usePage().props.currentWorkspace as { id: string } | null;
     const [kind, setKind] = useState<'website' | 'file'>(initialKind);
     useEffect(() => {
@@ -96,7 +98,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
         void Promise.race([pending ?? Promise.resolve(null), timeout]).then((thumbnail) => {
             setPreparing(false);
             uploadForm.transform((data) => ({ ...data, thumbnail }));
-            uploadForm.post(route('workspaces.canvases.upload', workspaceId), {
+            uploadForm.post(project ? route('projects.canvases.upload', project.id) : route('workspaces.canvases.upload', workspaceId), {
                 forceFormData: true,
                 preserveScroll: true,
                 onSuccess: handleClose,
@@ -133,7 +135,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
         }
 
         transform((form) => ({ ...form, source_url: withScheme }));
-        post(route('workspaces.canvases.store', currentWorkspace.id), {
+        post(project ? route('projects.canvases.store', project.id) : route('workspaces.canvases.store', currentWorkspace.id), {
             preserveScroll: true,
             onSuccess: handleClose,
         });
@@ -146,7 +148,8 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
             <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] bg-[#fbfaf9] p-0 shadow-xl sm:max-w-[480px]">
                 <div className="px-10 pt-10 text-center">
                     <DialogTitle className="mb-4 text-base font-medium text-black">
-                        {kind === 'website' ? 'Create a website canvas' : 'Create an image or PDF canvas'}
+                        {kind === 'website' ? 'Create a website canvas' : 'Create a canvas from files'}
+                        {project && <span className="block text-[13px] font-normal text-[#6b6661]">in {project.name}</span>}
                     </DialogTitle>
                     <div
                         role="radiogroup"
@@ -156,7 +159,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                         {(
                             [
                                 ['website', 'Website'],
-                                ['file', 'Image or PDF'],
+                                ['file', 'Files'],
                             ] as const
                         ).map(([value, label]) => (
                             <button

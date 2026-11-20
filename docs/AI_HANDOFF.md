@@ -6,6 +6,13 @@
 
 ## Outcome
 
+**2026-11-20: Project pages create every canvas type.**
+- The project page's website-only `NewCanvasModal` is replaced by the shared `NewCanvasDialog` with a new `project` prop. Its website and file uploads post to `projects.canvases.store` / `projects.canvases.upload`.
+- PDF / Images and Email (.eml) are enabled in the project's New canvas menu, and the dialog's file tab is now called "Files".
+- Both project routes now redirect back to the project page instead of Home; four tests were updated for that.
+- New test: a project upload lands in the project, and another workspace's project returns 403.
+- Full server suite 586 passed; review, parity and workspace-flow browser suites 32 passed, 4 skipped.
+
 **2026-11-20: Video canvases are not planned** (user decision). ADR-012 records the options considered (A: MP4/WebM without processing; B: ffmpeg transcoding) and is marked rejected. The disabled "Videos" item was removed from the New canvas menu. Batch F is now complete: multi-image, email, uploaded sites and quick create.
 
 **2026-11-20: Batch F item 3, uploaded site canvases (ADR-011, accepted, with threat model).**

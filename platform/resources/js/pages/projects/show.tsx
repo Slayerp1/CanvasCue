@@ -3,6 +3,7 @@ import { CanvasCard } from '@/components/canvas-card';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
+import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -28,7 +29,7 @@ import {
     Users,
     X,
 } from 'lucide-react';
-import { FormEventHandler, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface ProjectShowProps {
     project: ProjectDetail;
@@ -81,6 +82,11 @@ function EmailReminderPreview({ projectName, canvasTitle, deadlineAt }: { projec
 export default function ProjectShow({ project, canvasFilter }: ProjectShowProps) {
     const { auth } = usePage().props as any;
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+    const [newCanvasKind, setNewCanvasKind] = useState<'website' | 'file'>('website');
+    const openNewCanvas = (kind: 'website' | 'file') => {
+        setNewCanvasKind(kind);
+        setIsNewCanvasOpen(true);
+    };
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
     const [isLoadingCanvases, setIsLoadingCanvases] = useState(false);
@@ -834,19 +840,25 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-[180px] p-2" sideOffset={8}>
                                     <DropdownMenuItem
-                                        onClick={() => setIsNewCanvasOpen(true)}
+                                        onClick={() => openNewCanvas('website')}
                                         className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                     >
                                         <Globe className="size-4 text-[#8c8782]" />
                                         Website
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                    <DropdownMenuItem
+                                        onClick={() => openNewCanvas('file')}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
                                         <ImageIcon className="size-4 text-[#8c8782]" />
                                         PDF / Images
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                    <DropdownMenuItem
+                                        onClick={() => openNewCanvas('file')}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
                                         <Mail className="size-4 text-[#8c8782]" />
-                                        Email
+                                        Email (.eml)
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -924,7 +936,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 title="No canvases yet"
                                 description="Create a canvas from any safe public URL to start collecting feedback."
                                 action={
-                                    project.canCreateCanvas ? { label: 'New canvas', onClick: () => setIsNewCanvasOpen(true), icon: Plus } : undefined
+                                    project.canCreateCanvas ? { label: 'New canvas', onClick: () => openNewCanvas('website'), icon: Plus } : undefined
                                 }
                             />
                         )
@@ -957,7 +969,13 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
             </div>
 
             {/* New Canvas Modal */}
-            <NewCanvasModal open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projectId={project.id} projectName={project.name} />
+            <NewCanvasDialog
+                open={isNewCanvasOpen}
+                initialKind={newCanvasKind}
+                onClose={() => setIsNewCanvasOpen(false)}
+                projects={[]}
+                project={{ id: project.id, name: project.name }}
+            />
 
             <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />
 
@@ -1206,107 +1224,3 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 }
 
 // ── Empty state ──────────────────────────────────────────────────────────────
-
-// ── New Canvas Modal ─────────────────────────────────────────────────────────
-
-interface NewCanvasModalProps {
-    open: boolean;
-    onClose: () => void;
-    projectId: string;
-    projectName: string;
-}
-
-type NewCanvasForm = {
-    [key: string]: string;
-    title: string;
-    source_url: string;
-};
-
-function NewCanvasModal({ open, onClose, projectId, projectName }: NewCanvasModalProps) {
-    const { data, setData, post, processing, errors, reset, clearErrors } = useForm<NewCanvasForm>({
-        title: '',
-        source_url: '',
-    });
-
-    const handleClose = () => {
-        reset();
-        clearErrors();
-        onClose();
-    };
-
-    const handleSubmit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(route('projects.canvases.store', projectId), {
-            onSuccess: handleClose,
-            preserveScroll: true,
-        });
-    };
-
-    if (!open) return null;
-
-    return (
-        <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-            <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[480px]">
-                <DialogHeader className="flex flex-row items-center justify-between border-b border-[#ece8e4] px-6 py-4">
-                    <DialogTitle className="text-[16px] font-semibold text-[#111]">New canvas in {projectName}</DialogTitle>
-                </DialogHeader>
-
-                <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-source-url">
-                            Website URL <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                            id="nc-source-url"
-                            type="url"
-                            placeholder="https://example.com"
-                            value={data.source_url}
-                            onChange={(e) => setData('source_url', e.target.value)}
-                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
-                            required
-                            autoFocus
-                        />
-                        {errors.source_url && <p className="mt-1.5 text-[12px] text-red-600">{errors.source_url}</p>}
-                    </div>
-
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-title">
-                            Title <span className="font-normal text-[#8c8782]">(optional — defaults to page title)</span>
-                        </label>
-                        <input
-                            id="nc-title"
-                            type="text"
-                            placeholder="My canvas"
-                            value={data.title}
-                            onChange={(e) => setData('title', e.target.value)}
-                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
-                        />
-                        {errors.title && <p className="mt-1.5 text-[12px] text-red-600">{errors.title}</p>}
-                    </div>
-
-                    <p className="rounded-lg border border-[#ece8e4] bg-[#fbfaf9] px-3 py-2.5 text-[12px] text-[#8c8782]">
-                        CanvasCue validates the URL for safety before saving. Private IPs, loopback addresses, and credential-embedded URLs are
-                        rejected.
-                    </p>
-
-                    <div className="flex items-center justify-end gap-3 pt-1">
-                        <button
-                            type="button"
-                            onClick={handleClose}
-                            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={processing || !data.source_url.trim()}
-                            className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {processing ? 'Creating…' : 'Create canvas'}
-                        </button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}

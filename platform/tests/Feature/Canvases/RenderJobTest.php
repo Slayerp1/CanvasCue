@@ -44,7 +44,7 @@ test('safe canvas creation queues a thumbnail render job', function () {
             'title' => 'Homepage Review',
             'source_url' => 'https://example.com',
         ])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('projects.show', $project->public_id, false));
 
     $canvas = Canvas::query()
         ->where('project_id', $project->id)

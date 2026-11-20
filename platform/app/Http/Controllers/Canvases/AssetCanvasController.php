@@ -30,7 +30,7 @@ class AssetCanvasController extends Controller
     {
         $this->create($request, $project->workspace, $createAssetCanvas, $project);
 
-        return to_route('dashboard')->with('status', 'canvas-created');
+        return redirect()->to(route('projects.show', $project->public_id, false))->with('status', 'canvas-created');
     }
 
     public function storeGlobal(StoreAssetCanvasRequest $request, Workspace $workspace, CreateAssetCanvas $createAssetCanvas): RedirectResponse
