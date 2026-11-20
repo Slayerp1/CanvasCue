@@ -3,6 +3,7 @@ import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
 import { KeyboardShortcutsDialog } from '@/components/review/keyboard-shortcuts';
+import { ManageVersionsDialog } from '@/components/review/manage-versions-dialog';
 import { NewVersionDialog } from '@/components/review/new-version-dialog';
 import { DEFAULT_PHONE, deviceForWidth, DeviceRuler, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
 import { isTypingTarget, ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
@@ -39,6 +40,7 @@ import {
     LoaderCircle,
     MessageSquare,
     MousePointer2,
+    Pencil,
     RefreshCw,
     RotateCcw,
     Send,
@@ -125,6 +127,9 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     // Where the draft popover sits in the review frame when that differs from the anchor (image/PDF canvases).
     const [draftFramePoint, setDraftFramePoint] = useState<{ x: number; y: number } | null>(null);
     const [newVersionOpen, setNewVersionOpen] = useState(false);
+    const [manageVersionsOpen, setManageVersionsOpen] = useState(false);
+    // Older versions take replies only: Comment mode (new threads) is off while viewing one.
+    const versionClosed = canvas.currentVersion.isLatest === false;
     // "Waiting on N reviewers" nudge for people who manage the canvas, once per browser session.
     const [nudge, setNudge] = useState<string | null>(null);
     const [sidebarTabRequest, setSidebarTabRequest] = useState<{ tab: 'comments' | 'activity' | 'next'; nonce: number } | null>(null);
@@ -243,6 +248,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     }, [frameSrc]);
 
     function toggleReviewMode() {
+        if (versionClosed && mode === 'browse') return;
         pendingWheelDelta.current = { x: 0, y: 0 };
         // With the preferred proxy the same frame serves both modes and stays connected,
         // so only reset the bridge when switching modes reloads the frame.
@@ -281,6 +287,10 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         // changeViewport and viewport are read on purpose without re-running for them.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeThreadId]);
+
+    useEffect(() => {
+        if (versionClosed && mode === 'comment') setMode('browse');
+    }, [versionClosed, mode]);
 
     // Review-wide shortcuts. J/K/R/Esc inside the sidebar are handled by ReviewSidebar.
     useEffect(() => {
@@ -958,6 +968,21 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         </div>
                     </div>
 
+                    {versionClosed && (
+                        <div
+                            role="status"
+                            className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-[13px] text-amber-950"
+                        >
+                            <span>
+                                You are viewing Version {canvas.currentVersion.versionNumber}
+                                {canvas.currentVersion.name ? ` · ${canvas.currentVersion.name}` : ''}. It is closed for new comments; replies still
+                                work.
+                            </span>
+                            <Link href={route('canvases.review', canvas.id)} className="font-medium text-[#0F766E] underline underline-offset-2">
+                                Go to the latest version
+                            </Link>
+                        </div>
+                    )}
                     <div
                         className={
                             isResponsive
@@ -1478,6 +1503,16 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                     <button
                                         type="button"
                                         className="flex w-full cursor-pointer items-center text-[#0F766E]"
+                                        onClick={() => setManageVersionsOpen(true)}
+                                    >
+                                        <Pencil className="mr-2 size-4" />
+                                        Manage versions
+                                    </button>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem asChild>
+                                    <button
+                                        type="button"
+                                        className="flex w-full cursor-pointer items-center text-[#0F766E]"
                                         onClick={() => setNewVersionOpen(true)}
                                     >
                                         <FilePlus2 className="mr-2 size-4" />
@@ -1496,7 +1531,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         onClick={toggleReviewMode}
                         className="relative h-8 w-14 rounded-full bg-[#0F766E] p-1 transition focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none"
                         aria-label="Toggle browse and comment mode"
-                        title="Switch between Browse and Comment (Alt+C)"
+                        disabled={versionClosed}
+                        title={versionClosed ? 'Older versions are closed for new comments' : 'Switch between Browse and Comment (Alt+C)'}
                     >
                         <span
                             className={`block size-6 rounded-full bg-white shadow transition ${
@@ -1679,6 +1715,14 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 </div>
             </footer>
             <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+            {!isGuest && (
+                <ManageVersionsDialog
+                    open={manageVersionsOpen}
+                    onOpenChange={setManageVersionsOpen}
+                    canvasId={canvas.id}
+                    versions={canvas.versions}
+                />
+            )}
         </div>
     );
 }

@@ -162,6 +162,10 @@ class CanvasController extends Controller
             ? $canvas->versions->where('version_number', $versionNumber)->first()
             : $canvas->versions->first();
 
+        $versionThreadCounts = CommentThread::query()->where('canvas_id', $canvas->id)
+            ->selectRaw('canvas_version_id, count(*) as total')->groupBy('canvas_version_id')
+            ->pluck('total', 'canvas_version_id');
+
         if (! $currentVersion) {
             abort(404, 'Version not found.');
         }
@@ -226,11 +230,14 @@ class CanvasController extends Controller
                     'name' => $v->name,
                     'status' => $v->status,
                     'createdAt' => $v->created_at?->toISOString(),
+                    'threadCount' => (int) ($versionThreadCounts[$v->id] ?? 0),
                 ])->values()->all(),
                 'currentVersion' => [
                     'id' => $currentVersion->public_id,
                     'versionNumber' => $currentVersion->version_number,
                     'name' => $currentVersion->name,
+                    // Older versions take replies but no new threads.
+                    'isLatest' => $currentVersion->id === $canvas->versions->first()?->id,
                 ],
                 'review' => $review,
             ],

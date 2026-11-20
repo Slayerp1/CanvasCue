@@ -35,6 +35,12 @@ class CreateCanvasVersion
                 'status' => Canvas::STATUS_ACTIVE,
             ]);
 
+            // A new version is a new review round: reopen the canvas so reviewers can decide again.
+            // Earlier decisions stay attached to their own version.
+            if ($canvas->status === Canvas::STATUS_REVIEW_FINISHED) {
+                $canvas->forceFill(['status' => Canvas::STATUS_ACTIVE, 'review_finished_at' => null])->save();
+            }
+
             if ($sourceAsset !== null) {
                 $oldThumbnail = $canvas->type === Canvas::TYPE_PDF ? $canvas->thumbnailAsset : null;
                 $canvas->forceFill([

@@ -330,6 +330,34 @@ test.describe('Review screen', () => {
         await page.getByRole('button', { name: /^Version 2/ }).click();
         await expect(page.getByRole('menuitem', { name: /Parity round two/ })).toBeVisible();
     });
+    test('older versions are replies-only; versions can be renamed and deleted', async ({ page }) => {
+        await openReview(page);
+        await page.getByRole('button', { name: /^Version 1/ }).click();
+        await page.getByRole('menuitem', { name: /New version/ }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'Create new version' }).click();
+        await expect(page.getByRole('button', { name: /^Version 2/ })).toBeVisible();
+
+        // Viewing version 1: a notice, and Comment mode is off.
+        await page.goto(`/canvases/${fx.canvas_id}/review?version=1`);
+        await expect(page.getByRole('status').filter({ hasText: /closed for new comments/ })).toBeVisible();
+        await expect(page.getByLabel('Toggle browse and comment mode').first()).toBeDisabled();
+        await expect(page.getByTestId('comment-overlay')).toHaveCount(0);
+
+        // Manage versions: rename version 1, then delete it.
+        await page.getByRole('button', { name: /^Version 1/ }).click();
+        await page.getByRole('menuitem', { name: /Manage versions/ }).click();
+        const dialog = page.getByRole('dialog', { name: 'Manage versions' });
+        await dialog.getByLabel('Name for version 1').fill('First draft');
+        await dialog.getByRole('listitem').filter({ hasText: 'Version 1' }).getByRole('button', { name: 'Save' }).click();
+        await expect(dialog.getByLabel('Name for version 1')).toHaveValue('First draft');
+        await expect(dialog.getByRole('listitem').filter({ hasText: 'Version 2' }).getByRole('button', { name: 'Delete' })).toHaveCount(0);
+        await dialog.getByRole('listitem').filter({ hasText: 'Version 1' }).getByRole('button', { name: 'Delete' }).click();
+        await dialog.getByRole('button', { name: 'Delete permanently' }).click();
+        await expect(page).toHaveURL(new RegExp(`/canvases/${fx.canvas_id}/review$`));
+        await page.getByRole('button', { name: /^Version 2/ }).click();
+        await expect(page.getByRole('menuitem', { name: /^Version 1/ })).toHaveCount(0);
+    });
+
     test('"waiting on N reviewers" reminder opens Next steps', async ({ page }) => {
         await openReview(page);
         const nudge = page.getByRole('status').filter({ hasText: /Waiting on \d+ reviewer/ });

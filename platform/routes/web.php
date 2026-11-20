@@ -174,6 +174,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('canvases/{canvas:public_id}/reopen-review', [CanvasController::class, 'reopenReview'])->name('canvases.review.reopen');
         Route::post('canvases/{canvas:public_id}/refresh-public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])->name('canvases.refresh-public-iframe');
         Route::post('canvases/{canvas:public_id}/versions', [CanvasVersionController::class, 'store'])->name('canvases.versions.store');
+        Route::patch('canvases/{canvas:public_id}/versions/{version:public_id}', [CanvasVersionController::class, 'update'])
+            ->middleware('throttle:30,1')
+            ->name('canvases.versions.update');
+        Route::delete('canvases/{canvas:public_id}/versions/{version:public_id}', [CanvasVersionController::class, 'destroy'])
+            ->middleware('throttle:10,1')
+            ->name('canvases.versions.destroy');
 
         // Settings details (tabs)
         Route::get('canvases/{canvas:public_id}/settings-details', [CanvasSettingsDetailsController::class, 'getDetails'])->name('canvases.settings-details.get');

@@ -16,6 +16,7 @@ use App\Models\GuestIdentity;
 use App\Models\User;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
@@ -52,7 +53,15 @@ class CreateCommentThread
             throw new InvalidArgumentException('Comment body is required.');
         }
 
-        $version = $version ?? $canvas->versions()->orderByDesc('version_number')->first();
+        $latestVersion = $canvas->versions()->orderByDesc('version_number')->first();
+        $version = $version ?? $latestVersion;
+
+        // Older versions are closed for new threads (replies still work); feedback goes on the latest round.
+        if ($version !== null && $latestVersion !== null && $version->id !== $latestVersion->id) {
+            throw ValidationException::withMessages([
+                'canvas_version_id' => 'This version is closed for new comments. Switch to the latest version, or reply to an existing comment.',
+            ]);
+        }
         $cleanLabels = array_values(array_filter(array_unique(array_map('trim', $labels))));
 
         [$thread, $mentionedUsers, $properties] = DB::transaction(function () use ($canvas, $author, $normalizedAnchor, $body, $title, $version, $cleanLabels, $visibility, $attachments, $suggestion): array {

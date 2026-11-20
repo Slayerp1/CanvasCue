@@ -8,7 +8,7 @@
 npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 ```
 
-**Result:** 27 passed, 3 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
+**Result:** 28 passed, 3 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
 
 ## Dashboard
 
@@ -41,6 +41,7 @@ npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 | Thread: N of M, status, assignee, "Comment left on" with screenshot, labels, activity, copy as prompt, replies | ✅ | passes |
 | Bulk actions: status, assign, visibility, delete | ✅ | passes |
 | New version with confirmation and optional name; versions menu; compare | ✅ (naming added 2026-11-19) | passes |
+| Older versions are replies-only; rename and delete versions; approvals reset per round | ✅ (added 2026-11-20) | passes |
 | "Waiting on N reviewers" reminder linking to Next steps | ✅ (added 2026-11-19) | passes |
 | Suggest text changes in place on the page | ✅ | covered by `TextSuggestionTest` and a browser probe |
 | Keyboard shortcuts (Alt+C, J/K, R, Esc, ?); filter by assignee or Unassigned; preview follows the selected comment's viewport | ✅ (added 2026-11-20) | passes |

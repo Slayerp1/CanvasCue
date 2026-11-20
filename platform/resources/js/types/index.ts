@@ -216,10 +216,15 @@ export interface CanvasReview {
         name?: string | null;
         status: string;
         createdAt: string;
+        /** Comment threads on this version (members only; used to confirm deletes). */
+        threadCount?: number;
     }>;
     currentVersion: {
         id: string;
         versionNumber: number;
+        name?: string | null;
+        /** False for older versions: replies only, no new threads. */
+        isLatest?: boolean;
     };
     review: {
         mode: 'browse' | 'comment';

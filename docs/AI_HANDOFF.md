@@ -6,6 +6,18 @@
 
 ## Outcome
 
+**2026-11-20: Pastel parity, batch B (versions and approvals).**
+- **Older versions are replies-only.** `CreateCommentThread` rejects new threads on any version except the latest, with a `canvas_version_id` validation error. This covers the member, guest and extension routes.
+  - The review payload has `currentVersion.isLatest`.
+  - The UI shows a notice and disables Comment mode.
+- **Manage versions dialog:**
+  - Rename: `canvases.versions.update`.
+  - Delete older versions: `canvases.versions.destroy`. The version's threads and decisions are deleted with it, the activity records the count, and the latest version can never be deleted.
+  - `versions[].threadCount` is in the payload.
+- **Per-round approvals:** `CreateCanvasVersion` reopens a finished canvas, and `BuildNextSteps` reads only the current version's decisions.
+- **Tests:** `VersionRoundsTest` (5). The parity suite now has 28 passing.
+- **Known limitation:** files from a deleted version (screenshots, attachments, the source file) stay in storage. No cleanup job yet.
+
 **2026-11-20: Pastel parity, batch A** (`docs/PASTEL_FUNCTIONAL_SPEC.md` §9).
 - **Review shortcuts:**
   - Alt+C switches mode; J/K step through the listed comments (opening the sidebar if it is closed); R resolves or reopens; Esc closes the thread.
@@ -743,7 +755,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A is done; next is B (versions and approvals). Batches E3 and F need user decisions or ADRs.
+Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A and B are done; next is C (Next steps, reminders, automatic link scans). Batches E3 and F need user decisions or ADRs.
 
 Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
 

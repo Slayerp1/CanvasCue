@@ -47,7 +47,8 @@ class BuildNextSteps
             ->whereIn('guest_identity_id', $identities->pluck('id'))
             ->selectRaw('guest_identity_id, count(*) as total')->groupBy('guest_identity_id')
             ->pluck('total', 'guest_identity_id');
-        $decisions = CanvasReviewDecision::query()->where('canvas_id', $canvas->id)->latest()->get();
+        // Decisions belong to a review round: only the current version's count.
+        $decisions = CanvasReviewDecision::query()->where('canvas_id', $canvas->id)->where('canvas_version_id', $this->currentVersionId($canvas))->latest()->get();
         $rows = [];
         $seenIdentityIds = [];
 
@@ -102,7 +103,7 @@ class BuildNextSteps
      */
     private function summary(Canvas $canvas, array $reviewers, int $open, int $resolved): string
     {
-        $latest = CanvasReviewDecision::query()->where('canvas_id', $canvas->id)->latest()->with(['actor:id,name', 'guestIdentity:id,display_name'])->first();
+        $latest = CanvasReviewDecision::query()->where('canvas_id', $canvas->id)->where('canvas_version_id', $this->currentVersionId($canvas))->latest()->with(['actor:id,name', 'guestIdentity:id,display_name'])->first();
         if ($canvas->status === Canvas::STATUS_REVIEW_FINISHED && $latest) {
             $who = $latest->actor?->name ?? $latest->guestIdentity?->display_name ?? 'a reviewer';
 
@@ -162,5 +163,10 @@ class BuildNextSteps
                 'at' => $activity->created_at?->toISOString(),
             ])
             ->all();
+    }
+
+    private function currentVersionId(Canvas $canvas): ?int
+    {
+        return $canvas->versions()->orderByDesc('version_number')->value('id');
     }
 }

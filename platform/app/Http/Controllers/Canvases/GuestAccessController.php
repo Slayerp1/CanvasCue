@@ -124,6 +124,7 @@ class GuestAccessController extends Controller
                 'currentVersion' => [
                     'id' => $currentVersion->public_id,
                     'versionNumber' => $currentVersion->version_number,
+                    'isLatest' => true,
                 ],
                 'review' => $review,
             ],

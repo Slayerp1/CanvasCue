@@ -90,10 +90,10 @@
 | Pastel behaviour | CanvasCue |
 |---|---|
 | "New version" with an optional name; file canvases upload a new file. | ✅ |
-| A version menu switches between versions. **Old versions take no new comments, but replies still work.** | 🟡 Old versions still accept new comments. |
-| Versions can be **renamed or deleted**. | ❌ Only named at creation. |
+| A version menu switches between versions. **Old versions take no new comments, but replies still work.** | ✅ Added 2026-11-20: a notice is shown and Comment mode is off; the server rejects new threads (`canvas_version_id` error). |
+| Versions can be **renamed or deleted**. | ✅ Added 2026-11-20 (Manage versions). The latest version can't be deleted; deleting asks for confirmation with the comment count. |
 | Comments don't carry over to a new version. | ✅ Same. |
-| **Approvals are per version and reset on a new version.** | 🟡 Stored per version, but a decision finishes the whole canvas, and a new version doesn't reset it. |
+| **Approvals are per version and reset on a new version.** | ✅ Added 2026-11-20: a new version reopens a finished review, and Next steps counts only the current round. |
 | No side-by-side comparison. | ⭐ CanvasCue has compare. |
 
 ## 4. Sharing, guests, deadlines
@@ -159,7 +159,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 4. Edge indicators with an arrow for pins scrolled out of view; clicking one scrolls to the pin.
 5. Change visibility on a single thread from its menu, with a yellow ring on team-only pins.
 
-**Batch B: versions and approvals**
+**Batch B: versions and approvals** ✅ Done 2026-11-20
 1. Old versions: new threads are blocked (403 with code `version_closed`); replies are allowed.
 2. Rename and delete a version. The latest version can't be deleted, and deleting needs confirmation and a policy check.
 3. Approvals per version: a new version resets the canvas review state. Next steps and the dashboard count only the current version.
