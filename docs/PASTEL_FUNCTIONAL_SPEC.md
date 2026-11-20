@@ -21,7 +21,7 @@
 | Pastel behaviour | CanvasCue |
 |---|---|
 | **Website from a URL.** It loads live through Pastel's proxy, so changes on the site show up without re-capturing. | ✅ Separate-origin proxy, falling back to a direct iframe. |
-| **Quick create** with a bookmarklet, or by putting a URL prefix (`…/on/<url>`) in front of any address. | ❌ Only the extension popup can create from the current page. |
+| **Quick create** with a bookmarklet, or by putting a URL prefix (`…/on/<url>`) in front of any address. | ✅ Added 2026-11-20: `/on?url=…` and `/on/<address>` open a confirmation page that offers existing canvases for the address; the bookmarklet is in Settings → Integrations. |
 | **Images:** PNG, JPG, animated GIF. One canvas can hold **several images**, which can be added, reordered or replaced; replacing an image keeps its pins. | ✅ Added 2026-11-20 (ADR-009): up to 50 images per canvas, add/rename/reorder/replace/delete, and replacing keeps pins. A new version copies the image list. Images with comments can't be deleted. |
 | **PDF:** "Update PDF" swaps the file and keeps comments on pages that still exist. | 🟡 A new version holds the new file; comments stay on the old version. |
 | **Video** (MP4/MOV/WEBM, processed after upload). Clicking pauses the video and pins the comment at that **timestamp**; selecting a comment seeks to it. Player has speed, loop, quality and volume, plus keyboard shortcuts (space, arrows, F, M, loop). | ❌ |
@@ -192,7 +192,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
    - Size and file-count limits.
    - Needs a security review.
 4. **Email canvases:** start with `.eml` upload, rendered sanitised in a sandboxed frame. Inbound email needs mail infrastructure, so it comes later.
-5. **Quick create:** an `/on/<url>` route for members, plus a bookmarklet.
+5. **Quick create:** an `/on/<url>` route for members, plus a bookmarklet. ✅ Done 2026-11-20.
 
 **Not planned:**
 - Logging in to target sites inside the proxy: ADR-007 says use the extension.

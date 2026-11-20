@@ -6,6 +6,18 @@
 
 ## Outcome
 
+**2026-11-20: Batch F item 5, quick create.**
+- **`QuickCreateController`:**
+  - `GET /on?url=…` and `GET /on/{target}` only render `canvases/quick-create`. They never create anything, so a link on another site can't make canvases.
+  - The page validates the address with `WebsiteUrlSafety`, which also adds `https://` to bare hosts, repairs `https:/` and treats only `scheme://` as a scheme.
+  - It lists up to 5 existing canvases for the same normalized URL in the current workspace that the user may view.
+  - `POST /on` (CSRF) creates the canvas, optionally in a project of the same workspace (archived or foreign projects return a 422), and redirects to its review page.
+  - Unsafe or private addresses show the reason and point to the browser extension.
+- **`UnsafeWebsiteUrlException::userMessage()`** now holds the user-facing messages; `CanvasController` delegates to it.
+- **The bookmarklet** (Settings → Integrations → Quick create) opens `/on?url=<current page>` in a new tab. Its `javascript:` href is set through a ref, because React blocks `javascript:` URLs in JSX.
+- **Dev-server note:** PHP's built-in server returns its own 404 for `/on/` paths whose segment has both a dot and a colon (e.g. `example.com:443`). Nginx and Apache don't, and the `?url=` form (used by the bookmarklet) always works.
+- **Tests:** `QuickCreateTest` (10). Full server suite 569 passed.
+
 **2026-11-20: Batch F item 1, multi-image canvases (ADR-009, accepted).**
 - **Data:**
   - `canvas_images` holds one row per image per version, with a stable `anchor_path`: `/` for a canvas's original first image, `/image/{ulid}` for later ones. Comments keep using `anchor.route.path`.

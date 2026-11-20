@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import SettingsLayout from '@/layouts/settings/layout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Check, Copy } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface AccessToken {
     id: string;
@@ -330,6 +330,8 @@ export default function Integrations({
                         />
                     )}
 
+                    <QuickCreateSection appUrl={appUrl} />
+
                     <section className="space-y-2">
                         <HeadingSmall title="Browser extension" description="Review pages behind a login from your own browser." />
                         <Link href={route('browser-extension.edit')} className="text-[13px] font-medium text-[#0F766E] hover:underline">
@@ -339,5 +341,49 @@ export default function Integrations({
                 </div>
             </SettingsLayout>
         </AppSidebarShell>
+    );
+}
+
+/**
+ * "New canvas from this page": a bookmarklet that opens CanvasCue's quick-create page for the current tab.
+ * The link only opens a confirmation page; nothing is created until you press Create canvas.
+ */
+function QuickCreateSection({ appUrl }: { appUrl: string }) {
+    const linkRef = useRef<HTMLAnchorElement>(null);
+    const bookmarklet = `javascript:(function(){window.open(${JSON.stringify(`${appUrl}/on?url=`)}+encodeURIComponent(location.href),'_blank','noopener')})();`;
+
+    // React refuses javascript: links in JSX, so the bookmarklet address is set on the element directly.
+    useEffect(() => {
+        linkRef.current?.setAttribute('href', bookmarklet);
+    }, [bookmarklet]);
+
+    return (
+        <section className="space-y-3" aria-labelledby="quick-create-heading">
+            <HeadingSmall title="Quick create" description="Start a canvas for any public page in one click. Nothing is created until you confirm." />
+            <h3 id="quick-create-heading" className="sr-only">
+                Quick create
+            </h3>
+            <div className="grid gap-3 rounded-lg border p-4 text-[13px] text-[#3f3b37]">
+                <p>Drag this button to your bookmarks bar. On any page, click it to open a new canvas for that page:</p>
+                <div>
+                    <a
+                        ref={linkRef}
+                        data-testid="quick-create-bookmarklet"
+                        onClick={(event) => event.preventDefault()}
+                        className="inline-flex h-9 cursor-grab items-center rounded-lg border border-[#0F766E] bg-teal-50 px-3 font-medium text-[#0F766E]"
+                    >
+                        + CanvasCue
+                    </a>
+                </div>
+                <p>
+                    Or type <code className="rounded bg-[#f4f3f1] px-1 py-0.5 font-mono text-[12px]">{appUrl}/on/</code> in front of any address, for
+                    example <code className="rounded bg-[#f4f3f1] px-1 py-0.5 font-mono text-[12px]">{appUrl}/on/example.com/pricing</code>.
+                </p>
+                <div className="flex items-center gap-2">
+                    <code className="flex-1 truncate rounded bg-[#f4f3f1] px-2 py-1.5 font-mono text-[12px]">{bookmarklet}</code>
+                    <CopyButton text={bookmarklet} label="Copy bookmarklet" />
+                </div>
+            </div>
+        </section>
     );
 }

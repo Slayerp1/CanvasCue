@@ -16,6 +16,7 @@ use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
 use App\Http\Controllers\Canvases\LinkScanController;
+use App\Http\Controllers\Canvases\QuickCreateController;
 use App\Http\Controllers\Canvases\ResourceProxyController;
 use App\Http\Controllers\Canvases\SendToWebhookController;
 use App\Http\Controllers\DashboardController;
@@ -137,6 +138,10 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
         Route::post('workspaces/{workspace:public_id}/canvases', [CanvasController::class, 'storeGlobal'])->name('workspaces.canvases.store');
+        // Quick create (bookmarklet / typed link): GET confirms, POST creates and opens the canvas.
+        Route::get('on', [QuickCreateController::class, 'show'])->middleware('throttle:60,1')->name('quick-create.show');
+        Route::post('on', [QuickCreateController::class, 'store'])->middleware('throttle:20,1')->name('quick-create.store');
+        Route::get('on/{target}', [QuickCreateController::class, 'show'])->where('target', '.*')->middleware('throttle:60,1')->name('quick-create.path');
         Route::post('workspaces/{workspace:public_id}/canvases/bulk', CanvasBulkController::class)
             ->middleware('throttle:30,1')
             ->name('workspaces.canvases.bulk');
