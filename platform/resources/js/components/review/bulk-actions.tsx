@@ -1,9 +1,10 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { ExportDialog } from '@/components/review/export-dialog';
 import { Button } from '@/components/ui/button';
 import { type ReviewAssignee, type ReviewThreadStatus } from '@/types';
 import { router } from '@inertiajs/react';
-import { X } from 'lucide-react';
-import { createContext, useContext, useState } from 'react';
+import { Download, Send, X } from 'lucide-react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 /** Selection mode for the comment list: cards show checkboxes and clicking toggles instead of opening. */
 type BulkSelection = { active: boolean; selected: ReadonlySet<string>; toggle: (id: string) => void };
@@ -78,6 +79,7 @@ export function BulkActionsPanel({
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
+    const [exportOpen, setExportOpen] = useState(false);
 
     const count = selectedIds.length;
     const hasChanges = status !== '' || assignee !== '' || visibility !== '';
@@ -208,11 +210,25 @@ export function BulkActionsPanel({
                 </button>
             </div>
 
+            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#d9e9e5] pt-3">
+                <button
+                    type="button"
+                    disabled={count === 0}
+                    onClick={() => setExportOpen(true)}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#e2e0dd] bg-white px-2.5 text-[12px] font-medium text-[#242424] hover:bg-[#f5f4f2] disabled:opacity-40"
+                >
+                    <Download className="size-3.5" /> Export…
+                </button>
+                <SendToWebhook canvasId={canvasId} selectedIds={selectedIds} onResult={setMessage} />
+            </div>
+
             {message && (
                 <p role={message.error ? 'alert' : 'status'} className={`mt-2 text-[12px] ${message.error ? 'text-red-700' : 'text-[#3f3b37]'}`}>
                     {message.text}
                 </p>
             )}
+
+            <ExportDialog canvasId={canvasId} open={exportOpen} onOpenChange={setExportOpen} selectedIds={selectedIds} />
 
             <ConfirmationDialog
                 open={confirmDelete}
@@ -227,5 +243,110 @@ export function BulkActionsPanel({
                 }}
             />
         </section>
+    );
+}
+
+type WebhookTarget = { id: string; host: string; includesTeamOnly: boolean };
+
+/** Posts the selected comments to one of the workspace's webhooks (a `comments.exported` event). */
+function SendToWebhook({
+    canvasId,
+    selectedIds,
+    onResult,
+}: {
+    canvasId: string;
+    selectedIds: string[];
+    onResult: (message: { text: string; error: boolean }) => void;
+}) {
+    const [targets, setTargets] = useState<WebhookTarget[] | null>(null);
+    const [open, setOpen] = useState(false);
+    const [target, setTarget] = useState('');
+    const [sending, setSending] = useState(false);
+
+    useEffect(() => {
+        if (!open || targets !== null) return;
+        fetch(route('canvases.webhook-targets.index', canvasId), { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+            .then((response) => (response.ok ? response.json() : { webhooks: [] }))
+            .then((data) => {
+                const list: WebhookTarget[] = data.webhooks ?? [];
+                setTargets(list);
+                setTarget(list[0]?.id ?? '');
+            })
+            .catch(() => setTargets([]));
+    }, [open, targets, canvasId]);
+
+    async function send() {
+        setSending(true);
+        try {
+            const response = await fetch(route('canvases.review.comment-threads.send-to-webhook', canvasId), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+                },
+                body: JSON.stringify({ webhook_id: target, thread_ids: selectedIds }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.message || 'The comments could not be sent.');
+            onResult({ text: data.message ?? 'Sent.', error: false });
+            setOpen(false);
+        } catch (error) {
+            onResult({ text: (error as Error).message, error: true });
+        } finally {
+            setSending(false);
+        }
+    }
+
+    if (!open) {
+        return (
+            <button
+                type="button"
+                disabled={selectedIds.length === 0}
+                onClick={() => setOpen(true)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#e2e0dd] bg-white px-2.5 text-[12px] font-medium text-[#242424] hover:bg-[#f5f4f2] disabled:opacity-40"
+            >
+                <Send className="size-3.5" /> Send to webhook
+            </button>
+        );
+    }
+
+    return (
+        <div className="grid w-full gap-1.5" data-testid="send-to-webhook">
+            {targets === null ? (
+                <p className="text-[12px] text-[#6b6661]">Loading webhooks…</p>
+            ) : targets.length === 0 ? (
+                <p className="text-[12px] text-[#6b6661]">No webhooks yet. A workspace admin can add one in Settings → Integrations.</p>
+            ) : (
+                <div className="flex items-center gap-2">
+                    <select
+                        aria-label="Webhook"
+                        value={target}
+                        onChange={(event) => setTarget(event.target.value)}
+                        className="h-8 min-w-0 flex-1 rounded-md border border-[#e2e0dd] bg-white px-1.5 text-[13px]"
+                    >
+                        {targets.map((item) => (
+                            <option key={item.id} value={item.id}>
+                                {item.host}
+                                {item.includesTeamOnly ? '' : ' (public comments only)'}
+                            </option>
+                        ))}
+                    </select>
+                    <Button
+                        type="button"
+                        size="sm"
+                        disabled={sending || !target || selectedIds.length === 0}
+                        onClick={send}
+                        className="h-8 bg-[#0F766E] px-3 text-white hover:bg-[#115E59]"
+                    >
+                        {sending ? 'Sending…' : `Send ${selectedIds.length}`}
+                    </Button>
+                </div>
+            )}
+            <button type="button" onClick={() => setOpen(false)} className="justify-self-start text-[12px] text-[#6b6661] hover:underline">
+                Cancel
+            </button>
+        </div>
     );
 }

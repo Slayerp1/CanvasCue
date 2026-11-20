@@ -132,11 +132,11 @@
 |---|---|
 | **Jira, Asana, Trello and Monday:** a manual "export" of all, active, resolved or selected comments. Each issue gets the screenshot, metadata and a backlink. No two-way sync. | ❌ |
 | **ClickUp:** manual and automatic export (task or subtask), with an optional Resolved sync one way. | ❌ |
-| **Webhook:** a manual export of selected comments as a JSON POST. No signing or retries are documented. | ⭐ Automatic, signed, retried, with a delivery log. 🟡 No manual "send these comments". |
+| **Webhook:** a manual export of selected comments as a JSON POST. No signing or retries are documented. | ⭐ Automatic, signed, retried, with a delivery log, plus **Send to webhook** for selected comments (`comments.exported`). |
 | **Zapier:** a "new comment" trigger. **Slack:** via Zapier only. | 🟡 Webhooks work with Zapier/Make catch hooks. |
 | **MCP** over HTTP with OAuth-style approval and about 19 tools (read, reply, status, assign, create/share canvas, upload assets). | 🟡 Local stdio MCP with 5 tools and a token. |
 | **CLI:** login, deploy, canvases, comments, users, labels, projects. | 🟡 List and show only; no login or deploy. |
-| **Personal tokens:** one per use (API, MCP or CLI), expiring in 7 days to 1 year, shown once, revocable. | 🟡 Scopes are comments read/write; expiry is fixed at 90 days. |
+| **Personal tokens:** one per use (API, MCP or CLI), expiring in 7 days to 1 year, shown once, revocable. | ✅ Use and expiry are chosen at creation; scopes are comments read/write. |
 | Copy as prompt. | ✅ |
 
 ## 8. Plans and enterprise
@@ -176,7 +176,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 3. Archived canvases allow status changes (policy fix with tests).
 4. Per-canvas client-email setting, plus an unsubscribe link in guest emails.
 
-**Batch E: export and integrations**
+**Batch E: export and integrations** ✅ Items 1, 2 and 4 done 2026-11-20 (item 3 waits for the team's choice of tools)
 1. Export picker for CSV/PDF: all, by status, or selected threads.
 2. "Send to webhook" for the selected comments.
 3. Native Jira / Asana / Trello / Monday / ClickUp export. Needs each service's OAuth app or API token, so ask which tools the team uses.

@@ -16,6 +16,7 @@ use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
 use App\Http\Controllers\Canvases\LinkScanController;
 use App\Http\Controllers\Canvases\ResourceProxyController;
+use App\Http\Controllers\Canvases\SendToWebhookController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\NotificationsController;
 use App\Http\Controllers\Projects\ProjectController;
@@ -194,6 +195,11 @@ Route::middleware(['auth'])->group(function () {
         Route::post('canvases/{canvas:public_id}/settings-details', [CanvasSettingsDetailsController::class, 'update'])->name('canvases.settings-details.update');
 
         // Export Routes
+        Route::get('canvases/{canvas:public_id}/webhook-targets', [SendToWebhookController::class, 'index'])
+            ->name('canvases.webhook-targets.index');
+        Route::post('canvases/{canvas:public_id}/review/comment-threads/send-to-webhook', [SendToWebhookController::class, 'store'])
+            ->middleware('throttle:10,1')
+            ->name('canvases.review.comment-threads.send-to-webhook');
         Route::get('canvases/{canvas:public_id}/export/csv', [ExportController::class, 'csv'])->name('canvases.export.csv');
         Route::get('canvases/{canvas:public_id}/export/pdf', [ExportController::class, 'pdf'])->name('canvases.export.pdf');
     }); // End active_workspace middleware

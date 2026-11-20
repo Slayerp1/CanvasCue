@@ -2,6 +2,7 @@
 
 namespace App\Domain\Canvases\Actions;
 
+use App\Domain\Canvases\Services\ExportThreadFilter;
 use App\Models\Canvas;
 
 class ExportCanvasToCsv
@@ -9,9 +10,9 @@ class ExportCanvasToCsv
     /**
      * Generate a CSV string containing all threads and their latest comments.
      */
-    public function execute(Canvas $canvas): string
+    public function execute(Canvas $canvas, ?ExportThreadFilter $filter = null): string
     {
-        $threads = $canvas->commentThreads()
+        $threads = ($filter ?? new ExportThreadFilter)->apply($canvas->commentThreads())
             ->with(['creator', 'assignee', 'comments' => function ($query) {
                 $query->orderBy('created_at', 'asc');
             }])

@@ -48,8 +48,8 @@ test('tokens are personal, scoped, hashed, expiring and listed by opaque ids', f
     $readOnly = personalToken($this, $owner);
     $readWrite = personalToken($this, $owner, true, 'Cursor');
 
-    expect(PersonalAccessToken::findToken($readOnly)->abilities)->toBe(['comments:read'])
-        ->and(PersonalAccessToken::findToken($readWrite)->abilities)->toBe(['comments:read', 'comments:write'])
+    expect(PersonalAccessToken::findToken($readOnly)->abilities)->toBe(['comments:read', 'use:api'])
+        ->and(PersonalAccessToken::findToken($readWrite)->abilities)->toBe(['comments:read', 'comments:write', 'use:api'])
         ->and(PersonalAccessToken::findToken($readWrite)->expires_at->isAfter(now()->addDays(89)))->toBeTrue();
 
     $this->actingAs($owner)->get(route('integrations.edit'))->assertInertia(fn (Assert $page) => $page

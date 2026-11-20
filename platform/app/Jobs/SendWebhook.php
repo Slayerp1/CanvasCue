@@ -6,6 +6,7 @@ use App\Domain\Canvases\Services\TargetHttpClient;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Webhooks\WebhookPayload;
 use App\Models\Activity;
+use App\Models\Canvas;
 use App\Models\Webhook;
 use App\Models\WebhookDelivery;
 use Illuminate\Bus\Queueable;
@@ -33,6 +34,8 @@ class SendWebhook implements ShouldQueue
         public readonly ?int $activityId,
         public ?int $deliveryId = null,
         public readonly bool $retry = true,
+        /** "Send to webhook": ['canvas_id' => int, 'thread_ids' => list<int>, 'actor' => ?string]. */
+        public readonly ?array $manual = null,
     ) {}
 
     public function handle(TargetHttpClient $client, WebhookPayload $payloads): void
@@ -44,6 +47,12 @@ class SendWebhook implements ShouldQueue
 
         if ($this->event === 'webhook.test') {
             $data = $payloads->sample();
+        } elseif ($this->event === Webhook::MANUAL_EVENT) {
+            $canvas = Canvas::query()->where('workspace_id', $webhook->workspace_id)->find($this->manual['canvas_id'] ?? null);
+            $data = $canvas ? $payloads->forThreads($canvas, $this->manual['thread_ids'] ?? [], $this->manual['actor'] ?? null, $webhook->include_team_only) : null;
+            if ($data === null) {
+                return;
+            }
         } else {
             $activity = Activity::query()->find($this->activityId);
             $data = $activity ? $payloads->forActivity($activity, $this->event, $webhook->include_team_only) : null;

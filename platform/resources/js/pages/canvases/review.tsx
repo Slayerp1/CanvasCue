@@ -2,6 +2,7 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
+import { ExportDialog } from '@/components/review/export-dialog';
 import { KeyboardShortcutsDialog } from '@/components/review/keyboard-shortcuts';
 import { ManageVersionsDialog } from '@/components/review/manage-versions-dialog';
 import { NewVersionDialog } from '@/components/review/new-version-dialog';
@@ -128,6 +129,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const [draftFramePoint, setDraftFramePoint] = useState<{ x: number; y: number } | null>(null);
     const [newVersionOpen, setNewVersionOpen] = useState(false);
     const [manageVersionsOpen, setManageVersionsOpen] = useState(false);
+    const [exportOpen, setExportOpen] = useState(false);
     // Older versions take replies only: Comment mode (new threads) is off while viewing one.
     const versionClosed = canvas.currentVersion.isLatest === false;
     // "Waiting on N reviewers" nudge for people who manage the canvas, once per browser session.
@@ -1651,15 +1653,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                         </a>
                                     </DropdownMenuItem>
                                 )}
-                                <DropdownMenuItem asChild>
-                                    <a href={route('canvases.export.csv', canvas.id)} className="w-full cursor-pointer">
-                                        Export to CSV
-                                    </a>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem asChild>
-                                    <a href={route('canvases.export.pdf', canvas.id)} className="w-full cursor-pointer">
-                                        Export to PDF
-                                    </a>
+                                <DropdownMenuItem onSelect={() => setExportOpen(true)} className="cursor-pointer">
+                                    Export feedback…
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
@@ -1723,6 +1718,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     versions={canvas.versions}
                 />
             )}
+            {!isGuest && <ExportDialog canvasId={canvas.id} open={exportOpen} onOpenChange={setExportOpen} />}
         </div>
     );
 }

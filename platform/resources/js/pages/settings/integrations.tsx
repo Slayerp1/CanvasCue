@@ -11,12 +11,24 @@ interface AccessToken {
     id: string;
     label: string;
     canWrite: boolean;
+    use?: TokenUse;
     createdAt: string | null;
     lastUsedAt: string | null;
     expiresAt: string | null;
 }
 
 type Agent = 'claude' | 'cursor' | 'codex' | 'other';
+type TokenUse = 'api' | 'mcp' | 'cli';
+
+const TOKEN_USES: Record<TokenUse, string> = { api: 'API', mcp: 'MCP server', cli: 'CLI' };
+const EXPIRY_OPTIONS: Array<[number, string]> = [
+    [7, '7 days'],
+    [30, '30 days'],
+    [60, '60 days'],
+    [90, '90 days'],
+    [180, '6 months'],
+    [365, '1 year'],
+];
 
 const MCP_PATH = '/path/to/CanvasCue/services/mcp/canvascue-mcp.mjs';
 
@@ -81,6 +93,8 @@ export default function Integrations({
     const [agent, setAgent] = useState<Agent>('claude');
     const [label, setLabel] = useState('My AI agent');
     const [write, setWrite] = useState(true);
+    const [tokenUse, setTokenUse] = useState<TokenUse>('mcp');
+    const [expiresInDays, setExpiresInDays] = useState(90);
     const [newToken, setNewToken] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -110,7 +124,12 @@ export default function Integrations({
 
     async function createToken() {
         try {
-            const data = await request(route('integrations.tokens.store'), 'POST', { label: label.trim() || 'AI agent', write });
+            const data = await request(route('integrations.tokens.store'), 'POST', {
+                label: label.trim() || 'AI agent',
+                write,
+                use: tokenUse,
+                expires_in_days: expiresInDays,
+            });
             setNewToken(data.token);
             router.reload({ only: ['tokens'] });
         } catch (exception) {
@@ -194,7 +213,7 @@ export default function Integrations({
                     <section className="space-y-4" aria-labelledby="tokens-heading">
                         <HeadingSmall
                             title="Access tokens"
-                            description="Tokens let the CanvasCue API, MCP server and CLI act as you. They expire after 90 days."
+                            description="Tokens let the CanvasCue API, MCP server and CLI act as you. Make one per use, and choose when it expires."
                         />
                         <h3 id="tokens-heading" className="sr-only">
                             Access tokens
@@ -209,6 +228,38 @@ export default function Integrations({
                                     className="h-9 rounded-md border border-[#c9c5c0] px-2.5 text-[14px] font-normal"
                                 />
                             </label>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
+                                    Used for
+                                    <select
+                                        value={tokenUse}
+                                        onChange={(event) => setTokenUse(event.target.value as TokenUse)}
+                                        data-testid="token-use"
+                                        className="h-9 rounded-md border border-[#c9c5c0] bg-white px-2 text-[14px] font-normal"
+                                    >
+                                        {Object.entries(TOKEN_USES).map(([value, text]) => (
+                                            <option key={value} value={value}>
+                                                {text}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
+                                    Expires after
+                                    <select
+                                        value={expiresInDays}
+                                        onChange={(event) => setExpiresInDays(Number(event.target.value))}
+                                        data-testid="token-expiry"
+                                        className="h-9 rounded-md border border-[#c9c5c0] bg-white px-2 text-[14px] font-normal"
+                                    >
+                                        {EXPIRY_OPTIONS.map(([days, text]) => (
+                                            <option key={days} value={days}>
+                                                {text}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            </div>
                             <label className="flex items-center gap-2 text-[13px] text-[#3f3b37]">
                                 <input
                                     type="checkbox"
@@ -253,7 +304,7 @@ export default function Integrations({
                                             <span className="block truncate font-medium text-[#242424]">
                                                 {token.label}{' '}
                                                 <span className="font-normal text-[#6b6661]">
-                                                    · {token.canWrite ? 'Read and write' : 'Read only'}
+                                                    · {TOKEN_USES[token.use ?? 'api']} · {token.canWrite ? 'Read and write' : 'Read only'}
                                                 </span>
                                             </span>
                                             <span className="text-[#6b6661]">

@@ -21,6 +21,9 @@ class Webhook extends Model
         'canvas.created' => 'Canvas created',
     ];
 
+    /** Sent on demand ("Send to webhook" in the review sidebar), not a subscription. */
+    public const MANUAL_EVENT = 'comments.exported';
+
     /** Activity event type → webhook event name. */
     public const ACTIVITY_EVENTS = [
         'comment_thread.created' => 'comment.created',

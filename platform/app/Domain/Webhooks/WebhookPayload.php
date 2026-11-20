@@ -47,6 +47,63 @@ class WebhookPayload
         ];
     }
 
+    /**
+     * "Send to webhook" from the review sidebar: the selected comments with their replies.
+     * Team-only comments and replies are left out unless the webhook opted into them.
+     *
+     * @param  list<int>  $threadIds
+     * @return array<string, mixed>|null
+     */
+    public function forThreads(Canvas $canvas, array $threadIds, ?string $actorName, bool $includeTeamOnly): ?array
+    {
+        $threads = CommentThread::query()
+            ->where('canvas_id', $canvas->id)
+            ->whereIn('id', $threadIds)
+            ->when(! $includeTeamOnly, fn ($query) => $query->where('visibility', '!=', 'team'))
+            ->with([
+                'canvas',
+                'comments' => fn ($query) => $query->whereNull('deleted_at')->oldest('id'),
+                'comments.author:id,name',
+                'comments.guestIdentity:id,display_name',
+            ])
+            ->oldest('id')
+            ->get();
+        if ($threads->isEmpty()) {
+            return null;
+        }
+
+        return [
+            'event' => 'comments.exported',
+            'createdAt' => now()->toISOString(),
+            'actor' => ['name' => $actorName, 'guest' => false],
+            'canvas' => $this->canvas($canvas),
+            'comments' => $threads->map(function (CommentThread $thread) use ($includeTeamOnly): array {
+                $comments = $thread->comments
+                    ->filter(fn (Comment $comment): bool => $includeTeamOnly || $comment->visibility !== 'team')
+                    ->values();
+                $first = $comments->first();
+
+                return [
+                    ...$this->commentFields($thread),
+                    'body' => $first?->body,
+                    'author' => $this->authorName($first),
+                    'createdAt' => $thread->created_at?->toISOString(),
+                    'replies' => $comments->slice(1)->map(fn (Comment $reply): array => [
+                        'id' => $reply->public_id,
+                        'body' => $reply->body,
+                        'author' => $this->authorName($reply),
+                        'createdAt' => $reply->created_at?->toISOString(),
+                    ])->values()->all(),
+                ];
+            })->all(),
+        ];
+    }
+
+    private function authorName(?Comment $comment): ?string
+    {
+        return $comment?->author?->name ?? $comment?->guestIdentity?->display_name;
+    }
+
     /** @return array<string, mixed> */
     public function sample(): array
     {

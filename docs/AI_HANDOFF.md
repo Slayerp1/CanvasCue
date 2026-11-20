@@ -6,6 +6,20 @@
 
 ## Outcome
 
+**2026-11-20: Pastel parity, batch E (export and integrations; native PM-tool export still waits for the team's choice).**
+- **Export picker:** the review Export menu opens "Export feedback…" (`components/review/export-dialog.tsx`): all comments, by status, or the selected comments, as CSV or PDF.
+  - The server parses `status=a,b` and `threads=id,id` (at most 200) in `ExportThreadFilter`. Unknown statuses give a 422, and thread ids are matched inside the exported canvas only.
+  - The file name says what's inside, e.g. `title-resolved.csv` or `title-selected.pdf`.
+- **Send to webhook:** the comment bulk panel has "Export…" and "Send to webhook".
+  - `canvases.webhook-targets.index` lists the workspace's active webhooks by host only, since the full URL can hold a secret.
+  - `canvases.review.comment-threads.send-to-webhook` queues a `comments.exported` delivery (`SendWebhook` with the `manual` argument, payload from `WebhookPayload::forThreads`). It is signed, retried and logged.
+  - Team-only comments and replies are left out unless the webhook includes them.
+  - Any member who can view the canvas may send, throttled to 10 per minute. Another workspace's webhook or an inactive one returns 404 `webhook_not_found`. Nothing sendable returns 422 `nothing_to_send`.
+- **Tokens:** choose a use (API, MCP server or CLI; stored as a `use:*` ability) and an expiry (7/30/60/90/180/365 days, default 90). Tokens made before this show as API.
+- **Tests:** `ExportAndIntegrationsBatchETest` (4). `AgentApiTest` now expects the `use:api` ability. Full server suite 550 passed.
+  - Browser: the parity footer test now drives the export dialog. Review and parity suites 30 passed and 3 skipped in the full run. The share-dialog test failed once in that run and passed on rerun, so it is flaky; nothing in this batch touches it.
+- **Docs:** `docs/WEBHOOKS.md` documents `comments.exported`.
+
 **2026-11-20: Pastel parity, batch D (dashboard and workspace).**
 - **Bulk canvas actions:** `workspaces.canvases.bulk` (POST JSON `{action: move|archive|restore|delete, canvas_ids[], project_id?}`, at most 100 ids).
   - Logic in `BulkUpdateCanvases`. Each canvas is authorized with the same ability as the single action, and refused ones are counted in `skipped`/`notAllowed`.

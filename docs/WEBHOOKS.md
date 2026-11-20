@@ -18,6 +18,7 @@
 | `review.approved` | A reviewer approves a version |
 | `review.changes_requested` | A reviewer requests changes |
 | `canvas.created` | A canvas is created |
+| `comments.exported` | Someone chose **Send to webhook** for selected comments (sent on demand; no subscription needed) |
 
 - Team-only comments are left out unless the webhook has **Include team-only comments** turned on.
 - Guest email addresses are never sent.
@@ -26,7 +27,8 @@
 `POST` with a JSON body: `{ event, createdAt, actor: { name, guest }, ... }`, plus the event's objects:
 - `canvas` (id, name, URL and a link into CanvasCue);
 - for comment events, `thread` (number, status, page path) and `comment` or `reply` with its text;
-- for review events, the decision and version.
+- for review events, the decision and version;
+- for `comments.exported`, a `comments` list: each comment's id, status, page, element, link, body, author, `createdAt` and `replies` (id, body, author, `createdAt`).
 
 Guest email addresses are never included.
 
@@ -55,6 +57,7 @@ const valid = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1)) && 
 - Other responses and network errors are retried after 10 s, 60 s and 300 s (4 attempts in total).
 - A webhook pauses itself after 20 consecutive failed deliveries; **Resume** turns it back on.
 - **Send test** posts a `webhook.test` event straight away (no retries) and shows the result.
+- **Send to webhook** (review sidebar → Select comments) lets any workspace member who can see the canvas post up to 100 selected comments to an active webhook of that workspace. It is signed, retried and logged like any other delivery. Members see only the webhook's host, never its full URL.
 - **Deliveries** shows the last 50 attempts: status, HTTP code, error and time. Payloads are not stored.
 
 Zapier and Make can consume these webhooks through their "Catch hook" triggers. Native Jira, Asana, ClickUp, Monday and Trello exports are not built yet; they need each service's OAuth app.

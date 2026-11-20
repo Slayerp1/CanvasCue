@@ -208,8 +208,18 @@ test.describe('Review screen', () => {
         await expect(page.getByRole('button', { name: /Finish review/ })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Share' }).last()).toBeVisible();
         await page.getByRole('button', { name: 'Export' }).click();
-        await expect(page.getByRole('menuitem', { name: /CSV/ })).toBeVisible();
-        await expect(page.getByRole('menuitem', { name: /PDF/ })).toBeVisible();
+        await page.getByRole('menuitem', { name: /Export feedback/ }).click();
+        const dialog = page.getByRole('dialog', { name: 'Export feedback' });
+        await expect(dialog.getByLabel('CSV (spreadsheet)')).toBeChecked();
+        await expect(dialog.getByLabel('PDF')).toBeVisible();
+        // Export picker: all, by status, or the selected comments.
+        await dialog.getByLabel('By status').check();
+        await dialog.getByLabel('Active').uncheck();
+        await dialog.getByLabel('In Progress').uncheck();
+        await dialog.getByLabel('In Review').uncheck();
+        await dialog.getByLabel('Resolved').check();
+        await expect(dialog.getByTestId('export-download')).toHaveAttribute('href', /export\/csv\?status=resolved$/);
+        await expect(dialog.getByLabel(/Selected comments \(0\)/)).toBeDisabled();
     });
 
     test('responsive preview: phone/tablet, exact width, device presets, drag handle', async ({ page }) => {

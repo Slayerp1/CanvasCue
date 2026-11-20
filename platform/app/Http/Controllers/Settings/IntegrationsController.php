@@ -12,7 +12,8 @@ use Laravel\Sanctum\PersonalAccessToken;
 
 /**
  * Settings → Integrations: personal access tokens for the agent API, MCP server and CLI (ADR-008).
- * Tokens are hashed, shown once, expire after 90 days, and are listed by opaque ids.
+ * Tokens are hashed, shown once, expire after 7 days to 1 year (the creator's choice), and are listed by
+ * opaque ids. Each token is labelled with its use (API, MCP or CLI) through a `use:*` ability.
  */
 class IntegrationsController extends Controller
 {
@@ -23,6 +24,10 @@ class IntegrationsController extends Controller
     public const SCOPE_WRITE = 'comments:write';
 
     public const MAX_TOKENS = 20;
+
+    public const USES = ['api', 'mcp', 'cli'];
+
+    public const EXPIRY_DAYS = [7, 30, 60, 90, 180, 365];
 
     public function edit(Request $request): Response
     {
@@ -35,6 +40,7 @@ class IntegrationsController extends Controller
                     'id' => BrowserExtensionController::publicId($token),
                     'label' => self::labelOf($token),
                     'canWrite' => $token->can(self::SCOPE_WRITE),
+                    'use' => self::useOf($token),
                     'createdAt' => $token->created_at?->toISOString(),
                     'lastUsedAt' => $token->last_used_at?->toISOString(),
                     'expiresAt' => $token->expires_at?->toISOString(),
@@ -50,12 +56,16 @@ class IntegrationsController extends Controller
         $validated = $request->validate([
             'label' => ['required', 'string', 'max:60'],
             'write' => ['boolean'],
+            'use' => ['sometimes', 'string', 'in:'.implode(',', self::USES)],
+            'expires_in_days' => ['sometimes', 'integer', 'in:'.implode(',', self::EXPIRY_DAYS)],
         ]);
         abort_if($request->user()->tokens()->where('name', 'like', self::TOKEN_NAME.'%')->count() >= self::MAX_TOKENS, 422, 'Revoke an old token first.');
 
         $scopes = $request->boolean('write') ? [self::SCOPE_READ, self::SCOPE_WRITE] : [self::SCOPE_READ];
+        $scopes[] = 'use:'.($validated['use'] ?? 'api');
+        $days = (int) ($validated['expires_in_days'] ?? 90);
         // The label is kept in the token name after a fixed prefix, so the prefix identifies the kind.
-        $token = $request->user()->createToken(self::TOKEN_NAME.':'.trim($validated['label']), $scopes, now()->addDays(90));
+        $token = $request->user()->createToken(self::TOKEN_NAME.':'.trim($validated['label']), $scopes, now()->addDays($days));
 
         return response()->json(['token' => $token->plainTextToken, 'id' => BrowserExtensionController::publicId($token->accessToken)], 201);
     }
@@ -75,6 +85,18 @@ class IntegrationsController extends Controller
     public static function isPersonalToken(PersonalAccessToken $token): bool
     {
         return $token->name === self::TOKEN_NAME || str_starts_with($token->name, self::TOKEN_NAME.':');
+    }
+
+    /** What the token was made for; tokens from before this choice existed count as API tokens. */
+    private static function useOf(PersonalAccessToken $token): string
+    {
+        foreach (self::USES as $use) {
+            if (in_array('use:'.$use, $token->abilities ?? [], true)) {
+                return $use;
+            }
+        }
+
+        return 'api';
     }
 
     private static function labelOf(PersonalAccessToken $token): string
