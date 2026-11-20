@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const TYPE_LABELS: Record<string, string> = { all: 'All types', website: 'Websites', image: 'Images', pdf: 'PDFs' };
+const TYPE_LABELS: Record<string, string> = { all: 'All types', website: 'Websites', image: 'Images', pdf: 'PDFs', email: 'Emails' };
 const CREATED_LABELS: Record<string, string> = { any: 'Created any time', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days' };
 
 export default function Dashboard() {
@@ -241,9 +241,15 @@ export default function Dashboard() {
                                     <ImageIcon className="size-4 text-[#6f6964]" />
                                     PDF / Images
                                 </DropdownMenuItem>
-                                <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                <DropdownMenuItem
+                                    onClick={() => {
+                                        setNewCanvasKind('file');
+                                        setIsNewCanvasOpen(true);
+                                    }}
+                                    className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                >
                                     <Mail className="size-4 text-[#6f6964]" />
-                                    Email
+                                    Email (.eml)
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                     disabled

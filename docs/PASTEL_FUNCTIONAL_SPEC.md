@@ -25,7 +25,7 @@
 | **Images:** PNG, JPG, animated GIF. One canvas can hold **several images**, which can be added, reordered or replaced; replacing an image keeps its pins. | ✅ Added 2026-11-20 (ADR-009): up to 50 images per canvas, add/rename/reorder/replace/delete, and replacing keeps pins. A new version copies the image list. Images with comments can't be deleted. |
 | **PDF:** "Update PDF" swaps the file and keeps comments on pages that still exist. | 🟡 A new version holds the new file; comments stay on the old version. |
 | **Video** (MP4/MOV/WEBM, processed after upload). Clicking pauses the video and pins the comment at that **timestamp**; selecting a comment seeks to it. Player has speed, loop, quality and volume, plus keyboard shortcuts (space, arrows, F, M, loop). | ❌ |
-| **Email:** forward to a personal address, upload `.eml`, or send a new version to a per-canvas address. Header fields (subject, preview text, from, to) can be commented on. | ❌ |
+| **Email:** forward to a personal address, upload `.eml`, or send a new version to a per-canvas address. Header fields (subject, preview text, from, to) can be commented on. | 🟡 Added 2026-11-20 (ADR-010): `.eml` upload and new versions, rendered sanitized in a sandbox without scripts, with remote images blocked for privacy. The header shows subject, sender and date (recipients are never shown). No inbound addresses. |
 | **HTML / static site** uploaded by an AI agent (single file, folder or zip) via CLI or MCP. Redeploying updates the same canvas and keeps the link. | ❌ |
 | Change a canvas URL (e.g. staging → production); comments follow when only the domain changes. | ✅ |
 | Canvases open in a new browser tab from the dashboard. | ➖ Design choice (CanvasCue opens in the same tab). |
@@ -191,7 +191,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
    - Serve the files from an isolated origin, like the review proxy, with strict CSP and no app cookies.
    - Size and file-count limits.
    - Needs a security review.
-4. **Email canvases:** start with `.eml` upload, rendered sanitised in a sandboxed frame. Inbound email needs mail infrastructure, so it comes later.
+4. **Email canvases:** start with `.eml` upload, rendered sanitised in a sandboxed frame. Inbound email needs mail infrastructure, so it comes later. ✅ `.eml` upload done 2026-11-20 (ADR-010).
 5. **Quick create:** an `/on/<url>` route for members, plus a bookmarklet. ✅ Done 2026-11-20.
 
 **Not planned:**

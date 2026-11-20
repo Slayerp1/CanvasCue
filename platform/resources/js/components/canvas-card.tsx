@@ -21,6 +21,7 @@ import {
     FolderInput,
     Globe,
     LoaderCircle,
+    Mail,
     MessageSquare,
     Monitor,
     MoreHorizontal,
@@ -257,6 +258,11 @@ export function CanvasCard({
                                 <span className="text-[12px] font-medium text-slate-600 select-none">Reviewed with the browser extension</span>
                                 <span className="text-[11px] text-slate-500 select-none">{canvasDomain(canvas)}</span>
                             </div>
+                        ) : canvas.canvasType === 'email' ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <Mail className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">Email</span>
+                            </div>
                         ) : canvas.canvasType === 'pdf' ? (
                             <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-slate-500">
                                 <FileText className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
@@ -429,7 +435,9 @@ export function CanvasCard({
                     <div className="flex items-center text-left">
                         <div className="flex items-center text-sm text-[#6f6964]">
                             <span>{date}</span>
-                            &nbsp;·&nbsp;Website&nbsp;·&nbsp;
+                            &nbsp;·&nbsp;
+                            {({ image: 'Image', pdf: 'PDF', email: 'Email' } as Record<string, string>)[canvas.canvasType ?? ''] ?? 'Website'}
+                            &nbsp;·&nbsp;
                             <TooltipProvider>
                                 <Tooltip>
                                     <TooltipTrigger asChild>

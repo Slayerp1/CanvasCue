@@ -2,6 +2,8 @@
 
 namespace App\Domain\Canvases\Services;
 
+use App\Domain\Canvases\Email\EmailRenderer;
+use App\Models\Asset;
 use App\Models\Canvas;
 use App\Models\CanvasImage;
 use App\Models\CanvasVersion;
@@ -33,6 +35,23 @@ class CanvasAssetResponse
         }
         abort_if(! $canvas->isAssetCanvas() || $asset === null || ! Storage::disk($asset->disk)->exists($asset->path), 404);
         abort_unless(array_key_exists((string) $asset->mime_type, Canvas::ASSET_MIME_TYPES), 404);
+
+        // Email canvases (ADR-010): the sanitized rendering, unless the original .eml is being downloaded.
+        if ($canvas->type === Canvas::TYPE_EMAIL && ! $download) {
+            $document = app(EmailRenderer::class)->render($asset)['document'];
+
+            return new StreamedResponse(function () use ($document): void {
+                echo $document;
+            }, 200, [
+                'Content-Type' => 'text/html; charset=UTF-8',
+                'X-Content-Type-Options' => 'nosniff',
+                // No scripts and no network at all; allow-same-origin only lets the review page measure the height.
+                'Content-Security-Policy' => "default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-same-origin allow-popups allow-popups-to-escape-sandbox",
+                'Cache-Control' => 'private, max-age=3600',
+                'Referrer-Policy' => 'no-referrer',
+                'Cross-Origin-Resource-Policy' => 'same-origin',
+            ]);
+        }
 
         return Storage::disk($asset->disk)->response(
             $asset->path,
@@ -91,7 +110,21 @@ class CanvasAssetResponse
             // Only the current file's page 1 may become the dashboard thumbnail.
             'hasThumbnail' => $canvas->thumbnail_asset_id !== null || ! $isCurrent,
             'images' => $canvas->type === Canvas::TYPE_IMAGE ? $this->images($canvas, $url, $version, $downloadable) : [],
+            'email' => $canvas->type === Canvas::TYPE_EMAIL && $asset !== null ? $this->email($asset) : null,
         ];
+    }
+
+    /**
+     * Header details shown above an email canvas. Only the sender, never recipients (ADR-010).
+     *
+     * @return array{subject: string, fromName: ?string, fromAddress: ?string, date: ?string, blockedImages: int, plainText: bool, width: int}
+     */
+    private function email(Asset $asset): array
+    {
+        $rendered = app(EmailRenderer::class)->render($asset);
+        unset($rendered['document']);
+
+        return [...$rendered, 'width' => EmailRenderer::WIDTH];
     }
 
     /**

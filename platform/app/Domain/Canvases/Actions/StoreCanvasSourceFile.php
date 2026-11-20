@@ -2,6 +2,7 @@
 
 namespace App\Domain\Canvases\Actions;
 
+use App\Domain\Canvases\Email\EmlParser;
 use App\Models\Asset;
 use App\Models\Canvas;
 use App\Models\User;
@@ -18,7 +19,9 @@ class StoreCanvasSourceFile
 {
     public const DISK = 'local';
 
-    private const EXTENSIONS = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp', 'application/pdf' => 'pdf'];
+    private const EXTENSIONS = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp', 'application/pdf' => 'pdf', 'message/rfc822' => 'eml'];
+
+    public function __construct(private readonly EmlParser $emlParser) {}
 
     /**
      * @return array{asset: Asset, type: string}
@@ -26,12 +29,20 @@ class StoreCanvasSourceFile
     public function handle(int $workspaceId, ?User $uploader, UploadedFile $file, ?string $requiredType = null): array
     {
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($file->getRealPath());
+        // Saved emails often sniff as plain text; they count as email only if the content reads as one.
+        if ($mime === 'message/rfc822' || (in_array($mime, ['text/plain', 'application/octet-stream'], true) && strtolower($file->getClientOriginalExtension()) === 'eml')) {
+            $mime = $this->emlParser->looksLikeEmail((string) file_get_contents($file->getRealPath(), false, null, 0, 65536)) ? 'message/rfc822' : $mime;
+        }
         $type = Canvas::ASSET_MIME_TYPES[$mime] ?? null;
         if ($type === null) {
-            throw ValidationException::withMessages(['file' => 'Upload a PNG, JPEG, GIF or WebP image, or a PDF.']);
+            throw ValidationException::withMessages(['file' => 'Upload a PNG, JPEG, GIF or WebP image, a PDF, or a saved email (.eml).']);
         }
         if ($requiredType !== null && $type !== $requiredType) {
-            throw ValidationException::withMessages(['file' => $requiredType === Canvas::TYPE_PDF ? 'This canvas needs a PDF.' : 'This canvas needs an image.']);
+            throw ValidationException::withMessages(['file' => match ($requiredType) {
+                Canvas::TYPE_PDF => 'This canvas needs a PDF.',
+                Canvas::TYPE_EMAIL => 'This canvas needs a saved email (.eml).',
+                default => 'This canvas needs an image.',
+            }]);
         }
 
         $metadata = [];

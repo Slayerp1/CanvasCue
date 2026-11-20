@@ -5,6 +5,7 @@ namespace App\Domain\Canvases\Actions;
 use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Analytics\Actions\RecordProductAnalyticsEvent;
 use App\Domain\Analytics\Enums\ProductAnalyticsEventName;
+use App\Domain\Canvases\Email\EmailRenderer;
 use App\Domain\Canvases\Services\QuotaService;
 use App\Models\Canvas;
 use App\Models\Project;
@@ -27,6 +28,7 @@ class CreateAssetCanvas
         private readonly RecordActivity $recordActivity,
         private readonly RecordProductAnalyticsEvent $recordAnalytics,
         private readonly ManageCanvasImages $images,
+        private readonly EmailRenderer $emailRenderer,
     ) {}
 
     /**
@@ -35,7 +37,9 @@ class CreateAssetCanvas
     public function handle(Workspace $workspace, User $creator, UploadedFile $file, ?string $title = null, ?Project $project = null, array $moreImages = []): Canvas
     {
         ['asset' => $asset, 'type' => $type] = $this->storeSourceFile->handle($workspace->id, $creator, $file);
-        $canvasTitle = $title ?: (pathinfo((string) $asset->original_name, PATHINFO_FILENAME) ?: Str::upper($type));
+        // Emails are named after their subject.
+        $subject = $type === Canvas::TYPE_EMAIL ? $this->emailRenderer->render($asset)['subject'] : '';
+        $canvasTitle = $title ?: ($subject !== '' ? $subject : (pathinfo((string) $asset->original_name, PATHINFO_FILENAME) ?: Str::upper($type)));
 
         try {
             $canvas = DB::transaction(function () use ($workspace, $creator, $project, $type, $asset, $canvasTitle): Canvas {

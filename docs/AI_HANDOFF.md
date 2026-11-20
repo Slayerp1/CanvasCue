@@ -6,6 +6,22 @@
 
 ## Outcome
 
+**2026-11-20: Batch F item 4, email canvases (ADR-010, accepted).**
+- **Type `email`:** the `.eml` is the source asset (`message/rfc822`). `StoreCanvasSourceFile` sniffs content with `EmlParser::looksLikeEmail`, because `.eml` often sniffs as text/plain. The title comes from the subject. New versions take a new `.eml`.
+- **`App\Domain\Canvases\Email`:**
+  - `EmlParser`: own MIME reader covering nested multipart, base64/QP, charsets and RFC 2047 headers. It returns only subject, sender name/address, date, the HTML or text body and inline cid images. Never To/Cc/Bcc.
+  - `EmailHtmlSanitizer`: DOM allow-list. It drops script/iframe/form/svg/meta/base and the like, `on*` attributes, `javascript:`/`data:` links and URL attributes. In CSS it decodes escapes first, then removes `url()`, `image-set()`, `@import`, `@font-face`, `expression` and `behavior`. Remote `<img>` get `data-blocked`; `cid:` images become `data:` URIs.
+  - `EmailRenderer`: builds a fixed 760 px document, cached per checksum (`VERSION` constant).
+- **Serving:** `CanvasAssetResponse` serves the rendered HTML for email canvases unless `download=1`, which returns the raw `.eml`.
+  - CSP: `default-src 'none'; img-src data:; …; sandbox allow-same-origin allow-popups…`, with no scripts allowed.
+  - The payload `asset.email` gives subject, fromName, fromAddress, date, blockedImages, plainText and width.
+- **UI:**
+  - `EmailPage` in `asset-review-surface.tsx`: a header card and an iframe with `sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"`. The height is measured on load, and a click layer appears in Comment mode. Pins use path `/`.
+  - Dashboard: Email menu item enabled, an Emails filter and an envelope card.
+- **Fixed:** canvas cards always said "Website"; they now show Image, PDF or Email.
+- **Tests:** `EmailCanvasTest` (8), including a sanitizer battery of attack vectors. Full server suite 577 passed; review and parity browser suites 32 passed, 3 skipped.
+- **Not built:** inbound email addresses (needs mail infrastructure); commenting on individual header fields.
+
 **2026-11-20: Batch F item 5, quick create.**
 - **`QuickCreateController`:**
   - `GET /on?url=…` and `GET /on/{target}` only render `canvases/quick-create`. They never create anything, so a link on another site can't make canvases.

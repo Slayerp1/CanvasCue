@@ -22,6 +22,9 @@ class Canvas extends Model
 
     public const TYPE_PDF = 'pdf';
 
+    /** A saved email (.eml), rendered sanitized (ADR-010). */
+    public const TYPE_EMAIL = 'email';
+
     /** Uploaded-file canvas types, keyed by the sniffed MIME type of the upload. */
     public const ASSET_MIME_TYPES = [
         'image/png' => self::TYPE_IMAGE,
@@ -29,6 +32,7 @@ class Canvas extends Model
         'image/gif' => self::TYPE_IMAGE,
         'image/webp' => self::TYPE_IMAGE,
         'application/pdf' => self::TYPE_PDF,
+        'message/rfc822' => self::TYPE_EMAIL,
     ];
 
     public const ASSET_MAX_KILOBYTES = 25600;
@@ -194,7 +198,7 @@ class Canvas extends Model
 
     public function isAssetCanvas(): bool
     {
-        return in_array($this->type, [self::TYPE_IMAGE, self::TYPE_PDF], true);
+        return in_array($this->type, [self::TYPE_IMAGE, self::TYPE_PDF, self::TYPE_EMAIL], true);
     }
 
     /** Dashboard thumbnail URL: public renderer thumbnails directly, private assets via the authorized route. */

@@ -60,7 +60,13 @@ export function AssetReviewSurface(props: AssetReviewSurfaceProps) {
 
     return (
         <div ref={rootRef} data-testid="asset-surface" className="absolute inset-0 overflow-auto bg-[#f4f3f1]">
-            {asset.kind === 'pdf' ? <PdfPages {...props} rootRef={rootRef} rootWidth={rootWidth} /> : <ImagePage {...props} rootRef={rootRef} />}
+            {asset.kind === 'pdf' ? (
+                <PdfPages {...props} rootRef={rootRef} rootWidth={rootWidth} />
+            ) : asset.kind === 'email' ? (
+                <EmailPage {...props} rootRef={rootRef} />
+            ) : (
+                <ImagePage {...props} rootRef={rootRef} />
+            )}
         </div>
     );
 }
@@ -134,6 +140,82 @@ function SingleImage(props: InnerProps & { image: CanvasImageSource }) {
             {status === 'loading' && <Notice>Loading image…</Notice>}
             {status === 'error' && <Notice error>This image could not be loaded. Try reloading the page.</Notice>}
         </>
+    );
+}
+
+/**
+ * An email canvas (ADR-010). The sanitized message is framed in a sandbox with no scripts, at a fixed
+ * width; same-origin access is only used to read its height. Pins sit on a layer over the frame.
+ */
+function EmailPage(props: InnerProps) {
+    const { asset, title, mode, canComment } = props;
+    const email = asset.email;
+    const width = email?.width ?? 760;
+    const frameRef = useRef<HTMLIFrameElement>(null);
+    const [height, setHeight] = useState<number | null>(null);
+    const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+    const subject = email?.subject || title;
+
+    function measure() {
+        try {
+            const doc = frameRef.current?.contentDocument;
+            const measured = doc ? Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight ?? 0) : 0;
+            setHeight(Math.max(240, measured || 1200));
+            setStatus('ready');
+        } catch {
+            setHeight(1200);
+            setStatus('ready');
+        }
+    }
+
+    return (
+        <div className="flex min-h-full flex-col items-center gap-3 p-6">
+            <header
+                className="w-full rounded-lg border border-[#e7e4e0] bg-white px-4 py-3 text-[13px]"
+                style={{ maxWidth: width }}
+                data-testid="email-header"
+            >
+                <p className="text-[15px] font-semibold text-[#111]">{subject || '(No subject)'}</p>
+                <p className="mt-0.5 text-[#4b4642]">
+                    {email?.fromName ?? email?.fromAddress ?? 'Unknown sender'}
+                    {email?.fromName && email?.fromAddress && <span className="text-[#8a847e]"> &lt;{email.fromAddress}&gt;</span>}
+                    {email?.date && <span className="text-[#8a847e]"> · {new Date(email.date).toLocaleString()}</span>}
+                </p>
+                {(email?.blockedImages ?? 0) > 0 && (
+                    <p className="mt-1.5 text-[12px] text-[#6b6661]" role="note">
+                        {email!.blockedImages} remote {email!.blockedImages === 1 ? 'image is' : 'images are'} not loaded, so opening this email never
+                        contacts the sender's servers.
+                    </p>
+                )}
+                {email?.plainText && (
+                    <p className="mt-1.5 text-[12px] text-[#6b6661]">This email has no HTML version, so it is shown as plain text.</p>
+                )}
+            </header>
+            <AnnotatedPage
+                {...props}
+                path={IMAGE_PAGE_PATH}
+                pageTitle={subject}
+                size={height ? { width, height } : null}
+                ready={status === 'ready'}
+                style={{ width, maxWidth: 'none' }}
+            >
+                <iframe
+                    ref={frameRef}
+                    src={asset.url}
+                    title={`Email: ${subject}`}
+                    // No allow-scripts: nothing in the email can run. allow-same-origin lets this page read the height.
+                    sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                    referrerPolicy="no-referrer"
+                    onLoad={measure}
+                    onError={() => setStatus('error')}
+                    style={{ width, height: height ?? 600, border: 0, display: 'block' }}
+                />
+                {/* While commenting, clicks land on this layer (not on links inside the email). */}
+                {mode === 'comment' && canComment && <div className="absolute inset-0" aria-hidden="true" data-testid="email-comment-layer" />}
+            </AnnotatedPage>
+            {status === 'loading' && <Notice>Loading email…</Notice>}
+            {status === 'error' && <Notice error>This email could not be shown. Try reloading the page.</Notice>}
+        </div>
     );
 }
 

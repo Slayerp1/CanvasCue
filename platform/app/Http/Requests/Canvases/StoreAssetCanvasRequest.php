@@ -21,7 +21,8 @@ class StoreAssetCanvasRequest extends StoreCanvasRequest
                 'required',
                 'file',
                 'max:'.Canvas::ASSET_MAX_KILOBYTES,
-                'mimetypes:'.implode(',', array_keys(Canvas::ASSET_MIME_TYPES)),
+                // Saved emails may sniff as text/plain or octet-stream; the content check happens on store.
+                'mimetypes:'.implode(',', [...array_keys(Canvas::ASSET_MIME_TYPES), 'text/plain', 'application/octet-stream']),
             ],
             // Further images for a multi-image canvas (ADR-009); only when the main file is an image.
             'more_images' => ['nullable', 'array', 'max:'.(CanvasImage::MAX_PER_UPLOAD - 1)],
@@ -37,7 +38,7 @@ class StoreAssetCanvasRequest extends StoreCanvasRequest
     public function messages(): array
     {
         return [
-            'file.mimetypes' => 'Upload a PNG, JPEG, GIF or WebP image, or a PDF.',
+            'file.mimetypes' => 'Upload a PNG, JPEG, GIF or WebP image, a PDF, or a saved email (.eml).',
             'file.max' => 'Files can be up to 25 MB.',
             'more_images.*.mimetypes' => 'Add PNG, JPEG, GIF or WebP images only.',
             'more_images.*.max' => 'Images can be up to 25 MB each.',

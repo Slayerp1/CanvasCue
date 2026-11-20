@@ -181,7 +181,7 @@ export interface CanvasDetail {
 }
 
 export interface CanvasAssetSource {
-    kind: 'image' | 'pdf';
+    kind: 'image' | 'pdf' | 'email';
     url: string;
     name: string | null;
     width: number | null;
@@ -191,6 +191,21 @@ export interface CanvasAssetSource {
     downloadUrl?: string | null;
     /** Image canvases: every image of the shown version, in order (ADR-009). */
     images?: CanvasImageSource[];
+    /** Email canvases (ADR-010): header details; recipients are never included. */
+    email?: CanvasEmailDetails | null;
+}
+
+export interface CanvasEmailDetails {
+    subject: string;
+    fromName: string | null;
+    fromAddress: string | null;
+    date: string | null;
+    /** Remote images left out for privacy. */
+    blockedImages: number;
+    /** The email had no HTML part and is shown as plain text. */
+    plainText: boolean;
+    /** Layout width the message is rendered at; pins are relative to it. */
+    width: number;
 }
 
 export interface CanvasImageSource {

@@ -1631,9 +1631,14 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
 
                     {isGuest && assetSource?.downloadUrl && (
                         <Button variant="ghost" size="icon" asChild className="hidden h-9 w-9 text-[#64748b] sm:inline-flex">
-                            <a href={assetSource.downloadUrl} title={`Download original ${assetSource.kind === 'pdf' ? 'PDF' : 'image'}`}>
+                            <a
+                                href={assetSource.downloadUrl}
+                                title={`Download original ${assetSource.kind === 'pdf' ? 'PDF' : assetSource.kind === 'email' ? 'email' : 'image'}`}
+                            >
                                 <Download className="size-5" />
-                                <span className="sr-only">Download original {assetSource.kind === 'pdf' ? 'PDF' : 'image'}</span>
+                                <span className="sr-only">
+                                    Download original {assetSource.kind === 'pdf' ? 'PDF' : assetSource.kind === 'email' ? 'email' : 'image'}
+                                </span>
                             </a>
                         </Button>
                     )}
@@ -1650,7 +1655,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                 {assetSource?.downloadUrl && (
                                     <DropdownMenuItem asChild>
                                         <a href={assetSource.downloadUrl} className="w-full cursor-pointer">
-                                            Download original {assetSource.kind === 'pdf' ? 'PDF' : 'image'}
+                                            Download original {assetSource.kind === 'pdf' ? 'PDF' : assetSource.kind === 'email' ? 'email' : 'image'}
                                         </a>
                                     </DropdownMenuItem>
                                 )}

@@ -25,7 +25,7 @@ export function NewVersionDialog({
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const kind = asset?.kind === 'pdf' ? 'PDF' : 'image';
+    const kind = asset?.kind === 'pdf' ? 'PDF' : asset?.kind === 'email' ? 'email (.eml)' : 'image';
 
     function close(next: boolean) {
         if (!next) {
@@ -81,7 +81,13 @@ export function NewVersionDialog({
                             Replacement {kind} <span className="font-normal text-[#8a847e]">(optional; keeps the current file if empty)</span>
                             <input
                                 type="file"
-                                accept={asset.kind === 'pdf' ? 'application/pdf' : 'image/png,image/jpeg,image/gif,image/webp'}
+                                accept={
+                                    asset.kind === 'pdf'
+                                        ? 'application/pdf'
+                                        : asset.kind === 'email'
+                                          ? '.eml,message/rfc822'
+                                          : 'image/png,image/jpeg,image/gif,image/webp'
+                                }
                                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                                 className="text-[13px] font-normal"
                             />
