@@ -9,6 +9,8 @@ export interface MockCanvas {
     changeRequestsCount?: number;
     approvalCount?: number;
     thumbnailUrl?: string;
+    /** The automatic website screenshot failed (site blocked it, or it stayed blank). */
+    previewFailed?: boolean;
     normalizedUrl?: string;
     canvasType?: string;
     extensionOnly?: boolean;

@@ -102,7 +102,7 @@ class DashboardController extends Controller
             // Full rows: the type, privacy and owner columns feed the card and the permission checks.
             ->with(['canvases' => fn ($query) => $this->applyRefineFilters($this->applyCanvasFilter($query->visibleTo($user), $canvasFilter), $refine)
                 ->withCount('versions')
-                ->with(['thumbnailAsset', 'invitations', 'creator:id,public_id,name'])
+                ->with(['thumbnailAsset', 'latestThumbnailJob', 'invitations', 'creator:id,public_id,name'])
                 ->latest(),
                 // Project members are users already (project_members pivot).
                 'members:id,public_id,name',
@@ -139,6 +139,7 @@ class DashboardController extends Controller
                         'title' => $canvas->title,
                         'normalizedUrl' => $canvas->normalized_url,
                         'thumbnailUrl' => $canvas->thumbnailUrl(),
+                        'previewFailed' => $canvas->previewFailed(),
                         'canvasType' => $canvas->type,
                         'extensionOnly' => $canvas->isExtensionOnly(),
                         'status' => $canvas->status,
@@ -188,7 +189,7 @@ class DashboardController extends Controller
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
             ->tap(fn ($q) => $this->applyRefineFilters($q, $refine))
             ->withCount(['versions', 'commentThreads'])
-            ->with(['thumbnailAsset', 'invitations', 'creator:id,public_id,name'])
+            ->with(['thumbnailAsset', 'latestThumbnailJob', 'invitations', 'creator:id,public_id,name'])
             ->latest()
             ->limit(10)
             ->get()
@@ -201,6 +202,7 @@ class DashboardController extends Controller
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
                     'thumbnailUrl' => $canvas->thumbnailUrl(),
+                    'previewFailed' => $canvas->previewFailed(),
                     'canvasType' => $canvas->type,
                     'extensionOnly' => $canvas->isExtensionOnly(),
                     'status' => $canvas->status,

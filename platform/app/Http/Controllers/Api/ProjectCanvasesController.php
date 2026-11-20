@@ -20,18 +20,15 @@ class ProjectCanvasesController extends Controller
         $canvases = $project->canvases()
             ->visibleTo($user)
             ->withCount(['versions', 'commentThreads'])
-            ->with('thumbnailAsset')
+            ->with(['thumbnailAsset', 'latestThumbnailJob'])
             ->latest()
-            ->get([
-                'id', 'public_id', 'project_id', 'title', 'normalized_url', 'status',
-                'archived_at', 'created_at', 'thumbnail_asset_id', 'guest_access_mode',
-                'guest_commenting_enabled', 'feedback_deadline_at',
-            ])
+            ->get()
             ->map(fn (Canvas $canvas) => [
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
                 'normalizedUrl' => $canvas->normalized_url,
                 'thumbnailUrl' => $canvas->thumbnailUrl(),
+                'previewFailed' => $canvas->previewFailed(),
                 'canvasType' => $canvas->type,
                 'extensionOnly' => $canvas->isExtensionOnly(),
                 'status' => $canvas->status,

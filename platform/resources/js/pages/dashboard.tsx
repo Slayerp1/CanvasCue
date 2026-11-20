@@ -178,7 +178,9 @@ export default function Dashboard() {
     useEffect(() => {
         const recentlyCreated = (canvas: { createdAt?: string | null }) =>
             Boolean(canvas.createdAt) && Date.now() - new Date(canvas.createdAt as string).getTime() < 10 * 60_000;
-        const waiting = allCanvases.some((canvas) => !canvas.thumbnailUrl && recentlyCreated(canvas));
+        const waiting = allCanvases.some(
+            (canvas) => !canvas.thumbnailUrl && !(canvas as { previewFailed?: boolean }).previewFailed && recentlyCreated(canvas),
+        );
         if (!waiting || thumbnailPolls.current >= 45) return;
 
         const timer = setTimeout(() => {

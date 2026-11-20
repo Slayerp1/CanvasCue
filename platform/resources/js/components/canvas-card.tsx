@@ -278,7 +278,16 @@ export function CanvasCard({
                             <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
                                 <Globe className="mb-1 size-7 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
                                 <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">{canvasDomain(canvas)}</span>
-                                <span className="text-[11px] text-slate-500 select-none">Preview on its way</span>
+                                <span
+                                    className="text-[11px] text-slate-500 select-none"
+                                    title={
+                                        canvas.previewFailed
+                                            ? 'The site blocked the automatic screenshot or showed a blank page. You can still open and review it.'
+                                            : undefined
+                                    }
+                                >
+                                    {canvas.previewFailed ? 'Preview unavailable' : 'Preview on its way'}
+                                </span>
                             </div>
                         )}
                     </div>

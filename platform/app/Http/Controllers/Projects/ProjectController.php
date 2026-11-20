@@ -52,9 +52,10 @@ class ProjectController extends Controller
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
             ->withCount(['versions', 'commentThreads'])
-            ->with(['thumbnailAsset', 'invitations'])
+            ->with(['thumbnailAsset', 'latestThumbnailJob', 'invitations'])
             ->latest()
-            ->get(['id', 'public_id', 'project_id', 'title', 'normalized_url', 'status', 'archived_at', 'created_at', 'thumbnail_asset_id', 'guest_access_mode', 'guest_commenting_enabled', 'feedback_deadline_at'])
+            // Full rows: type, privacy and owner columns feed the card and the permission checks.
+            ->get()
             ->map(function (Canvas $canvas) use ($user): array {
                 $viewers = [];
 
@@ -63,6 +64,7 @@ class ProjectController extends Controller
                     'title' => $canvas->title,
                     'normalizedUrl' => $canvas->normalized_url,
                     'thumbnailUrl' => $canvas->thumbnailUrl(),
+                    'previewFailed' => $canvas->previewFailed(),
                     'canvasType' => $canvas->type,
                     'extensionOnly' => $canvas->isExtensionOnly(),
                     'status' => $canvas->status,

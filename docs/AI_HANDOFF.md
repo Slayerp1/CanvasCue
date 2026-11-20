@@ -6,6 +6,18 @@
 
 ## Outcome
 
+**2026-11-20: Website previews fixed.**
+- **Renderer** (`services/renderer`):
+  - It no longer screenshots 1.5 s after the HTML arrives. It now waits for load (≤10 s), a quiet network (≤4 s) and web fonts, uses `reducedMotion: 'reduce'`, and identifies as normal desktop Chrome rather than "HeadlessChrome" (medium.com used to get HTTP 403).
+  - New `capture.ts` (`looksBlank`, `desktopUserAgent`, with vitest): a screenshot that is a flat colour is retried up to 4 times. A page that stays blank fails as `BLANK_PAGE` (not retryable), so no white thumbnail is saved.
+  - The browser context is now always closed, including on failures.
+- **Server:**
+  - `Canvas::latestThumbnailJob()` uses `ofMany` with the type filter inside the subquery, so comment-screenshot jobs can't hide it.
+  - `previewFailed()` feeds a `previewFailed` flag into the dashboard, project page and project API payloads. Cards say "Preview unavailable" instead of "Preview on its way", and the dashboard stops polling for them.
+- **Fixed:** the project page and the project-canvases API loaded canvases with a reduced column list (same bug as the dashboard had), so they now load full rows.
+- **Local data:** fresh captures for staging.screenroot.com (it was a blank white image), medium.com (blocked before) and one salakhov-design.ru canvas that never had a preview. All succeeded.
+- **Tests:** `PreviewStatusTest` (3), renderer vitest 14. Full server suite 596 passed.
+
 **2026-11-20: Storage clean-up job.**
 - `App\Domain\Storage\PruneOrphanedStorage` plus `canvascue:prune-storage {--dry-run} {--grace-hours=24}`, scheduled daily at 03:30. See `docs/STORAGE_CLEANUP.md`.
 - **What it removes:**

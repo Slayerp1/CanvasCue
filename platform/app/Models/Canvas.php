@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -123,6 +124,21 @@ class Canvas extends Model
     public function renderJobs(): HasMany
     {
         return $this->hasMany(RenderJob::class)->where('type', RenderJob::TYPE_THUMBNAIL);
+    }
+
+    /** The most recent website thumbnail job, to tell "preview coming" from "preview failed". */
+    public function latestThumbnailJob(): HasOne
+    {
+        // The type filter sits inside the "latest" subquery, so comment-screenshot jobs never hide it.
+        return $this->hasOne(RenderJob::class)->ofMany(['id' => 'max'], fn ($query) => $query->where('render_jobs.type', RenderJob::TYPE_THUMBNAIL));
+    }
+
+    /** True when a website has no preview and its last capture attempt failed. */
+    public function previewFailed(): bool
+    {
+        return $this->thumbnail_asset_id === null
+            && $this->type === self::TYPE_WEBSITE
+            && $this->latestThumbnailJob?->status === RenderJob::STATUS_FAILED;
     }
 
     /** @return HasMany<CanvasVersion, Canvas> */
