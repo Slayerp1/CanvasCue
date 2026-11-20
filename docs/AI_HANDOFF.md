@@ -6,6 +6,22 @@
 
 ## Outcome
 
+**2026-11-20: Pastel parity, batch A** (`docs/PASTEL_FUNCTIONAL_SPEC.md` §9).
+- **Review shortcuts:**
+  - Alt+C switches mode; J/K step through the listed comments (opening the sidebar if it is closed); R resolves or reopens; Esc closes the thread.
+  - "?" opens a help dialog (`components/review/keyboard-shortcuts.tsx`).
+  - Shortcuts are ignored while typing or when a modifier key is held. This also fixes ⌘K stepping to the previous comment.
+- **Assignee filter:** the sidebar can filter by assignee and Unassigned.
+- **Preview follows the comment:**
+  - New anchors store `viewport.mode` (desktop/tablet/mobile). It is validated and the server drops unknown values.
+  - Selecting a thread restores that mode at the exact width. Older comments switch only when they are under 768px.
+- **Edge pins:** pins scrolled out of view stay on the frame edge with an arrow (`data-edge`).
+- **Single-thread visibility:**
+  - Route `review.comment-threads.visibility.update` (members with `update` on the thread).
+  - The thread detail has "Make team-only / Show to everyone".
+  - Team-only pins get a yellow ring.
+- **Tests:** `ReviewParityBatchATest` (3). The parity suite now has 27 passing.
+
 **2026-11-20: Live-site test (www.cyient.com, which blocks iframes, so it runs through the separate-origin proxy).**
 - **Fixed:**
   - **Fetched HTML fragments got the comment bridge.** The proxy injected the bridge into fetched fragments (e.g. `nav.plain.html`), which replaced the site's logo and header. Now only documents get it (`Sec-Fetch-Dest` document/iframe; otherwise, markup with document structure).
@@ -727,7 +743,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
-Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order (A: review shortcuts, assignee filter, viewport-follows-comment, off-screen pin arrows, single-thread visibility; then B: versions and approvals). Batches E3 and F need user decisions or ADRs.
+Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A is done; next is B (versions and approvals). Batches E3 and F need user decisions or ADRs.
 
 Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
 

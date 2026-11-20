@@ -117,6 +117,9 @@ Route::middleware(['auth'])->group(function () {
             ->name('review.comment-threads.status.update');
         Route::post('review/comment-threads/{commentThread:public_id}/triage', [CanvasController::class, 'updateCommentThreadTriage'])
             ->name('review.comment-threads.triage.update');
+        Route::post('review/comment-threads/{commentThread:public_id}/visibility', [CanvasController::class, 'updateCommentThreadVisibility'])
+            ->middleware('throttle:60,1')
+            ->name('review.comment-threads.visibility.update');
         Route::post('canvases/{canvas:public_id}/review/fixture-iframe', [CanvasController::class, 'refreshFixtureIframeCompatibility'])
             ->name('canvases.review.fixture-iframe.refresh');
         Route::post('canvases/{canvas:public_id}/review/public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])
@@ -401,7 +404,11 @@ if (app()->environment('local', 'testing')) {
             author: $actor,
             anchor: [
                 'normalized' => ['x' => 0.25, 'y' => 0.25],
-                'viewport' => ['width' => 1440, 'height' => 900],
+                'viewport' => [
+                    'width' => max(240, min(1600, (int) $request->input('width', 1440))),
+                    'height' => 900,
+                    'mode' => in_array($request->input('mode'), ['desktop', 'tablet', 'mobile'], true) ? $request->input('mode') : null,
+                ],
                 'route' => ['path' => '/bridge-target', 'title' => 'Bridge Target Fixture'],
                 'scroll' => ['x' => 0, 'y' => 0],
             ],

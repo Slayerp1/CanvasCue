@@ -44,6 +44,8 @@ class StoreCommentThreadRequest extends FormRequest
             'anchor.viewport' => ['required', 'array'],
             'anchor.viewport.width' => ['required', 'integer', 'min:1', 'max:10000'],
             'anchor.viewport.height' => ['required', 'integer', 'min:1', 'max:10000'],
+            // Preview mode the comment was left in, so selecting it can restore that layout.
+            'anchor.viewport.mode' => ['nullable', 'string', 'in:desktop,tablet,mobile'],
             'anchor.route' => ['nullable', 'array'],
             'anchor.route.path' => ['nullable', 'string', 'max:2048'],
             'anchor.route.title' => ['nullable', 'string', 'max:255'],

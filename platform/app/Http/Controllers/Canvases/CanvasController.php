@@ -31,6 +31,7 @@ use App\Domain\Comments\Actions\ToggleCommentReaction;
 use App\Domain\Comments\Actions\UpdateComment;
 use App\Domain\Comments\Actions\UpdateCommentThreadStatus;
 use App\Domain\Comments\Actions\UpdateCommentThreadTriage;
+use App\Domain\Comments\Actions\UpdateCommentThreadVisibility;
 use App\Domain\Comments\Services\AttachmentResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreCanvasRequest;
@@ -641,6 +642,17 @@ HTML;
         }
 
         return back()->with('status', 'comment-thread-status-updated');
+    }
+
+    /** Team-only or everyone, for one thread (members who may update it; guests never reach this route). */
+    public function updateCommentThreadVisibility(Request $request, CommentThread $commentThread, UpdateCommentThreadVisibility $updateVisibility): RedirectResponse
+    {
+        Gate::authorize('update', $commentThread);
+        $data = $request->validate(['visibility' => ['required', 'string', 'in:'.CommentThread::VISIBILITY_PUBLIC.','.CommentThread::VISIBILITY_TEAM]]);
+
+        $updateVisibility->handle($commentThread, $request->user(), $data['visibility']);
+
+        return back()->with('status', 'comment-thread-visibility-updated');
     }
 
     public function updateCommentThreadTriage(

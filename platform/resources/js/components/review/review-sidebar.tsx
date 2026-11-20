@@ -66,6 +66,8 @@ const STATUS_ORDER: ReviewThreadStatus[] = ['open', 'in_progress', 'in_review', 
 export const statusFilterDefault: ReviewThreadStatus[] = ['open', 'in_progress', 'in_review'];
 
 type SortMode = 'newest' | 'oldest' | 'page';
+
+const UNASSIGNED = '__unassigned__';
 type Timeframe = 'any' | 'day' | 'week' | 'month';
 
 const TIMEFRAME_MS: Record<Exclude<Timeframe, 'any'>, number> = { day: 86_400_000, week: 7 * 86_400_000, month: 30 * 86_400_000 };
@@ -99,6 +101,13 @@ type ReviewSidebarProps = {
     /** Ask the sidebar to switch tab (e.g. the reviewer nudge opens Next steps); `nonce` re-triggers it. */
     tabRequest?: { tab: 'comments' | 'activity' | 'next'; nonce: number } | null;
 };
+
+/** Shortcuts never fire while the reviewer is typing. */
+export function isTypingTarget(target: HTMLElement | null): boolean {
+    return Boolean(
+        target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable),
+    );
+}
 
 /** POST with the page's CSRF token; read-state updates are fire-and-forget. */
 async function postJson(url: string): Promise<boolean> {
@@ -141,6 +150,8 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
     const [currentPageOnly, setCurrentPageOnly] = useState(false);
     const [authorFilter, setAuthorFilter] = useState<string[]>([]);
     const [labelFilter, setLabelFilter] = useState<string[]>([]);
+    /** Assignee public ids, plus UNASSIGNED for threads with no assignee. */
+    const [assigneeFilter, setAssigneeFilter] = useState<string[]>([]);
     const [readFilter, setReadFilter] = useState<Array<'unread' | 'read'>>([]);
     const [timeframe, setTimeframe] = useState<Timeframe>('any');
     const [mentionFilter, setMentionFilter] = useState<string[]>([]);
@@ -185,6 +196,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
             if (currentPageOnly && !isThreadOnPage(thread.anchor.route.path, currentPath)) return false;
             if (authorFilter.length > 0 && !authorFilter.includes(thread.creator.name)) return false;
             if (labelFilter.length > 0 && !thread.labels.some((label) => labelFilter.includes(label))) return false;
+            if (assigneeFilter.length > 0 && !assigneeFilter.includes(thread.assignee?.id ?? UNASSIGNED)) return false;
             if (readFilter.length === 1 && (readFilter[0] === 'unread') !== Boolean(thread.unread)) return false;
             if (timeframe !== 'any' && !withinTimeframe(thread.createdAt, timeframe)) return false;
             if (mentionFilter.length > 0 && !(thread.mentionedUserIds ?? []).some((id) => mentionFilter.includes(id))) return false;
@@ -197,15 +209,30 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         });
         const byDate = (a: ReviewThread, b: ReviewThread) => (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
         return sort === 'oldest' ? filtered.sort(byDate) : filtered.sort((a, b) => byDate(b, a));
-    }, [threads, statusFilter, currentPageOnly, currentPath, authorFilter, labelFilter, readFilter, timeframe, mentionFilter, search, sort]);
+    }, [
+        threads,
+        statusFilter,
+        currentPageOnly,
+        currentPath,
+        authorFilter,
+        labelFilter,
+        assigneeFilter,
+        readFilter,
+        timeframe,
+        mentionFilter,
+        search,
+        sort,
+    ]);
 
-    const activeFilterCount = authorFilter.length + labelFilter.length + readFilter.length + mentionFilter.length + (timeframe === 'any' ? 0 : 1);
+    const activeFilterCount =
+        authorFilter.length + labelFilter.length + assigneeFilter.length + readFilter.length + mentionFilter.length + (timeframe === 'any' ? 0 : 1);
     const activeThread = activeThreadId ? (threads.find((thread) => thread.id === activeThreadId) ?? null) : null;
     const filtersActive =
         search !== '' ||
         currentPageOnly ||
         authorFilter.length > 0 ||
         labelFilter.length > 0 ||
+        assigneeFilter.length > 0 ||
         readFilter.length > 0 ||
         timeframe !== 'any' ||
         mentionFilter.length > 0;
@@ -219,11 +246,25 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         setCurrentPageOnly(false);
         setAuthorFilter([]);
         setLabelFilter([]);
+        setAssigneeFilter([]);
         setReadFilter([]);
         setTimeframe('any');
         setMentionFilter([]);
         onStatusFilterChange(STATUS_ORDER);
     }
+
+    // J/K with no thread open: start at the first (J) or last (K) comment in the current list.
+    useEffect(() => {
+        if (activeThread) return;
+        function onKey(event: KeyboardEvent) {
+            if (isTypingTarget(event.target as HTMLElement | null) || event.metaKey || event.ctrlKey || event.altKey) return;
+            if (event.key !== 'j' && event.key !== 'k') return;
+            const next = event.key === 'j' ? visible[0] : visible[visible.length - 1];
+            if (next) onSelectThread(next.id);
+        }
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [activeThread, visible, onSelectThread]);
 
     return (
         <aside
@@ -470,6 +511,26 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                                                     {author}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
+                                            {!props.isGuest && (
+                                                <>
+                                                    <DropdownMenuSeparator />
+                                                    <DropdownMenuLabel>Assigned to</DropdownMenuLabel>
+                                                    {[{ id: UNASSIGNED, name: 'Unassigned' }, ...props.assignees].map((person) => (
+                                                        <DropdownMenuCheckboxItem
+                                                            key={person.id}
+                                                            checked={assigneeFilter.includes(person.id)}
+                                                            onSelect={(event) => event.preventDefault()}
+                                                            onCheckedChange={(checked) =>
+                                                                setAssigneeFilter((current) =>
+                                                                    checked ? [...current, person.id] : current.filter((id) => id !== person.id),
+                                                                )
+                                                            }
+                                                        >
+                                                            {person.name}
+                                                        </DropdownMenuCheckboxItem>
+                                                    ))}
+                                                </>
+                                            )}
                                             <DropdownMenuSeparator />
                                             <DropdownMenuLabel>Timeframe</DropdownMenuLabel>
                                             <DropdownMenuRadioGroup value={timeframe} onValueChange={(value) => setTimeframe(value as Timeframe)}>
@@ -747,6 +808,12 @@ function ThreadDetail({
     onStep: (direction: -1 | 1) => void;
 }) {
     const isTeamThread = thread.visibility === 'team';
+    const visibilityForm = useForm<{ visibility: 'public' | 'team' }>({ visibility: isTeamThread ? 'public' : 'team' });
+
+    function toggleVisibility() {
+        visibilityForm.transform(() => ({ visibility: isTeamThread ? 'public' : 'team' }));
+        visibilityForm.post(route('review.comment-threads.visibility.update', thread.id), { preserveScroll: true });
+    }
     const replyForm = useForm<ReplyForm>({ body: '', visibility: isTeamThread ? 'team' : 'public', attachments: [] });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
     const triageForm = useForm<ThreadTriageForm>({
@@ -771,14 +838,19 @@ function ThreadDetail({
     useEffect(() => {
         function onKey(event: KeyboardEvent) {
             const target = event.target as HTMLElement | null;
-            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+            if (isTypingTarget(target) || event.metaKey || event.ctrlKey || event.altKey) return;
             if (event.key === 'Escape') onBack();
             if (event.key === 'j') onStep(1);
             if (event.key === 'k') onStep(-1);
+            // R toggles resolved (members only; guests cannot change status).
+            if ((event.key === 'r' || event.key === 'R') && !isGuest && !statusForm.processing) {
+                event.preventDefault();
+                updateStatus(thread.status === 'resolved' ? 'open' : 'resolved');
+            }
         }
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onBack, onStep]);
+    });
 
     function updateStatus(status: ReviewThreadStatus) {
         if (status === thread.status) return;
@@ -853,6 +925,17 @@ function ThreadDetail({
                         <span className="truncate text-[13px] font-semibold">{thread.creator.name}</span>
                         <span className="text-[13px] text-[#8a847e]">{shortDate(thread.createdAt)}</span>
                         {isTeamThread && <TeamOnlyBadge />}
+                        {!isGuest && (
+                            <button
+                                type="button"
+                                onClick={toggleVisibility}
+                                disabled={visibilityForm.processing}
+                                className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-[12px] text-[#6b6661] hover:bg-[#f1f0ee] hover:text-[#242424] disabled:opacity-50"
+                                title={isTeamThread ? 'Guests will see this comment' : 'Hide this comment from guests'}
+                            >
+                                {isTeamThread ? 'Show to everyone' : 'Make team-only'}
+                            </button>
+                        )}
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0">

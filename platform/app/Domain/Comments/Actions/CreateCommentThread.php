@@ -182,10 +182,11 @@ class CreateCommentThread
                 'x' => $this->clampCoordinate((float) $x),
                 'y' => $this->clampCoordinate((float) $y),
             ],
-            'viewport' => [
+            'viewport' => array_filter([
                 'width' => max(1, (int) round((float) $viewportWidth)),
                 'height' => max(1, (int) round((float) $viewportHeight)),
-            ],
+                'mode' => in_array(data_get($anchor, 'viewport.mode'), ['desktop', 'tablet', 'mobile'], true) ? data_get($anchor, 'viewport.mode') : null,
+            ], fn ($value) => $value !== null),
             'route' => [
                 'path' => is_string(data_get($anchor, 'route.path')) ? data_get($anchor, 'route.path') : null,
                 'title' => is_string(data_get($anchor, 'route.title')) ? data_get($anchor, 'route.title') : null,

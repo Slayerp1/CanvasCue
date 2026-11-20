@@ -2,9 +2,10 @@ import AppLogoIcon from '@/components/app-logo-icon';
 import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
+import { KeyboardShortcutsDialog } from '@/components/review/keyboard-shortcuts';
 import { NewVersionDialog } from '@/components/review/new-version-dialog';
-import { DEFAULT_PHONE, DeviceRuler, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
-import { ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
+import { DEFAULT_PHONE, deviceForWidth, DeviceRuler, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
+import { isTypingTarget, ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
 import {
     appendMention,
     AttachmentPicker,
@@ -91,6 +92,7 @@ type AnchorPosition = { x: number | null; y: number | null; resolved: boolean };
 export default function CanvasReviewPage({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
     const [commentsOpen, setCommentsOpen] = useState(false);
+    const [shortcutsOpen, setShortcutsOpen] = useState(false);
     const [viewport, setViewport] = useState<ViewportPreset>(
         canvas.review.viewportPresets.find((preset) => preset.id === canvas.review.viewport) ?? canvas.review.viewportPresets[0],
     );
@@ -189,6 +191,9 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     // Responsive preview: phone/tablet widths on a grey stage, resizable by dragging the frame edge.
     const isResponsive = viewport.id !== 'desktop';
     const [lastResponsive, setLastResponsive] = useState<ViewportPreset>(DEFAULT_PHONE);
+    // Read by the bridge message handler (registered once per frame) to tag new comments.
+    const viewportModeRef = useRef(viewport.id);
+    viewportModeRef.current = viewport.id;
     const [resizing, setResizing] = useState(false);
     const changeViewport = (next: ViewportPreset) => {
         setViewport(next);
@@ -256,6 +261,52 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         });
         setMode(mode === 'browse' ? 'comment' : 'browse');
     }
+
+    // Selecting a comment shows the page at the width it was left at (phone, tablet or desktop),
+    // so the pin lands on the layout the reviewer actually saw. Only when the selection changes.
+    const lastFollowedThread = useRef<string | null>(null);
+    useEffect(() => {
+        if (!activeThreadId || activeThreadId === lastFollowedThread.current || assetSource) {
+            lastFollowedThread.current = activeThreadId;
+            return;
+        }
+        lastFollowedThread.current = activeThreadId;
+        const commentViewport = liveThreads.find((thread) => thread.id === activeThreadId)?.anchor.viewport;
+        const width = commentViewport?.width;
+        if (!width || !Number.isFinite(width)) return;
+        const next = viewportForComment(width, commentViewport?.mode ?? null, canvas.review.viewportPresets);
+        if (!next) return;
+        if (next.id === viewport.id && next.width === viewport.width) return;
+        changeViewport(next);
+        // changeViewport and viewport are read on purpose without re-running for them.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeThreadId]);
+
+    // Review-wide shortcuts. J/K/R/Esc inside the sidebar are handled by ReviewSidebar.
+    useEffect(() => {
+        function onKey(event: KeyboardEvent) {
+            if (isTypingTarget(event.target as HTMLElement | null) || event.metaKey || event.ctrlKey) return;
+            if (event.altKey && event.code === 'KeyC') {
+                event.preventDefault();
+                toggleReviewMode();
+                return;
+            }
+            if (event.altKey) return;
+            if (event.key === '?') {
+                event.preventDefault();
+                setShortcutsOpen(true);
+                return;
+            }
+            if (!commentsOpen && (event.key === 'j' || event.key === 'k')) {
+                const listed = liveThreads.filter((thread) => statusFilter.includes(thread.status));
+                const next = event.key === 'j' ? listed[0] : listed[listed.length - 1];
+                setCommentsOpen(true);
+                if (next) setActiveThreadId(next.id);
+            }
+        }
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
 
     useEffect(() => {
         if (typeof window === 'undefined' || isGuest) return;
@@ -466,6 +517,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     viewport: {
                         width: Math.round(iframeRect.width),
                         height: Math.round(iframeRect.height),
+                        mode: viewportModeRef.current,
                     },
                     route: {
                         path: parsed.path ?? bridgeState.path,
@@ -646,6 +698,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
             viewport: {
                 width: Math.round(rect.width),
                 height: Math.round(rect.height),
+                mode: viewport.id,
             },
             route: {
                 path: bridgeState.path,
@@ -1096,14 +1149,15 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                         >
                                             {liveThreads.map((thread) => {
                                                 if (!statusFilter.includes(thread.status) && activeThreadId !== thread.id) return null;
-                                                const style = livePinStyle(
+                                                const placement = livePinStyle(
                                                     thread,
                                                     anchorPositions[thread.id],
                                                     bridgeState,
                                                     viewport,
                                                     liveAnchorsSupported,
                                                 );
-                                                if (!style) return null;
+                                                if (!placement) return null;
+                                                const { style, edge } = placement;
                                                 const isActive = activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id;
                                                 const meta = STATUS_META[thread.status];
                                                 return (
@@ -1117,7 +1171,8 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                     >
                                                         <button
                                                             type="button"
-                                                            aria-label={`View thread ${thread.number ?? ''}`.trim()}
+                                                            aria-label={`View thread ${thread.number ?? ''}${thread.visibility === 'team' ? ' (team only)' : ''}${edge ? `, ${EDGE_LABEL[edge]}` : ''}`.trim()}
+                                                            data-edge={edge ?? undefined}
                                                             aria-pressed={isActive}
                                                             aria-describedby={previewPinId === thread.id ? `pin-preview-${thread.id}` : undefined}
                                                             onFocus={() => setPreviewPinId(thread.id)}
@@ -1129,12 +1184,25 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                                 setDraftAnchor(null);
                                                             }}
                                                             className={`absolute flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-md transition-transform hover:scale-110 focus-visible:outline-none ${
-                                                                isActive ? 'z-10 scale-110 ring-4 ring-white' : 'ring-2 ring-white/90'
-                                                            } ${thread.status === 'resolved' && !isActive ? 'opacity-75' : ''}`}
+                                                                isActive
+                                                                    ? `z-10 scale-110 ring-4 ${thread.visibility === 'team' ? 'ring-[#facc15]' : 'ring-white'}`
+                                                                    : thread.visibility === 'team'
+                                                                      ? 'ring-2 ring-[#facc15]'
+                                                                      : 'ring-2 ring-white/90'
+                                                            } ${thread.status === 'resolved' && !isActive ? 'opacity-75' : ''} ${edge ? 'opacity-85' : ''}`}
                                                             style={{ backgroundColor: meta.color }}
                                                         >
                                                             {thread.number ?? '•'}
                                                         </button>
+                                                        {edge && (
+                                                            <span
+                                                                aria-hidden="true"
+                                                                className={`pointer-events-none absolute text-[10px] leading-none ${EDGE_ARROW_POSITION[edge]}`}
+                                                                style={{ color: meta.color }}
+                                                            >
+                                                                {EDGE_ARROW[edge]}
+                                                            </span>
+                                                        )}
                                                         {/* Hover/focus preview, rendered only for the pin in question */}
                                                         {previewPinId === thread.id && !isActive && (
                                                             <div
@@ -1428,6 +1496,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         onClick={toggleReviewMode}
                         className="relative h-8 w-14 rounded-full bg-[#0F766E] p-1 transition focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none"
                         aria-label="Toggle browse and comment mode"
+                        title="Switch between Browse and Comment (Alt+C)"
                     >
                         <span
                             className={`block size-6 rounded-full bg-white shadow transition ${
@@ -1609,6 +1678,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     )}
                 </div>
             </footer>
+            <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
         </div>
     );
 }
@@ -1665,29 +1735,61 @@ function sameAnchorPositions(a: Record<string, AnchorPosition>, b: Record<string
  * follow their element through scrolling, resizing and layout shifts; pins on other pages or
  * scrolled out of view are hidden. Without a bridge, fall back to the stored point and current scroll.
  */
+type PinEdge = 'top' | 'bottom' | 'left' | 'right';
+
 function livePinStyle(
     thread: ReviewThread,
     live: AnchorPosition | undefined,
     bridge: ReviewTargetBridgeState,
     fallbackViewport: { width: number; height: number },
     liveSupported: boolean,
-): React.CSSProperties | null {
+): { style: React.CSSProperties; edge: PinEdge | null } | null {
     const viewport = bridge.viewport ?? fallbackViewport;
 
     if (bridge.status === 'connected') {
         if (!isThreadOnPage(thread.anchor.route.path, bridge.path)) return null;
         // Bridges that never report live positions (older scripts) fall back to the stored point.
-        if (!liveSupported) return pinPosition(thread, bridge.scroll, viewport);
+        if (!liveSupported) return { style: pinPosition(thread, bridge.scroll, viewport), edge: null };
         if (!live || live.x === null || live.y === null) return null;
-        if (live.x < -12 || live.y < -12 || live.x > viewport.width + 12 || live.y > viewport.height + 12) return null;
+        const outside = live.x < -12 || live.y < -12 || live.x > viewport.width + 12 || live.y > viewport.height + 12;
+        if (outside) {
+            // Scrolled out of view: keep the pin on the nearest frame edge, with an arrow toward it.
+            const edge: PinEdge = live.y < 0 ? 'top' : live.y > viewport.height ? 'bottom' : live.x < 0 ? 'left' : 'right';
+            // Leave room on the edge side for the arrow (it sits between the pin and the edge).
+            const insetX = edge === 'left' || edge === 'right' ? 36 : 18;
+            const insetY = edge === 'top' || edge === 'bottom' ? 34 : 18;
+            const x = Math.min(Math.max(live.x, insetX), viewport.width - insetX);
+            const y = Math.min(Math.max(live.y, insetY), viewport.height - insetY);
+            return {
+                style: { left: `${(x / Math.max(1, viewport.width)) * 100}%`, top: `${(y / Math.max(1, viewport.height)) * 100}%` },
+                edge,
+            };
+        }
         return {
-            left: `${(live.x / Math.max(1, viewport.width)) * 100}%`,
-            top: `${(live.y / Math.max(1, viewport.height)) * 100}%`,
+            style: {
+                left: `${(live.x / Math.max(1, viewport.width)) * 100}%`,
+                top: `${(live.y / Math.max(1, viewport.height)) * 100}%`,
+            },
+            edge: null,
         };
     }
 
-    return pinPosition(thread, bridge.scroll, viewport);
+    return { style: pinPosition(thread, bridge.scroll, viewport), edge: null };
 }
+
+const EDGE_LABEL: Record<PinEdge, string> = {
+    top: 'above the visible area',
+    bottom: 'below the visible area',
+    left: 'to the left',
+    right: 'to the right',
+};
+const EDGE_ARROW: Record<PinEdge, string> = { top: '▲', bottom: '▼', left: '◀', right: '▶' };
+const EDGE_ARROW_POSITION: Record<PinEdge, string> = {
+    top: 'left-1/2 -top-[22px] -translate-x-1/2',
+    bottom: 'left-1/2 top-[10px] -translate-x-1/2',
+    left: '-left-[24px] top-1/2 -translate-y-1/2',
+    right: 'left-[12px] top-1/2 -translate-y-1/2',
+};
 
 function pinPosition(thread: ReviewThread, scroll: { x: number; y: number } | null, viewport: { width: number; height: number }) {
     const anchorScroll = thread.anchor.scroll ?? { x: 0, y: 0 };
@@ -1873,6 +1975,7 @@ function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertibl
         viewport: {
             width: anchor.viewport.width,
             height: anchor.viewport.height,
+            mode: anchor.viewport.mode ?? null,
         },
         route: {
             path: anchor.route.path,
@@ -1892,4 +1995,19 @@ function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertibl
               }
             : undefined,
     };
+}
+
+/**
+ * The preview size for a comment: its recorded mode (newer comments), keeping the exact phone or tablet
+ * width. Older comments have no mode; only clearly phone-sized ones (< 768 px) switch the preview.
+ */
+function viewportForComment(width: number, mode: ViewportPreset['id'] | null, presets: ViewportPreset[]): ViewportPreset | null {
+    const desktop = presets.find((preset) => preset.id === 'desktop') ?? presets[0];
+    const kind: ViewportPreset['id'] | null = mode ?? (width < 768 ? 'mobile' : null);
+    if (kind === null) return null;
+    if (kind === 'desktop') return desktop;
+    const device = deviceForWidth(Math.round(width));
+    return device
+        ? { id: device.kind, label: device.name, width: device.width, height: device.height }
+        : { id: kind, label: 'Custom', width: Math.round(width), height: kind === 'mobile' ? 844 : 1024 };
 }

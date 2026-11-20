@@ -403,6 +403,8 @@ export interface ReviewDraftAnchor {
     viewport: {
         width: number;
         height: number;
+        /** Preview mode the comment was left in (newer comments only). */
+        mode?: 'desktop' | 'tablet' | 'mobile';
     };
     route: {
         path: string | null;

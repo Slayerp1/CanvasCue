@@ -36,12 +36,12 @@
 | Pastel behaviour | CanvasCue |
 |---|---|
 | Browse/Comment toggle in the footer. Comment mode puts a coloured border around the frame and uses its own cursor. | ✅ |
-| **Shortcuts:** Alt+C switches mode; J/K go to the previous/next comment; R resolves or unresolves; Esc closes a thread. | 🟡 J/K and Esc work only while a thread is open. Alt+C and R are missing. |
+| **Shortcuts:** Alt+C switches mode; J/K go to the previous/next comment; R resolves or unresolves; Esc closes a thread. | ✅ Added 2026-11-20, with a "?" help dialog. |
 | Each comment has its own URL. Opening it navigates the site to the comment's page, opens the thread, and dims everything except the anchored element. | ✅ (`?thread=` deep link plus spotlight) |
-| A pin whose element is scrolled out of view sticks to the **edge of the frame with an arrow** pointing toward it. | ❌ |
+| A pin whose element is scrolled out of view sticks to the **edge of the frame with an arrow** pointing toward it. | ✅ Added 2026-11-20. |
 | Clicking text shows a "Suggest text changes" button above the composer. The change is saved as a before/after comment with "copy edited text", and is never applied to the site. | ✅ |
 | Responsive view: phone/tablet toggle, width in px, device list, drag to resize with snapping. | ✅ (matched 2026-11-19) |
-| **Selecting a comment resizes the preview to the viewport it was left in.** | ❌ |
+| **Selecting a comment resizes the preview to the viewport it was left in.** | ✅ Added 2026-11-20. New comments record their preview mode; older ones switch only when phone-sized. |
 | If the anchored element was removed, the comment disappears from the page but stays in the sidebar with its screenshot. If the domain no longer responds, an error shows and comments are kept. | ✅ (orphaned anchors are kept) |
 | Login-protected target sites: the reviewer logs in inside the proxy in Browse mode. | ❌ by design (ADR-007: target cookies are never kept). Use the extension instead. |
 | Firewalled staging sites: allowlist Pastel's published proxy IPs. | ➖ Self-hosted: the server's own IP. Worth a line in the deployment docs. |
@@ -55,7 +55,7 @@
 | Four statuses: Active, In progress, In review, Resolved. The author is notified on status changes. | ✅ |
 | Assignee is team members only; guests can be mentioned but not assigned. The assignee gets an email. | ✅ |
 | Coloured labels, managed per team. | ✅ |
-| **Private comments:** the box turns yellow, the sidebar shows a "private" tag and the pin gets a yellow ring. Replies to a private comment are private. Team members can reply privately on a public comment. Visibility can be changed later from the comment's edit menu. | 🟡 Everything except changing visibility on a single thread: today that is only possible through bulk actions. |
+| **Private comments:** the box turns yellow, the sidebar shows a "private" tag and the pin gets a yellow ring. Replies to a private comment are private. Team members can reply privately on a public comment. Visibility can be changed later from the comment's edit menu. | ✅ Single-thread "Make team-only / Show to everyone" and a yellow pin ring added 2026-11-20. |
 | Emoji reactions on comments and replies. | ✅ |
 | Thread "…" menu: Copy as prompt, Delete (author only). Edit/delete from each comment's menu. | ✅ |
 | Thread header shows "N of M" with previous/next arrows. | ✅ |
@@ -66,7 +66,7 @@
 |---|---|
 | Tabs: Comments, New activity (unread) and Next steps (owner only). | ✅ |
 | Search by text or commenter; status chips with counts and an unread dot; sort by newest, oldest or page; group by page; "current page only". | ✅ |
-| Filters: commenter, labels, **assignee / unassigned**, time. | 🟡 No assignee or unassigned filter. |
+| Filters: commenter, labels, **assignee / unassigned**, time. | ✅ Assignee and Unassigned added 2026-11-20. |
 | Bulk select: assign, status, visibility, delete (own comments only). | ✅ |
 | Broken-link footer: "Found N issues · Fix N broken links". | ✅ (added 2026-11-19) |
 | Broken-link scan runs **automatically** when a canvas is created and when a page gets its first comment, and issues are **emailed**. | 🟡 Manual "Check links" only. |
@@ -152,7 +152,7 @@
 
 Each batch is a self-contained change with tests, in AGENTS.md order.
 
-**Batch A: review-screen parity (small; no new dependencies)**
+**Batch A: review-screen parity (small; no new dependencies)** ✅ Done 2026-11-20
 1. Shortcuts that work anywhere on the review screen: Alt+C, J/K, R, Esc. They don't fire inside text fields, and a help popover lists them.
 2. Sidebar filter by assignee and "Unassigned".
 3. Selecting a thread switches the preview to the thread's recorded viewport (desktop, tablet or phone width), with a way to get back.

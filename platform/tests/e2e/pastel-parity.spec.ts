@@ -149,6 +149,57 @@ test.describe('Sharing', () => {
 });
 
 test.describe('Review screen', () => {
+    test('keyboard shortcuts: ? help, Alt+C mode, J opens a comment, R resolves, Esc closes', async ({ page }) => {
+        await addComment(page, 'Shortcut test comment');
+        await openReview(page);
+        await page
+            .locator('body')
+            .click({ position: { x: 5, y: 5 } })
+            .catch(() => {});
+
+        await page.keyboard.press('Shift+Slash');
+        await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+        await page.keyboard.press('Escape');
+
+        const overlayVisible = () => page.getByTestId('comment-overlay').isVisible();
+        const before = await overlayVisible();
+        await page.keyboard.press('Alt+KeyC');
+        await expect.poll(overlayVisible).toBe(!before);
+
+        await page.keyboard.press('j');
+        const side = page.getByRole('complementary', { name: 'Comments' });
+        await expect(side.getByRole('button', { name: 'Back' })).toBeVisible();
+        const status = side.getByRole('combobox').first();
+        const was = await status.inputValue();
+        await page.keyboard.press('r');
+        await expect(status).toHaveValue(was === 'resolved' ? 'open' : 'resolved');
+        // A second R is ignored while the first change is still saving; wait for it to finish.
+        await expect(status).toBeEnabled();
+        await page.waitForLoadState('networkidle');
+        await page.keyboard.press('r');
+        await expect(status).toHaveValue(was === 'resolved' ? 'resolved' : 'open');
+        await page.keyboard.press('Escape');
+        await expect(side.getByRole('button', { name: 'Back' })).toHaveCount(0);
+    });
+
+    test('sidebar filter by assignee and unassigned', async ({ page }) => {
+        await openReview(page);
+        const side = await openSidebar(page);
+        await side.getByRole('button', { name: /^Filter/ }).click();
+        await expect(page.getByRole('menuitemcheckbox', { name: 'Unassigned' })).toBeVisible();
+        await page.keyboard.press('Escape');
+    });
+
+    test('selecting a phone comment switches the preview to its width', async ({ page }) => {
+        await page.request.post(`/_testing/canvases/${fx.canvas_id}/comment`, { data: { body: 'Phone layout comment', width: 375, mode: 'mobile' } });
+        await openReview(page);
+        const side = await openSidebar(page);
+        await side.getByText('Phone layout comment').first().click();
+        const toolbar = page.getByRole('toolbar', { name: 'Responsive preview' });
+        await expect(toolbar.getByLabel('Preview width in pixels')).toHaveValue('375');
+        await expect(toolbar.getByRole('button', { name: 'Device' })).toHaveText(/iPhone X/);
+    });
+
     test('footer: comments, responsive preview, versions, Browse/Comment, finish review, export, share', async ({ page }) => {
         await openReview(page);
         await expect(page.getByRole('button', { name: /^\d+ comments?$/ }).first()).toBeVisible();
