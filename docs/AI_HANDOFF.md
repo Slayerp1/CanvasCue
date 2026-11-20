@@ -6,6 +6,26 @@
 
 ## Outcome
 
+**2026-11-20: Batch F item 3, uploaded site canvases (ADR-011, accepted, with threat model).**
+- **Type `site`:** `.zip` or `.html` through the normal upload endpoint (`AssetCanvasController` routes these to `CreateSiteCanvas`).
+  - `StoreSiteBundle` keeps the original upload as an asset and unpacks it with `SiteBundleImporter` into `workspaces/{id}/sites/{ulid}/`. The root, entry, files and skipped counts go on `asset.metadata.site`.
+  - **Importer limits:** 500 files, 100 MB total and 25 MB per file, counted while streaming. It rejects zip slip, absolute paths, backslashes and NUL, and skips symlinks, dot-files, `__MACOSX` and non-web extensions. A single top folder is flattened. The entry is `index.html`, else the only root HTML, else the first HTML.
+  - Uploading is refused unless `CANVASCUE_PROXY_DOMAIN` is set; there is never a fallback to the app origin.
+- **Serving:** `ReviewProxySiteController` hands `site` canvases to `SiteFileServer` on the capability proxy origin.
+  - `/` serves the entry; `dir/` serves `index.html`; `/x` falls back to `x.html`; extension-less iframe navigations fall back to the entry (SPA).
+  - Content-Type comes from the extension, with nosniff. HTML gets the bridge plus `frame-ancestors …; worker-src 'none'`.
+  - **`Sec-Fetch-Dest: document` gets a 403**, so pages can't be opened outside the review frame.
+  - `BuildReviewSurfaceState` returns proxy reason `uploaded_site`.
+- **New version** with a `.zip`/`.html` replaces the files; the proxy serves the current version.
+- **Tests:** `UploadedSiteCanvasTest` (8). Full server suite 585 passed; review and parity browser suites 32 passed, 3 skipped.
+  - Test gotcha: after a request to a proxy host, `route()` and relative test URLs resolve on that host, so use `config('app.url')`.
+- **Browser check:** the site rendered with its CSS/JS from the proxy origin and the bridge connected. The pane can't click inside the scaled frame, so pin placement relies on the existing website e2e coverage.
+- **Known limitations:**
+  - Old versions show the current files.
+  - No comment screenshots for sites.
+  - No CLI/MCP deploy.
+  - Unpacked files aren't cleaned up when canvases are deleted.
+
 **2026-11-20: Batch F item 4, email canvases (ADR-010, accepted).**
 - **Type `email`:** the `.eml` is the source asset (`message/rfc822`). `StoreCanvasSourceFile` sniffs content with `EmlParser::looksLikeEmail`, because `.eml` often sniffs as text/plain. The title comes from the subject. New versions take a new `.eml`.
 - **`App\Domain\Canvases\Email`:**

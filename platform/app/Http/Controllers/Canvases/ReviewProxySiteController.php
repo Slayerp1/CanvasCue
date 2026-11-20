@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Services\ReviewProxyOrigin;
 use App\Domain\Canvases\Services\ReviewProxySite;
+use App\Domain\Canvases\Sites\SiteFileServer;
 use App\Http\Controllers\Controller;
 use App\Models\Canvas;
 use App\Models\Project;
@@ -33,8 +34,14 @@ class ReviewProxySiteController extends Controller
 
         $canvas = Canvas::query()->with('project:id,visibility')->where('public_id', $canvasPublicId)->first();
 
-        if ($canvas === null || ! $canvas->serverMayFetch() || ($kind === ReviewProxyOrigin::KIND_GUEST && ! $this->guestAccessStillOpen($canvas))) {
+        $isSite = $canvas?->type === Canvas::TYPE_SITE;
+        if ($canvas === null || ! ($canvas->serverMayFetch() || $isSite) || ($kind === ReviewProxyOrigin::KIND_GUEST && ! $this->guestAccessStillOpen($canvas))) {
             return $proxySite->errorPage(404, 'This review preview is no longer available.');
+        }
+
+        // Uploaded sites (ADR-011) are served from stored files; nothing is fetched.
+        if ($isSite) {
+            return app(SiteFileServer::class)->respond($canvas, $request->getPathInfo(), $request->header('Sec-Fetch-Dest'));
         }
 
         return $proxySite->respond(

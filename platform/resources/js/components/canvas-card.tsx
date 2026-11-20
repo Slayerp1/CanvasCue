@@ -17,6 +17,7 @@ import {
     Check,
     Copy,
     ExternalLink,
+    FileCode2,
     FileText,
     FolderInput,
     Globe,
@@ -258,6 +259,11 @@ export function CanvasCard({
                                 <span className="text-[12px] font-medium text-slate-600 select-none">Reviewed with the browser extension</span>
                                 <span className="text-[11px] text-slate-500 select-none">{canvasDomain(canvas)}</span>
                             </div>
+                        ) : canvas.canvasType === 'site' ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <FileCode2 className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">Uploaded site</span>
+                            </div>
                         ) : canvas.canvasType === 'email' ? (
                             <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 px-4 text-center text-slate-500">
                                 <Mail className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
@@ -436,7 +442,9 @@ export function CanvasCard({
                         <div className="flex items-center text-sm text-[#6f6964]">
                             <span>{date}</span>
                             &nbsp;·&nbsp;
-                            {({ image: 'Image', pdf: 'PDF', email: 'Email' } as Record<string, string>)[canvas.canvasType ?? ''] ?? 'Website'}
+                            {({ image: 'Image', pdf: 'PDF', email: 'Email', site: 'Uploaded site' } as Record<string, string>)[
+                                canvas.canvasType ?? ''
+                            ] ?? 'Website'}
                             &nbsp;·&nbsp;
                             <TooltipProvider>
                                 <Tooltip>
@@ -570,7 +578,7 @@ export function CanvasCard({
                                                 className="h-10 text-sm focus-visible:ring-[#0F766E]"
                                             />
                                         </div>
-                                        <div hidden={isAssetCanvasType(canvas.canvasType)}>
+                                        <div hidden={isAssetCanvasType(canvas.canvasType) || canvas.canvasType === 'site'}>
                                             <Label className="mb-1.5 block text-left text-sm font-medium text-gray-900">Canvas website URL</Label>
                                             <Input
                                                 value={sourceUrl}

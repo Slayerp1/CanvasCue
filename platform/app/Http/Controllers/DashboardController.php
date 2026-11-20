@@ -76,7 +76,7 @@ class DashboardController extends Controller
         $created = (string) $request->query('created', 'any');
 
         return [
-            'type' => in_array($type, ['all', Canvas::TYPE_WEBSITE, Canvas::TYPE_IMAGE, Canvas::TYPE_PDF, Canvas::TYPE_EMAIL], true) ? $type : 'all',
+            'type' => in_array($type, ['all', Canvas::TYPE_WEBSITE, Canvas::TYPE_IMAGE, Canvas::TYPE_PDF, Canvas::TYPE_EMAIL, Canvas::TYPE_SITE], true) ? $type : 'all',
             'created' => in_array($created, ['any', '7d', '30d', '90d'], true) ? $created : 'any',
         ];
     }

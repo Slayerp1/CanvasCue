@@ -146,7 +146,7 @@ HTML;
         return preg_replace($prefix.'(?=["\'?\#\s<>)]|$)#i', '/', $body) ?? $body;
     }
 
-    private function injectBridge(string $html): string
+    public function injectBridge(string $html): string
     {
         $bridge = TargetBridgeScript::html();
 
@@ -222,7 +222,7 @@ HTML;
         return null;
     }
 
-    private function frameAncestorList(): string
+    public function frameAncestorList(): string
     {
         $ancestors = $this->proxyOrigin->frameAncestors();
 

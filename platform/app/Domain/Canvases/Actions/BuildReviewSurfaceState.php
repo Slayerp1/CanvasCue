@@ -554,6 +554,31 @@ class BuildReviewSurfaceState
         $isLocalFixture = in_array($targetHost, ['127.0.0.1', 'localhost'], true);
         $proxyOrigin = app(ReviewProxyOrigin::class);
 
+        // Uploaded sites (ADR-011): only ever from the proxy origin, which serves the stored files.
+        if ($canvas->type === Canvas::TYPE_SITE) {
+            $kind = $audience->isGuest() ? ReviewProxyOrigin::KIND_GUEST : ReviewProxyOrigin::KIND_MEMBER;
+
+            return $proxyOrigin->enabled() ? [
+                'state' => 'available',
+                'canAttempt' => true,
+                'src' => $proxyOrigin->urlFor($canvas, $kind, '/'),
+                'origin' => $proxyOrigin->originFor($canvas, $kind),
+                'preferred' => true,
+                'reason' => 'uploaded_site',
+                'safeMessage' => 'The uploaded site is shown from CanvasCue\'s isolated review origin.',
+                'sandbox' => ['allow-scripts', 'allow-same-origin', 'allow-forms', 'allow-popups'],
+            ] : [
+                'state' => 'not_available',
+                'canAttempt' => false,
+                'src' => null,
+                'origin' => null,
+                'preferred' => false,
+                'reason' => 'site_requires_proxy',
+                'safeMessage' => 'Uploaded sites need the review proxy domain. Ask your administrator to set CANVASCUE_PROXY_DOMAIN.',
+                'sandbox' => [],
+            ];
+        }
+
         // Extension-only canvases (intranet/private sites) are never fetched by the server.
         if (! $canvas->serverMayFetch()) {
             return [

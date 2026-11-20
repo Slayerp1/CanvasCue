@@ -35,7 +35,14 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-const TYPE_LABELS: Record<string, string> = { all: 'All types', website: 'Websites', image: 'Images', pdf: 'PDFs', email: 'Emails' };
+const TYPE_LABELS: Record<string, string> = {
+    all: 'All types',
+    website: 'Websites',
+    image: 'Images',
+    pdf: 'PDFs',
+    email: 'Emails',
+    site: 'Uploaded sites',
+};
 const CREATED_LABELS: Record<string, string> = { any: 'Created any time', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days' };
 
 export default function Dashboard() {

@@ -22,6 +22,9 @@ class Canvas extends Model
 
     public const TYPE_PDF = 'pdf';
 
+    /** An uploaded static site (.zip/.html), served only from the proxy origin (ADR-011). */
+    public const TYPE_SITE = 'site';
+
     /** A saved email (.eml), rendered sanitized (ADR-010). */
     public const TYPE_EMAIL = 'email';
 

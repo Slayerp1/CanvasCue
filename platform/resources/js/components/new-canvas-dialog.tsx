@@ -17,7 +17,7 @@ type NewCanvasForm = {
     source_url: string;
 };
 
-const ACCEPTED_FILES = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.eml,message/rfc822';
+const ACCEPTED_FILES = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.eml,message/rfc822,.zip,application/zip,.html,.htm,text/html';
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
 export function NewCanvasDialog({ open, onClose, projects, initialKind = 'website' }: NewCanvasDialogProps) {
@@ -180,7 +180,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                 {kind === 'file' ? (
                     <form onSubmit={submitUpload} className="px-10 pt-4 pb-10 text-left">
                         <Label htmlFor="nc-file" className="mb-1.5 block text-base font-medium text-gray-900">
-                            Upload images, a PDF or an email
+                            Upload images, a PDF, an email or a site
                         </Label>
                         <label
                             htmlFor="nc-file"
@@ -194,7 +194,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                     : 'Choose files'}
                             </span>
                             <span className="mt-1 text-[12px]">
-                                Up to 10 images (PNG, JPEG, GIF, WebP), one PDF, or one saved email (.eml) · up to 25 MB each
+                                Up to 10 images, one PDF, one saved email (.eml), or a site (.zip or .html) · up to 25 MB each
                             </span>
                             <input
                                 id="nc-file"
@@ -207,10 +207,10 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                     const file = files[0] ?? null;
                                     const rest = files.slice(1);
                                     // Several files make a multi-image canvas; PDFs go one per canvas.
-                                    const isSingleFileKind = (item: File) => item.type === 'application/pdf' || /\.eml$/i.test(item.name);
+                                    const isSingleFileKind = (item: File) => item.type === 'application/pdf' || /\.(eml|zip|html?)$/i.test(item.name);
                                     if (rest.length > 0 && files.some(isSingleFileKind)) {
                                         uploadForm.setData((data) => ({ ...data, file: null, more_images: [], thumbnail: null }));
-                                        setErrors({ file: 'Choose one PDF, one email, or up to 10 images.' });
+                                        setErrors({ file: 'Choose one PDF, email or site, or up to 10 images.' });
                                         return;
                                     }
                                     if (files.length > 10) {

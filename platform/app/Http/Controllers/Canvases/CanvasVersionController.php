@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Canvases;
 use App\Domain\Activity\Actions\RecordActivity;
 use App\Domain\Canvases\Actions\CreateCanvasVersion;
 use App\Domain\Canvases\Actions\StoreCanvasSourceFile;
+use App\Domain\Canvases\Sites\StoreSiteBundle;
 use App\Http\Controllers\Controller;
 use App\Models\Canvas;
 use App\Models\CanvasVersion;
@@ -29,7 +30,11 @@ class CanvasVersionController extends Controller
 
         // Image/PDF canvases may upload a replacement file of the same kind for the new round.
         $asset = null;
-        if ($canvas->isAssetCanvas() && $request->hasFile('file')) {
+        $siteBundle = app(StoreSiteBundle::class);
+        if ($canvas->type === Canvas::TYPE_SITE && $request->hasFile('file')) {
+            $request->validate(['file' => ['file', 'max:'.Canvas::ASSET_MAX_KILOBYTES]], ['file.max' => 'Files can be up to 25 MB.']);
+            $asset = $siteBundle->handle($canvas->workspace_id, $request->user(), $request->file('file'));
+        } elseif ($canvas->isAssetCanvas() && $request->hasFile('file')) {
             $request->validate(['file' => ['file', 'max:'.Canvas::ASSET_MAX_KILOBYTES]], ['file.max' => 'Files can be up to 25 MB.']);
             $asset = $storeSourceFile->handle($canvas->workspace_id, $request->user(), $request->file('file'), $canvas->type)['asset'];
         }
@@ -38,7 +43,7 @@ class CanvasVersionController extends Controller
             $createCanvasVersion->execute($canvas, $request->user(), sourceAsset: $asset, name: $validated['name'] ?? null);
         } catch (\Throwable $exception) {
             if ($asset !== null) {
-                $storeSourceFile->discard($asset);
+                $canvas->type === Canvas::TYPE_SITE ? $siteBundle->discard($asset) : $storeSourceFile->discard($asset);
             }
 
             throw $exception;

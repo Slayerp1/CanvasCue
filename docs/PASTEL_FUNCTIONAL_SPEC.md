@@ -26,7 +26,7 @@
 | **PDF:** "Update PDF" swaps the file and keeps comments on pages that still exist. | 🟡 A new version holds the new file; comments stay on the old version. |
 | **Video** (MP4/MOV/WEBM, processed after upload). Clicking pauses the video and pins the comment at that **timestamp**; selecting a comment seeks to it. Player has speed, loop, quality and volume, plus keyboard shortcuts (space, arrows, F, M, loop). | ❌ |
 | **Email:** forward to a personal address, upload `.eml`, or send a new version to a per-canvas address. Header fields (subject, preview text, from, to) can be commented on. | 🟡 Added 2026-11-20 (ADR-010): `.eml` upload and new versions, rendered sanitized in a sandbox without scripts, with remote images blocked for privacy. The header shows subject, sender and date (recipients are never shown). No inbound addresses. |
-| **HTML / static site** uploaded by an AI agent (single file, folder or zip) via CLI or MCP. Redeploying updates the same canvas and keeps the link. | ❌ |
+| **HTML / static site** uploaded by an AI agent (single file, folder or zip) via CLI or MCP. Redeploying updates the same canvas and keeps the link. | 🟡 Added 2026-11-20 (ADR-011): upload a `.zip` or `.html` in the app; a new version replaces the files and keeps the link. Served only from the isolated proxy origin, with comments anchored like a live site. No CLI/MCP deploy yet. |
 | Change a canvas URL (e.g. staging → production); comments follow when only the domain changes. | ✅ |
 | Canvases open in a new browser tab from the dashboard. | ➖ Design choice (CanvasCue opens in the same tab). |
 
@@ -187,7 +187,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 2. **Video canvases:**
    - Needs transcoding (ffmpeg in the renderer service: a new dependency and an ADR).
    - Comments get a `timestamp_ms` anchor; the player has shortcuts.
-3. **Static HTML/zip upload:**
+3. **Static HTML/zip upload:** ✅ Done 2026-11-20 (ADR-011).
    - Serve the files from an isolated origin, like the review proxy, with strict CSP and no app cookies.
    - Size and file-count limits.
    - Needs a security review.

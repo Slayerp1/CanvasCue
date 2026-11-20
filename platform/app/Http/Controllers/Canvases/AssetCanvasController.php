@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\CreateAssetCanvas;
+use App\Domain\Canvases\Actions\CreateSiteCanvas;
 use App\Domain\Canvases\Actions\QueueThumbnailRender;
 use App\Domain\Canvases\Actions\StoreCanvasThumbnail;
 use App\Domain\Canvases\Services\CanvasAssetResponse;
 use App\Domain\Canvases\Services\QuotaExceeded;
+use App\Domain\Canvases\Sites\StoreSiteBundle;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Canvases\StoreAssetCanvasRequest;
 use App\Models\Canvas;
@@ -110,6 +112,17 @@ class AssetCanvasController extends Controller
 
     private function create(StoreAssetCanvasRequest $request, Workspace $workspace, CreateAssetCanvas $createAssetCanvas, ?Project $project = null): void
     {
+        // Static sites (.zip/.html) become uploaded-site canvases served from the proxy origin (ADR-011).
+        if (StoreSiteBundle::isSiteUpload($request->file('file'))) {
+            try {
+                app(CreateSiteCanvas::class)->handle($workspace, $request->user(), $request->file('file'), $request->validated('title'), $project);
+            } catch (QuotaExceeded) {
+                throw ValidationException::withMessages(['file' => 'This workspace has reached its canvas limit.']);
+            }
+
+            return;
+        }
+
         try {
             $canvas = $createAssetCanvas->handle(
                 $workspace,

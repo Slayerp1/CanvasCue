@@ -1038,6 +1038,11 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                 setDraftAnchor(null);
                                             }}
                                         />
+                                    ) : canvas.type === 'site' && !canvas.review.target.proxy.canAttempt ? (
+                                        <div role="status" className="grid max-w-md gap-2 text-left text-[14px] text-[#3f3b37]">
+                                            <p className="text-[16px] font-semibold text-[#242424]">This uploaded site can't be shown here yet</p>
+                                            <p>{canvas.review.target.proxy.safeMessage}</p>
+                                        </div>
                                     ) : canvas.extensionOnly ? (
                                         <div role="status" className="grid max-w-md gap-3 text-left text-[14px] text-[#3f3b37]">
                                             <p className="text-[16px] font-semibold text-[#242424]">Review this site with the browser extension</p>
@@ -1091,6 +1096,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                                         <LoaderCircle className="size-4 animate-spin text-[#0F766E]" aria-hidden="true" />
                                                         Loading{' '}
                                                         {(() => {
+                                                            if (canvas.type === 'site') return 'the uploaded site';
                                                             try {
                                                                 return new URL(canvas.normalizedUrl ?? '').hostname;
                                                             } catch {
