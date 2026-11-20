@@ -26,9 +26,13 @@ class CreateAssetCanvas
         private readonly QuotaService $quotaService,
         private readonly RecordActivity $recordActivity,
         private readonly RecordProductAnalyticsEvent $recordAnalytics,
+        private readonly ManageCanvasImages $images,
     ) {}
 
-    public function handle(Workspace $workspace, User $creator, UploadedFile $file, ?string $title = null, ?Project $project = null): Canvas
+    /**
+     * @param  list<UploadedFile>  $moreImages  further images for a multi-image canvas (ADR-009)
+     */
+    public function handle(Workspace $workspace, User $creator, UploadedFile $file, ?string $title = null, ?Project $project = null, array $moreImages = []): Canvas
     {
         ['asset' => $asset, 'type' => $type] = $this->storeSourceFile->handle($workspace->id, $creator, $file);
         $canvasTitle = $title ?: (pathinfo((string) $asset->original_name, PATHINFO_FILENAME) ?: Str::upper($type));
@@ -64,6 +68,10 @@ class CreateAssetCanvas
             $this->storeSourceFile->discard($asset);
 
             throw $exception;
+        }
+
+        if ($moreImages !== [] && $type === Canvas::TYPE_IMAGE) {
+            $this->images->add($canvas, $creator, $moreImages);
         }
 
         $this->recordAnalytics->recordBestEffort($workspace, $creator, ProductAnalyticsEventName::CanvasCreated, ['canvas_type' => $type]);

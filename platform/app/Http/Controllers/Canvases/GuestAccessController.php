@@ -288,7 +288,12 @@ class GuestAccessController extends Controller
         $download = $request->boolean('download');
         abort_if($download && ! $canvas->workspace->guestAssetDownloadsEnabled(), 403, 'Downloads are turned off for this canvas.');
 
-        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null, $download);
+        return $assetResponse->make(
+            $canvas,
+            $request->filled('version') ? $request->integer('version') : null,
+            $download,
+            $request->query('image') !== null ? (string) $request->query('image') : null,
+        );
     }
 
     public function threadScreenshot(

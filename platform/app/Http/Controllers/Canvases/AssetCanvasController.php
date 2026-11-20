@@ -51,7 +51,12 @@ class AssetCanvasController extends Controller
             Gate::forUser($request->user())->authorize('view', $canvas);
         }
 
-        return $assetResponse->make($canvas, $request->filled('version') ? $request->integer('version') : null, $request->boolean('download'));
+        return $assetResponse->make(
+            $canvas,
+            $request->filled('version') ? $request->integer('version') : null,
+            $request->boolean('download'),
+            $request->query('image') !== null ? (string) $request->query('image') : null,
+        );
     }
 
     /** Private dashboard thumbnail, with the same access rule as the file itself. */
@@ -106,7 +111,14 @@ class AssetCanvasController extends Controller
     private function create(StoreAssetCanvasRequest $request, Workspace $workspace, CreateAssetCanvas $createAssetCanvas, ?Project $project = null): void
     {
         try {
-            $canvas = $createAssetCanvas->handle($workspace, $request->user(), $request->file('file'), $request->validated('title'), $project);
+            $canvas = $createAssetCanvas->handle(
+                $workspace,
+                $request->user(),
+                $request->file('file'),
+                $request->validated('title'),
+                $project,
+                array_values($request->file('more_images', [])),
+            );
         } catch (QuotaExceeded) {
             throw ValidationException::withMessages(['file' => 'This workspace has reached its canvas limit.']);
         }

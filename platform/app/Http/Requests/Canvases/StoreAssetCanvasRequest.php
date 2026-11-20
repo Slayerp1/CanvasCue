@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Canvases;
 
 use App\Models\Canvas;
+use App\Models\CanvasImage;
 
 /**
  * Upload for an image or PDF canvas. Authorization is shared with website canvas creation.
@@ -22,6 +23,9 @@ class StoreAssetCanvasRequest extends StoreCanvasRequest
                 'max:'.Canvas::ASSET_MAX_KILOBYTES,
                 'mimetypes:'.implode(',', array_keys(Canvas::ASSET_MIME_TYPES)),
             ],
+            // Further images for a multi-image canvas (ADR-009); only when the main file is an image.
+            'more_images' => ['nullable', 'array', 'max:'.(CanvasImage::MAX_PER_UPLOAD - 1)],
+            'more_images.*' => ['file', 'max:'.Canvas::ASSET_MAX_KILOBYTES, 'mimetypes:image/png,image/jpeg,image/gif,image/webp'],
             // Optional page-1 preview for PDFs, rendered in the uploader's browser.
             'thumbnail' => ['nullable', 'file', 'max:2048', 'mimetypes:image/jpeg,image/png'],
         ];
@@ -35,6 +39,9 @@ class StoreAssetCanvasRequest extends StoreCanvasRequest
         return [
             'file.mimetypes' => 'Upload a PNG, JPEG, GIF or WebP image, or a PDF.',
             'file.max' => 'Files can be up to 25 MB.',
+            'more_images.*.mimetypes' => 'Add PNG, JPEG, GIF or WebP images only.',
+            'more_images.*.max' => 'Images can be up to 25 MB each.',
+            'more_images.max' => 'Upload up to '.CanvasImage::MAX_PER_UPLOAD.' images at a time.',
         ];
     }
 }

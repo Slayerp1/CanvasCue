@@ -189,6 +189,19 @@ export interface CanvasAssetSource {
     hasThumbnail?: boolean;
     /** Present when this viewer may download the original file. */
     downloadUrl?: string | null;
+    /** Image canvases: every image of the shown version, in order (ADR-009). */
+    images?: CanvasImageSource[];
+}
+
+export interface CanvasImageSource {
+    id: string;
+    name: string | null;
+    /** Comment anchor key (`anchor.route.path`) for pins on this image. */
+    path: string;
+    url: string;
+    downloadUrl?: string | null;
+    width: number | null;
+    height: number | null;
 }
 
 export interface CanvasReview {

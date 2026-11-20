@@ -43,7 +43,12 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
 
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    const uploadForm = useForm<{ title: string; file: File | null; thumbnail: File | null }>({ title: '', file: null, thumbnail: null });
+    const uploadForm = useForm<{ title: string; file: File | null; more_images: File[]; thumbnail: File | null }>({
+        title: '',
+        file: null,
+        more_images: [],
+        thumbnail: null,
+    });
 
     const handleClose = () => {
         reset();
@@ -74,8 +79,8 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
             setErrors({ file: 'Choose an image or PDF to upload.' });
             return;
         }
-        if (file.size > MAX_FILE_BYTES) {
-            setErrors({ file: 'Files can be up to 25 MB.' });
+        if ([file, ...uploadForm.data.more_images].some((item) => item.size > MAX_FILE_BYTES)) {
+            setErrors({ file: 'Files can be up to 25 MB each.' });
             return;
         }
         if (!currentWorkspace?.id) {
@@ -175,22 +180,42 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                 {kind === 'file' ? (
                     <form onSubmit={submitUpload} className="px-10 pt-4 pb-10 text-left">
                         <Label htmlFor="nc-file" className="mb-1.5 block text-base font-medium text-gray-900">
-                            Upload an image or PDF
+                            Upload images or a PDF
                         </Label>
                         <label
                             htmlFor="nc-file"
                             className="flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-[#9FCFC8] bg-white px-4 py-6 text-center text-[13px] text-[#6b6661] focus-within:ring-2 focus-within:ring-[#0F766E]/30 hover:border-[#0F766E]"
                         >
-                            <span className="font-medium text-[#242424]">{uploadForm.data.file ? uploadForm.data.file.name : 'Choose a file'}</span>
-                            <span className="mt-1 text-[12px]">PNG, JPEG, GIF, WebP or PDF · up to 25 MB</span>
+                            <span className="font-medium text-[#242424]">
+                                {uploadForm.data.file
+                                    ? uploadForm.data.more_images.length > 0
+                                        ? `${uploadForm.data.more_images.length + 1} images`
+                                        : uploadForm.data.file.name
+                                    : 'Choose files'}
+                            </span>
+                            <span className="mt-1 text-[12px]">One PDF, or up to 10 images (PNG, JPEG, GIF, WebP) · up to 25 MB each</span>
                             <input
                                 id="nc-file"
                                 type="file"
+                                multiple
                                 accept={ACCEPTED_FILES}
                                 className="sr-only"
                                 onChange={(e) => {
-                                    const file = e.target.files?.[0] ?? null;
-                                    uploadForm.setData((data) => ({ ...data, file, thumbnail: null }));
+                                    const files = Array.from(e.target.files ?? []);
+                                    const file = files[0] ?? null;
+                                    const rest = files.slice(1);
+                                    // Several files make a multi-image canvas; PDFs go one per canvas.
+                                    if (rest.length > 0 && files.some((item) => item.type === 'application/pdf')) {
+                                        uploadForm.setData((data) => ({ ...data, file: null, more_images: [], thumbnail: null }));
+                                        setErrors({ file: 'Choose one PDF, or up to 10 images.' });
+                                        return;
+                                    }
+                                    if (files.length > 10) {
+                                        uploadForm.setData((data) => ({ ...data, file: null, more_images: [], thumbnail: null }));
+                                        setErrors({ file: 'Choose up to 10 images at a time. You can add more from the canvas.' });
+                                        return;
+                                    }
+                                    uploadForm.setData((data) => ({ ...data, file, more_images: rest, thumbnail: null }));
                                     pendingThumbnail.current = null;
                                     if (file?.type === 'application/pdf') attachPdfThumbnail(file);
                                     setErrors({});
@@ -209,11 +234,17 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                             placeholder="Uses the file name if left empty"
                             className="w-full rounded-lg border border-[#9FCFC8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#b8b2ac] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                         />
-                        {(errors.file || uploadForm.errors.file || uploadForm.errors.title) && (
-                            <p role="alert" className="mt-2 text-[12px] text-red-600">
-                                {errors.file || uploadForm.errors.file || uploadForm.errors.title}
-                            </p>
-                        )}
+                        {(() => {
+                            const moreImagesError = Object.entries(uploadForm.errors as Record<string, string>).find(([key]) =>
+                                key.startsWith('more_images'),
+                            )?.[1];
+                            const message = errors.file || uploadForm.errors.file || moreImagesError || uploadForm.errors.title;
+                            return message ? (
+                                <p role="alert" className="mt-2 text-[12px] text-red-600">
+                                    {message}
+                                </p>
+                            ) : null;
+                        })()}
                         {uploadForm.progress && (
                             <progress
                                 className="mt-3 h-1.5 w-full"

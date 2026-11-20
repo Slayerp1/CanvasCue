@@ -68,6 +68,12 @@ class CanvasVersion extends Model
         return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
+    /** @return HasMany<CanvasImage, CanvasVersion> Images of an image canvas in this version (ADR-009). */
+    public function images(): HasMany
+    {
+        return $this->hasMany(CanvasImage::class)->orderBy('position')->orderBy('id');
+    }
+
     /** @return HasMany<CommentThread, CanvasVersion> */
     public function commentThreads(): HasMany
     {

@@ -1,7 +1,8 @@
+import { ImageStrip } from '@/components/review/image-strip';
 import { STATUS_META } from '@/components/review/review-sidebar';
 import { COMMENT_CURSOR } from '@/lib/comment-cursor';
 import { openPdf, renderPdfThumbnail } from '@/lib/pdf';
-import type { CanvasAssetSource, ReviewDraftAnchor, ReviewThread, ReviewThreadStatus } from '@/types';
+import type { CanvasAssetSource, CanvasImageSource, ReviewDraftAnchor, ReviewThread, ReviewThreadStatus } from '@/types';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useEffect, useRef, useState } from 'react';
 
@@ -21,6 +22,8 @@ interface AssetReviewSurfaceProps {
     /** Canvas id and whether the viewer may edit it: lets a manager's browser backfill a PDF thumbnail. */
     canvasId?: string;
     canManage?: boolean;
+    /** Image canvases: whether this viewer may add, replace, reorder or delete images (latest version only). */
+    canEditImages?: boolean;
 }
 
 /** Page key for anchors on an image canvas. */
@@ -65,21 +68,62 @@ export function AssetReviewSurface(props: AssetReviewSurfaceProps) {
 type InnerProps = AssetReviewSurfaceProps & { rootRef: React.RefObject<HTMLDivElement | null> };
 
 function ImagePage(props: InnerProps) {
-    const { asset, title } = props;
+    const { asset, title, threads, activeThreadId, canvasId, canEditImages = false } = props;
+    // Single-image canvases from before ADR-009 (or a payload without images) fall back to the canvas file.
+    const images: CanvasImageSource[] = asset.images?.length
+        ? asset.images
+        : [{ id: 'main', name: asset.name, path: IMAGE_PAGE_PATH, url: asset.url, width: asset.width, height: asset.height }];
+    const [currentId, setCurrentId] = useState(images[0].id);
+    const current = images.find((image) => image.id === currentId) ?? images[0];
+
+    // Selecting a comment opens the image it was left on.
+    useEffect(() => {
+        if (!activeThreadId) return;
+        const thread = threads.find((item) => item.id === activeThreadId);
+        const target = images.find((image) => image.path === (thread?.anchor.route.path ?? IMAGE_PAGE_PATH));
+        if (target && target.id !== currentId) setCurrentId(target.id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [activeThreadId]);
+
+    const showStrip = images.length > 1 || canEditImages;
+    const commentCounts = Object.fromEntries(
+        images.map((image) => [image.id, threads.filter((thread) => (thread.anchor.route.path ?? IMAGE_PAGE_PATH) === image.path).length]),
+    );
+
+    return (
+        <>
+            {showStrip && canvasId && (
+                <ImageStrip
+                    canvasId={canvasId}
+                    images={images}
+                    currentId={current.id}
+                    commentCounts={commentCounts}
+                    canEdit={canEditImages && asset.images !== undefined && asset.images.length > 0}
+                    onSelect={setCurrentId}
+                />
+            )}
+            <SingleImage key={current.id + current.url} {...props} image={current} title={title} />
+        </>
+    );
+}
+
+function SingleImage(props: InnerProps & { image: CanvasImageSource }) {
+    const { image, title } = props;
     const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
-    const [natural, setNatural] = useState<PageSize | null>(asset.width && asset.height ? { width: asset.width, height: asset.height } : null);
+    const [natural, setNatural] = useState<PageSize | null>(image.width && image.height ? { width: image.width, height: image.height } : null);
+    const label = image.name ?? title;
 
     return (
         <>
             <div className="flex min-h-full items-start justify-center p-6">
-                <AnnotatedPage {...props} path={IMAGE_PAGE_PATH} pageTitle={asset.name ?? title} size={natural} ready={status === 'ready'}>
+                <AnnotatedPage {...props} path={image.path} pageTitle={label} size={natural} ready={status === 'ready'}>
                     <img
-                        src={asset.url}
-                        alt={asset.name ? `${title} (${asset.name})` : title}
+                        src={image.url}
+                        alt={image.name ? `${title} (${image.name})` : title}
                         draggable={false}
                         onLoad={(event) => {
-                            const image = event.currentTarget;
-                            setNatural({ width: image.naturalWidth, height: image.naturalHeight });
+                            const element = event.currentTarget;
+                            setNatural({ width: element.naturalWidth, height: element.naturalHeight });
                             setStatus('ready');
                         }}
                         onError={() => setStatus('error')}

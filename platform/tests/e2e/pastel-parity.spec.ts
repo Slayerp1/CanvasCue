@@ -103,6 +103,33 @@ test.describe('Dashboard', () => {
         await page.getByRole('dialog').getByRole('button', { name: 'Refresh preview' }).click();
         await expect(page.getByRole('dialog').getByRole('status')).toContainText(/preview/i);
     });
+    test('multi-image canvas: upload several images and flip between them', async ({ page, context }) => {
+        // A 2×2 PNG; the server checks the content, not the name.
+        const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mNk+M9Qz0AEYBxVSF+FAP0HCAHZlVrnAAAAAElFTkSuQmCC', 'base64');
+        const title = `E2E multi-image ${Date.now()}`;
+        await page.goto('/dashboard');
+        await page.getByRole('button', { name: 'New canvas' }).first().click();
+        await page.getByRole('menuitem', { name: /PDF \/ Images/ }).click();
+        await page.locator('#nc-file').setInputFiles([
+            { name: 'home.png', mimeType: 'image/png', buffer: png },
+            { name: 'pricing.png', mimeType: 'image/png', buffer: png },
+        ]);
+        await expect(page.getByText('2 images')).toBeVisible();
+        await page.locator('#nc-file-title').fill(title);
+        await page.getByRole('dialog').getByRole('button', { name: 'Create canvas', exact: true }).click();
+
+        const card = page.getByRole('button', { name: title, exact: true });
+        await expect(card).toBeVisible();
+        const [review] = await Promise.all([context.waitForEvent('page'), card.click()]);
+        const strip = review.getByRole('navigation', { name: 'Images in this canvas' });
+        await expect(strip).toContainText('1 / 2');
+        await strip.getByRole('button', { name: 'Next image' }).click();
+        await expect(strip).toContainText('2 / 2');
+        await expect(strip.getByRole('button', { name: /Image 2 of 2: pricing\.png/ })).toHaveAttribute('aria-current', 'true');
+        await expect(strip.getByRole('button', { name: 'Add images' })).toBeVisible();
+        await review.close();
+    });
+
     test.fixme('GAP: plan limit dialog (CanvasCue is self-hosted; no plans)', async () => {});
 });
 

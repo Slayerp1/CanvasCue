@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Storage;
 
 class CreateCanvasVersion
 {
-    public function __construct(private readonly RecordActivity $recordActivity) {}
+    public function __construct(
+        private readonly RecordActivity $recordActivity,
+        private readonly ManageCanvasImages $images,
+    ) {}
 
     /**
      * @param  Asset|null  $sourceAsset  Replacement file for an image/PDF canvas; becomes the canvas's current file.
@@ -34,6 +37,9 @@ class CreateCanvasVersion
                 'source_asset_id' => $sourceAsset?->id ?? $canvas->source_asset_id,
                 'status' => Canvas::STATUS_ACTIVE,
             ]);
+
+            // Image canvases: the new version starts with the previous version's images (ADR-009).
+            $this->images->seedVersion($canvas, $version, $sourceAsset);
 
             // A new version is a new review round: reopen the canvas so reviewers can decide again.
             // Earlier decisions stay attached to their own version.

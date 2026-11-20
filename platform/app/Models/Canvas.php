@@ -148,6 +148,12 @@ class Canvas extends Model
     }
 
     /** @return HasMany<CanvasReminder, Canvas> */
+    /** Every image of an image canvas, across versions (ADR-009); also scopes `{image}` route bindings. */
+    public function images(): HasMany
+    {
+        return $this->hasMany(CanvasImage::class);
+    }
+
     public function reminders(): HasMany
     {
         return $this->hasMany(CanvasReminder::class);

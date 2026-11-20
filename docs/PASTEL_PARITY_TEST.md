@@ -8,7 +8,7 @@
 npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 ```
 
-**Result:** 29 passed, 3 pending (gaps below). See also `docs/PASTEL_GAP_ANALYSIS.md`.
+**Result:** 30 passed, 3 pending (gaps below), as of 2026-11-20. See also `docs/PASTEL_GAP_ANALYSIS.md`.
 
 ## Dashboard
 
@@ -18,6 +18,7 @@ npx playwright test tests/e2e/pastel-parity.spec.ts --reporter=list
 | Card hover actions: copy link, share, more (settings, move, archive, delete, with keyboard shortcuts) | ✅ | passes |
 | Sidebar: Home, New activity, Archive, Search (⌘K), projects with sort, add and sub-projects | ✅ | passes |
 | Canvas settings: name, URL (comments follow), ownership, notifications | ✅ | passes |
+| Multi-image canvas: upload several images, flip between them, add more | ✅ | passes |
 | Refresh the preview from canvas settings | ✅ (added 2026-11-19) | passes |
 | Plan-limit dialog with upgrade | ➖ Not applicable: self-hosted, no plans | pending |
 

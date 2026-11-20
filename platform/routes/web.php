@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\ProjectCanvasesController;
 use App\Http\Controllers\Canvases\AssetCanvasController;
 use App\Http\Controllers\Canvases\CanvasBulkController;
 use App\Http\Controllers\Canvases\CanvasController;
+use App\Http\Controllers\Canvases\CanvasImageController;
 use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
 use App\Http\Controllers\Canvases\CanvasShareController;
@@ -148,6 +149,19 @@ Route::middleware(['auth'])->group(function () {
         Route::post('projects/{project:public_id}/canvases/upload', [AssetCanvasController::class, 'store'])
             ->middleware('throttle:20,1')
             ->name('projects.canvases.upload');
+        // Multi-image canvases (ADR-009).
+        Route::post('canvases/{canvas:public_id}/images', [CanvasImageController::class, 'store'])
+            ->middleware('throttle:20,1')
+            ->name('canvases.images.store');
+        Route::post('canvases/{canvas:public_id}/images/reorder', [CanvasImageController::class, 'reorder'])
+            ->name('canvases.images.reorder');
+        Route::post('canvases/{canvas:public_id}/images/{image:public_id}/replace', [CanvasImageController::class, 'replace'])
+            ->middleware('throttle:20,1')
+            ->name('canvases.images.replace');
+        Route::patch('canvases/{canvas:public_id}/images/{image:public_id}', [CanvasImageController::class, 'update'])
+            ->name('canvases.images.update');
+        Route::delete('canvases/{canvas:public_id}/images/{image:public_id}', [CanvasImageController::class, 'destroy'])
+            ->name('canvases.images.destroy');
         Route::post('canvases/{canvas:public_id}/thumbnail/refresh', [AssetCanvasController::class, 'refreshThumbnail'])
             ->middleware('throttle:10,1')
             ->name('canvases.thumbnail.refresh');

@@ -22,7 +22,7 @@
 |---|---|
 | **Website from a URL.** It loads live through Pastel's proxy, so changes on the site show up without re-capturing. | ✅ Separate-origin proxy, falling back to a direct iframe. |
 | **Quick create** with a bookmarklet, or by putting a URL prefix (`…/on/<url>`) in front of any address. | ❌ Only the extension popup can create from the current page. |
-| **Images:** PNG, JPG, animated GIF. One canvas can hold **several images**, which can be added, reordered or replaced; replacing an image keeps its pins. | 🟡 Single image or PDF per canvas. Replacing creates a new version, and pins don't carry over. |
+| **Images:** PNG, JPG, animated GIF. One canvas can hold **several images**, which can be added, reordered or replaced; replacing an image keeps its pins. | ✅ Added 2026-11-20 (ADR-009): up to 50 images per canvas, add/rename/reorder/replace/delete, and replacing keeps pins. A new version copies the image list. Images with comments can't be deleted. |
 | **PDF:** "Update PDF" swaps the file and keeps comments on pages that still exist. | 🟡 A new version holds the new file; comments stay on the old version. |
 | **Video** (MP4/MOV/WEBM, processed after upload). Clicking pauses the video and pins the comment at that **timestamp**; selecting a comment seeks to it. Player has speed, loop, quality and volume, plus keyboard shortcuts (space, arrows, F, M, loop). | ❌ |
 | **Email:** forward to a personal address, upload `.eml`, or send a new version to a per-canvas address. Header fields (subject, preview text, from, to) can be commented on. | ❌ |
@@ -183,7 +183,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 4. Tokens: choose the use (API, MCP or CLI) and the expiry (7 days to 1 year). CLI `login` and `deploy` arrive with item F3.
 
 **Batch F: new canvas types (larger; each needs an ADR)**
-1. **Multi-image canvases**, with pins kept per image when an image is replaced.
+1. **Multi-image canvases**, with pins kept per image when an image is replaced. ✅ Done 2026-11-20 (ADR-009).
 2. **Video canvases:**
    - Needs transcoding (ffmpeg in the renderer service: a new dependency and an ADR).
    - Comments get a `timestamp_ms` anchor; the player has shortcuts.

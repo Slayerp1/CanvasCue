@@ -6,6 +6,28 @@
 
 ## Outcome
 
+**2026-11-20: Batch F item 1, multi-image canvases (ADR-009, accepted).**
+- **Data:**
+  - `canvas_images` holds one row per image per version, with a stable `anchor_path`: `/` for a canvas's original first image, `/image/{ulid}` for later ones. Comments keep using `anchor.route.path`.
+  - Migration `2026_11_20_140000_create_canvas_images_table` backfills one `/` row for every version of every existing image canvas. A test covers it.
+  - `ManageCanvasImages` handles seed, add, replace, rename, reorder and delete. `CreateCanvasVersion` copies the list into each new version; a "New version" file replaces the first image. `CreateAssetCanvas` takes `more_images[]`.
+- **Endpoints** (`update` on the canvas, latest version only):
+  - `canvases.images.store` (files[] up to 10 per request, 50 per canvas), `.replace`, `.update` (rename), `.reorder` and `.destroy`.
+  - Deleting fails with a 422 on an image with comments, or the last image. A website canvas returns 404.
+  - Files are served through the existing `canvases.asset` / `guest.canvases.asset` with `?image=`, so the access rules are unchanged; an id from another canvas returns 404.
+  - The payload `asset.images[]` gives id, name, path, url (a timestamp busts the cache, never an internal id), downloadUrl and width/height.
+- **UI:**
+  - `components/review/image-strip.tsx`: thumbnails, previous/next, "1 / 3", comment counts. Editors get Add images and a per-image menu: Rename (`window.prompt`), Replace, Move left/right, Delete.
+  - Selecting a comment opens its image.
+  - The sidebar shows the image name rather than `/image/…`, and "Page N" for PDF groups.
+  - New canvas → PDF / Images accepts several images.
+- **Tests:** `MultiImageCanvasTest` (9). Full server suite 559 passed.
+  - Browser: review and parity suites 31 passed and 3 skipped, run before the new parity e2e test "multi-image canvas" was added. That test passes on its own. a11y 7/7.
+- **Known limitations:**
+  - Rename uses a browser prompt.
+  - Replaced files stay in storage.
+  - "Show comments on current page only" doesn't yet follow the current image.
+
 **2026-11-20: Pastel parity, batch E (export and integrations).** Native Jira/Asana/Trello/Monday/ClickUp export was skipped by user decision; webhooks plus Zapier/Make cover it. The parity e2e `GAP` fixme for it stays as a reminder of the difference.
 - **Export picker:** the review Export menu opens "Export feedback…" (`components/review/export-dialog.tsx`): all comments, by status, or the selected comments, as CSV or PDF.
   - The server parses `status=a,b` and `threads=id,id` (at most 200) in `ExportThreadFilter`. Unknown statuses give a 422, and thread ids are matched inside the exported canvas only.

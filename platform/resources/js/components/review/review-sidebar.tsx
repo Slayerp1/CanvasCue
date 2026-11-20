@@ -725,7 +725,11 @@ function PageGroups({
                         >
                             <ChevronRight className={cn('size-3.5 shrink-0 transition-transform', open && 'rotate-90')} aria-hidden="true" />
                             <span className="min-w-0 truncate" title={path}>
-                                {path}
+                                {/^\/page\/\d+$/.test(path)
+                                    ? `Page ${path.slice(6)}`
+                                    : path.startsWith('/image/')
+                                      ? (items[0]?.anchor.route.title ?? 'Image')
+                                      : path}
                             </span>
                             <span className="ml-auto shrink-0 font-normal">{items.length}</span>
                         </button>
@@ -1012,7 +1016,9 @@ function ThreadDetail({
                         <div className="truncate" title={thread.anchor.route.path ?? undefined}>
                             {/^\/page\/\d+$/.test(thread.anchor.route.path ?? '')
                                 ? `Page ${thread.anchor.route.path!.slice(6)}`
-                                : (thread.anchor.route.path ?? 'Unknown page')}
+                                : (thread.anchor.route.path ?? '').startsWith('/image/')
+                                  ? (thread.anchor.route.title ?? 'Image')
+                                  : (thread.anchor.route.path ?? 'Unknown page')}
                         </div>
                         <div className="mt-0.5 flex items-center gap-1.5">
                             <DeviceIcon className="size-3.5" aria-hidden="true" />

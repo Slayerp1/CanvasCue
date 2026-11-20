@@ -3,6 +3,7 @@
 namespace App\Domain\Canvases\Services;
 
 use App\Models\Canvas;
+use App\Models\CanvasImage;
 use App\Models\CanvasVersion;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -15,7 +16,7 @@ class CanvasAssetResponse
     /**
      * @param  int|null  $versionNumber  Serve that version's file; defaults to the canvas's current file.
      */
-    public function make(Canvas $canvas, ?int $versionNumber = null, bool $download = false): StreamedResponse
+    public function make(Canvas $canvas, ?int $versionNumber = null, bool $download = false, ?string $imageId = null): StreamedResponse
     {
         $canvas->loadMissing('sourceAsset');
         $asset = $canvas->sourceAsset;
@@ -23,6 +24,12 @@ class CanvasAssetResponse
             $version = $canvas->versions()->where('version_number', $versionNumber)->first();
             abort_if($version === null, 404);
             $asset = $version->sourceAsset ?? $asset;
+        }
+        // One image of a multi-image canvas (ADR-009); ids from other canvases are not found.
+        if ($imageId !== null) {
+            $image = CanvasImage::query()->where('canvas_id', $canvas->id)->where('public_id', $imageId)->with('sourceAsset')->first();
+            abort_if($image === null, 404);
+            $asset = $image->sourceAsset;
         }
         abort_if(! $canvas->isAssetCanvas() || $asset === null || ! Storage::disk($asset->disk)->exists($asset->path), 404);
         abort_unless(array_key_exists((string) $asset->mime_type, Canvas::ASSET_MIME_TYPES), 404);
@@ -83,6 +90,35 @@ class CanvasAssetResponse
             'height' => data_get($asset?->metadata, 'height'),
             // Only the current file's page 1 may become the dashboard thumbnail.
             'hasThumbnail' => $canvas->thumbnail_asset_id !== null || ! $isCurrent,
+            'images' => $canvas->type === Canvas::TYPE_IMAGE ? $this->images($canvas, $url, $version, $downloadable) : [],
         ];
+    }
+
+    /**
+     * The images of an image canvas for one version (the latest when none is given), in order.
+     *
+     * @return list<array{id: string, name: string|null, path: string, url: string, downloadUrl: string|null, width: int|null, height: int|null}>
+     */
+    private function images(Canvas $canvas, string $url, ?CanvasVersion $version, bool $downloadable): array
+    {
+        $version ??= $canvas->versions()->orderByDesc('version_number')->first();
+        if ($version === null) {
+            return [];
+        }
+
+        return $version->images()->with('sourceAsset')->get()->map(function (CanvasImage $image) use ($url, $version, $downloadable): array {
+            $query = ['image' => $image->public_id, 'version' => $version->version_number];
+
+            return [
+                'id' => $image->public_id,
+                'name' => $image->name ?? $image->sourceAsset?->original_name,
+                'path' => $image->anchor_path,
+                // The timestamp busts the browser cache after "Replace" (never an internal id).
+                'url' => $url.'?'.http_build_query([...$query, 't' => $image->updated_at?->timestamp]),
+                'downloadUrl' => $downloadable ? $url.'?'.http_build_query([...$query, 'download' => 1]) : null,
+                'width' => data_get($image->sourceAsset?->metadata, 'width'),
+                'height' => data_get($image->sourceAsset?->metadata, 'height'),
+            ];
+        })->all();
     }
 }

@@ -1018,6 +1018,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                             asset={assetSource}
                                             canvasId={canvas.id}
                                             canManage={!isGuest && canvas.review.capabilities?.manage === true}
+                                            canEditImages={!isGuest && canvas.review.capabilities?.manage === true && !versionClosed}
                                             title={canvas.title}
                                             mode={mode}
                                             threads={liveThreads}
