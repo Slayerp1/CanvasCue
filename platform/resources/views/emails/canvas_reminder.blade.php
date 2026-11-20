@@ -27,5 +27,11 @@
         </div>
     </div>
 
+    @if(!empty($unsubscribeUrl))
+        <p style="max-width: 600px; margin: 16px auto 0; text-align: center; font-size: 12px; color: #86837f;">
+            Don't want reminders about this canvas? <a href="{{ $unsubscribeUrl }}" style="color: #86837f;">Unsubscribe</a>
+        </p>
+    @endif
+
 </body>
 </html>

@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->validateCsrfTokens(except: [
             '_testing/*',
+            // Signed unsubscribe links (RFC 8058 one-click POST from mail clients); the signature is the proof.
+            'unsubscribe/c/*',
         ]);
         $middleware->alias([
             'active_workspace' => EnsureActiveWorkspace::class,

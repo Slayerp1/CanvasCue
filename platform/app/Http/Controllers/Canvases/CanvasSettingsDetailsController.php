@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Canvases;
 
 use App\Domain\Canvases\Actions\UpdateCanvasDetails;
+use App\Domain\Canvases\Services\ClientEmailPreferences;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Http\Controllers\Controller;
@@ -38,6 +39,8 @@ class CanvasSettingsDetailsController extends Controller
             'members' => $members,
             'owner_id' => $canvas->creator?->public_id,
             'notification_preference' => $notificationSetting?->notification_preference ?? 'all',
+            'client_emails_enabled' => app(ClientEmailPreferences::class)->enabledFor($canvas),
+            'can_manage' => Gate::forUser($request->user())->allows('update', $canvas),
         ]);
     }
 
@@ -55,6 +58,7 @@ class CanvasSettingsDetailsController extends Controller
             'source_url' => [$canvas->serverMayFetch() ? 'required' : 'nullable', 'string'],
             'owner_id' => ['required', 'string', 'exists:users,public_id'],
             'notification_preference' => ['required', 'string', 'in:all,replies'],
+            'client_emails_enabled' => ['sometimes', 'boolean'],
         ]);
 
         // Validate URL Safety
@@ -86,6 +90,7 @@ class CanvasSettingsDetailsController extends Controller
             $validated['title'],
             $safeUrl,
             $validated['notification_preference'],
+            array_key_exists('client_emails_enabled', $validated) ? (bool) $validated['client_emails_enabled'] : null,
         );
 
         return response()->json([

@@ -57,11 +57,14 @@ class SearchWorkspace
                 ->where(fn (Builder $query) => $this->whereCanvasVisible($query, $viewer))
                 ->where(function (Builder $query) use ($pattern): void {
                     $query->whereRaw("LOWER(title) LIKE ? ESCAPE '!'", [$pattern])
-                        ->orWhereRaw("LOWER(normalized_url) LIKE ? ESCAPE '!'", [$pattern]);
+                        ->orWhereRaw("LOWER(normalized_url) LIKE ? ESCAPE '!'", [$pattern])
+                        // "Canvases Sam made": the creator's name also matches.
+                        ->orWhereHas('creator', fn (Builder $creator) => $creator->whereRaw("LOWER(name) LIKE ? ESCAPE '!'", [$pattern]));
                 })
                 ->orderByRaw("CASE WHEN LOWER(title) = ? THEN 0 WHEN LOWER(title) LIKE ? ESCAPE '!' THEN 1 ELSE 2 END", [$term, $prefix])
                 ->orderBy('title')
-                ->orderBy('id'),
+                ->orderBy('id')
+                ->with('creator:id,name'),
             $offset,
             $perPage,
         );
@@ -112,6 +115,7 @@ class SearchWorkspace
                 'type' => 'canvas',
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
+                'created_by' => $canvas->creator?->name,
                 'url' => route('canvases.show', $canvas->public_id),
             ])->all(),
             'comment_threads' => $threads->map(fn (CommentThread $thread): array => [

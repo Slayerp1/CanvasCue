@@ -3,6 +3,7 @@
 namespace App\Domain\Canvases\Actions;
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Canvases\Services\ClientEmailPreferences;
 use App\Domain\Canvases\Services\SafeWebsiteUrl;
 use App\Models\Canvas;
 use App\Models\CanvasUserNotification;
@@ -20,8 +21,10 @@ class UpdateCanvasDetails
         string $title,
         ?SafeWebsiteUrl $url,
         string $notificationPreference,
+        ?bool $clientEmailsEnabled = null,
     ): void {
-        DB::transaction(function () use ($canvas, $actor, $owner, $title, $url, $notificationPreference): void {
+        DB::transaction(function () use ($canvas, $actor, $owner, $title, $url, $notificationPreference, $clientEmailsEnabled): void {
+            $previousClientEmails = data_get($canvas->settings, ClientEmailPreferences::SETTING, true) !== false;
             $previousTitle = $canvas->title;
             $previousOwnerId = $canvas->created_by_user_id;
             $previousNormalizedUrl = $canvas->normalized_url;
@@ -32,6 +35,9 @@ class UpdateCanvasDetails
                 'source_url' => $url?->original,
                 'normalized_url' => $url?->normalized,
                 'created_by_user_id' => $owner->id,
+                // Per-canvas switch for emails to people outside the workspace.
+                'settings' => $clientEmailsEnabled === null ? null
+                    : array_merge($canvas->settings ?? [], [ClientEmailPreferences::SETTING => $clientEmailsEnabled]),
             ], fn ($value) => $value !== null));
 
             CanvasUserNotification::updateOrCreate(
@@ -43,6 +49,7 @@ class UpdateCanvasDetails
                 $previousTitle !== $title ? 'canvas.renamed' : null,
                 $previousOwnerId !== $owner->id ? 'canvas.owner_changed' : null,
                 $url !== null && $previousNormalizedUrl !== $url->normalized ? 'canvas.source_changed' : null,
+                $clientEmailsEnabled !== null && $clientEmailsEnabled !== $previousClientEmails ? 'canvas.client_emails_changed' : null,
             ]);
 
             foreach ($events as $event) {

@@ -1,6 +1,7 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -43,9 +44,26 @@ export interface CanvasCardProps {
     onArchive?: (canvas: MockCanvas) => void;
     onUnarchive?: (canvas: MockCanvas) => void;
     onDelete?: (canvas: MockCanvas) => void;
+    /** Bulk selection on the dashboard: shows a checkbox on the card when provided. */
+    selected?: boolean;
+    selectionActive?: boolean;
+    onSelectChange?: (canvas: MockCanvas, selected: boolean) => void;
 }
 
-export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onUnarchive, onDelete }: CanvasCardProps) {
+export function CanvasCard({
+    canvas,
+    onOpen,
+    onCopyLink,
+    onShare,
+    onSettings,
+    onMove,
+    onArchive,
+    onUnarchive,
+    onDelete,
+    selected = false,
+    selectionActive = false,
+    onSelectChange,
+}: CanvasCardProps) {
     const [isCopied, setIsCopied] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -62,6 +80,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [initialSourceUrl, setInitialSourceUrl] = useState(canvas.normalizedUrl || canvas.source_url || '');
     const [initialOwnerId, setInitialOwnerId] = useState('');
     const [initialNotificationPreference, setInitialNotificationPreference] = useState('all');
+    const [clientEmailsEnabled, setClientEmailsEnabled] = useState(true);
+    const [initialClientEmailsEnabled, setInitialClientEmailsEnabled] = useState(true);
 
     // locally displayed state to prevent page reloads from unmounting the dialog
     const [displayedTitle, setDisplayedTitle] = useState(canvas.title);
@@ -113,6 +133,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     setNotificationPreference(data.notification_preference || 'all');
                     setInitialOwnerId(data.owner_id || '');
                     setInitialNotificationPreference(data.notification_preference || 'all');
+                    setClientEmailsEnabled(data.client_emails_enabled !== false);
+                    setInitialClientEmailsEnabled(data.client_emails_enabled !== false);
                     setInitialTitle(canvas.title);
                     setInitialSourceUrl(canvas.normalizedUrl || canvas.source_url || '');
                 })
@@ -139,6 +161,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     source_url: sourceUrl,
                     owner_id: ownerId,
                     notification_preference: notificationPreference,
+                    client_emails_enabled: clientEmailsEnabled,
                 }),
             });
 
@@ -148,6 +171,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 setInitialSourceUrl(sourceUrl);
                 setInitialOwnerId(ownerId);
                 setInitialNotificationPreference(notificationPreference);
+                setInitialClientEmailsEnabled(clientEmailsEnabled);
                 setDisplayedTitle(title);
                 setDisplayedDomain(canvasDomain({ normalizedUrl: sourceUrl, canvasType: canvas.canvasType }));
                 setSuccessMsg('Canvas settings saved successfully!');
@@ -196,8 +220,21 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         <article className="flex h-full w-full flex-col justify-between pb-4">
             <div className="draggable-card-wrapper can-drag flex flex-1 flex-col" draggable="true">
                 <div
-                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-2 ${isDropdownOpen ? 'ring-2 ring-[#0F766E] ring-offset-2' : ''}`}
+                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-2 ${isDropdownOpen || selected ? 'ring-2 ring-[#0F766E] ring-offset-2' : ''}`}
                 >
+                    {onSelectChange && (
+                        <div
+                            className={`absolute top-3 left-3 z-30 transition-opacity ${selectionActive || selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}
+                        >
+                            <Checkbox
+                                checked={selected}
+                                onCheckedChange={(value) => onSelectChange(canvas, value === true)}
+                                aria-label={`Select ${canvas.title}`}
+                                data-testid="canvas-select"
+                                className="border-gray-400 bg-white shadow-sm data-[state=checked]:border-[#0F766E] data-[state=checked]:bg-[#0F766E] data-[state=checked]:text-white"
+                            />
+                        </div>
+                    )}
                     {/* Inner Image Frame */}
                     <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">
                         {previewUrl ? (
@@ -677,6 +714,24 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             </label>
                                         </div>
                                     </div>
+
+                                    <div className="space-y-2 border-t border-gray-100 pt-4">
+                                        <Label className="text-sm font-medium text-gray-700">Clients</Label>
+                                        <label className="flex cursor-pointer items-start gap-3">
+                                            <Checkbox
+                                                checked={clientEmailsEnabled}
+                                                onCheckedChange={(value) => setClientEmailsEnabled(value === true)}
+                                                data-testid="client-emails-toggle"
+                                                className="mt-0.5 size-4 border-gray-300 data-[state=checked]:border-[#0F766E] data-[state=checked]:bg-[#0F766E] data-[state=checked]:text-white"
+                                            />
+                                            <span>
+                                                <span className="block text-sm text-gray-700">Email clients about this canvas</span>
+                                                <span className="block text-[12px] text-gray-500">
+                                                    Reminders and nudges to people outside your team. Each email has an unsubscribe link.
+                                                </span>
+                                            </span>
+                                        </label>
+                                    </div>
                                 </TabsContent>
 
                                 {errorMsg && <p className="mt-3 text-[12px] font-medium text-red-600">{errorMsg}</p>}
@@ -692,7 +747,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             (title === initialTitle &&
                                                 sourceUrl === initialSourceUrl &&
                                                 ownerId === initialOwnerId &&
-                                                notificationPreference === initialNotificationPreference)
+                                                notificationPreference === initialNotificationPreference &&
+                                                clientEmailsEnabled === initialClientEmailsEnabled)
                                         }
                                         className="h-9 bg-[#0F766E] px-4 text-sm text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                                     >

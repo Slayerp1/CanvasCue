@@ -105,7 +105,7 @@
 | **Deadline:** pauses automatically, with a calendar icon before it and a "paused" badge after. | ✅ |
 | **Reminders:** need a deadline and have a date and time. Recipients are reviewers or new emails. The **queue shows sent, pending and cancelled**. **Changing the deadline cancels its reminders.** | ✅ Added 2026-11-20. Reminder emails to outside people now carry a working guest link. |
 | Invite by email with a message; copy link; "Previously viewed". | ✅ |
-| **Client emails:** the owner can turn all client emails off, and a client can opt back in for one canvas. | 🟡 Account-level switch only. No per-canvas or per-guest control. |
+| **Client emails:** the owner can turn all client emails off, and a client can opt back in for one canvas. | 🟡 Account-level switch plus a per-canvas switch (Canvas settings → Notifications), and each client email has a one-click unsubscribe link. A client can't opt back in yet. |
 
 ## 5. Notifications
 | Pastel behaviour | CanvasCue |
@@ -118,13 +118,13 @@
 | Pastel behaviour | CanvasCue |
 |---|---|
 | Home with recent projects and canvases; New activity; Archive; ⌘K search. | ✅ |
-| ⌘K searches canvas name, URL **and creator**. | 🟡 Name and URL only. |
-| Dashboard sorts by recent or name, and **filters by type and creation date**. | ❌ No type or date filter. |
-| **Bulk canvas actions:** select several, then move, archive or delete; unarchive in Archive. | ❌ Per card only. |
+| ⌘K searches canvas name, URL **and creator**. | ✅ |
+| Dashboard sorts by recent or name, and **filters by type and creation date**. | ✅ Type and date filters (kept in the URL). |
+| **Bulk canvas actions:** select several, then move, archive or delete; unarchive in Archive. | ✅ |
 | Card menu: settings, move, archive, delete, with shortcuts. | ✅ |
 | **Canvas settings** has four tabs: Edit (name, URL), Ownership (transfer), Notifications, and Recapture thumbnail. | ✅ |
 | Sub-projects inherit visibility and can't be more open than their parent. | ✅ (max depth 3) |
-| **Archived canvas:** no new comments or replies, but **status changes and renaming still work**. | 🟡 Status changes are blocked today. |
+| **Archived canvas:** no new comments or replies, but **status changes and renaming still work**. | ✅ Status changes work (single and bulk); other thread edits stay blocked. |
 | **Roles:** admins can do everything except billing, including transferring or editing anyone's canvases. | ✅ |
 
 ## 7. Integrations, API and AI
@@ -170,7 +170,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 3. Reminder queue with sent, pending and cancelled states; changing the deadline cancels pending reminders.
 4. Automatic link scans when a canvas is created and when a page gets its first comment (throttled), plus an issues email for the owner.
 
-**Batch D: dashboard and workspace**
+**Batch D: dashboard and workspace** ✅ Done 2026-11-20
 1. Bulk select canvases: move, archive or delete; unarchive in Archive.
 2. Dashboard filters by type and creation date; ⌘K also matches the creator's name.
 3. Archived canvases allow status changes (policy fix with tests).

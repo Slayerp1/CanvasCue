@@ -1,10 +1,31 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-11-19 Asia/Kolkata
+**Last updated:** 2026-11-20 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
 **Branch:** `main`
 
 ## Outcome
+
+**2026-11-20: Pastel parity, batch D (dashboard and workspace).**
+- **Bulk canvas actions:** `workspaces.canvases.bulk` (POST JSON `{action: move|archive|restore|delete, canvas_ids[], project_id?}`, at most 100 ids).
+  - Logic in `BulkUpdateCanvases`. Each canvas is authorized with the same ability as the single action, and refused ones are counted in `skipped`/`notAllowed`.
+  - Ids from other workspaces are never loaded. Moving into another workspace's project returns 404 `project_not_found`; into an archived project, 422 `project_archived`.
+  - UI: a checkbox on each dashboard card, `canvas-bulk-bar.tsx`, and bulk mode in `MoveCanvasDialog`. Delete needs confirmation.
+- **Archive view** now also lists archived canvases inside projects ("Archived in projects"), so they can be unarchived.
+- **Dashboard filters:** `canvas_type` (website/image/pdf) and `created` (7d/30d/90d) query parameters, applied on the server.
+  - **Fixed:** the dashboard used to load canvases with a reduced column list. `type` was always missing, and the permission flags were worked out without `is_private`/`created_by_user_id`. It now loads full rows.
+- **⌘K** matches canvases by the creator's name and shows "by Name".
+- **Archived canvases:** a new `CommentThreadPolicy::changeStatus` lets status changes through (single and bulk) on archived canvases. Replies and other edits stay blocked.
+- **Client emails:**
+  - Per-canvas switch `settings.client_emails_enabled` (default on), edited in Canvas settings → Notifications and recorded as `canvas.client_emails_changed` activity.
+  - Reminders and nudges to people outside the workspace carry a signed unsubscribe link (`canvases.unsubscribe`, plus the `List-Unsubscribe` / `List-Unsubscribe-Post` headers). The link holds a hash of the address, never the address.
+  - GET only shows a confirmation, because mail scanners follow links. POST records the opt-out; this route is exempt from CSRF so RFC 8058 one-click works.
+  - The reminder job cancels with `client_emails_disabled` or `recipient_unsubscribed`, and nudge skips those people.
+  - Migration: `2026_11_20_130000_create_canvas_email_opt_outs_table`, which stores only a SHA-256 of the address.
+- **Tests:** `DashboardBatchDTest` (10). Full server suite 546 passed; the review and parity browser suites 31 passed, 3 skipped.
+- **Known limitations:**
+  - Bulk selection exists on the dashboard only, not the project page.
+  - A client who unsubscribed can't opt back in themselves.
 
 **2026-11-20: Pastel parity, batch C (Next steps, reminders, link scans).**
 - **Working reminder links for outside reviewers.** Reminder emails used to point to the member-only review page, which guests can't open.

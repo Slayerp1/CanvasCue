@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Canvases\Services\ClientEmailPreferences;
 use App\Domain\Canvases\Services\GuestReminderLink;
 use App\Domain\Notifications\Enums\EmailDeliveryMode;
 use App\Domain\Notifications\Services\NotificationDeliveryTelemetry;
@@ -87,6 +88,15 @@ class SendCanvasReminderJob implements ShouldBeUnique, ShouldQueue
                 return;
             }
 
+            // The canvas owner switched client emails off, or this person unsubscribed.
+            $clientEmails = app(ClientEmailPreferences::class);
+            if (($blocked = $clientEmails->blockReason($canvas, $reminder->email)) !== null) {
+                $reminder->forceFill(['cancelled_at' => now()])->save();
+                $telemetry->cancelled('deadline_reminder', $this->identifiers($reminder, 'external_guest'), $blocked);
+
+                return;
+            }
+
             // Outside the workspace: a guest link that works (null when guest access is off).
             $reviewUrl = app(GuestReminderLink::class)->forEmail($canvas, $reminder->email, $creator);
             if ($reviewUrl === null) {
@@ -96,7 +106,11 @@ class SendCanvasReminderJob implements ShouldBeUnique, ShouldQueue
                 return;
             }
 
-            Mail::to($reminder->email)->send(new CanvasFeedbackReminderMail($reminder, $reviewUrl));
+            Mail::to($reminder->email)->send(new CanvasFeedbackReminderMail(
+                $reminder,
+                $reviewUrl,
+                $clientEmails->unsubscribeUrl($canvas, $reminder->email),
+            ));
         }
 
         $reminder->update([

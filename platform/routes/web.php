@@ -5,10 +5,12 @@ use App\Domain\Projects\Actions\UpdateProject;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\Api\ProjectCanvasesController;
 use App\Http\Controllers\Canvases\AssetCanvasController;
+use App\Http\Controllers\Canvases\CanvasBulkController;
 use App\Http\Controllers\Canvases\CanvasController;
 use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
 use App\Http\Controllers\Canvases\CanvasShareController;
+use App\Http\Controllers\Canvases\CanvasUnsubscribeController;
 use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
 use App\Http\Controllers\Canvases\GuestAccessController;
@@ -133,6 +135,9 @@ Route::middleware(['auth'])->group(function () {
 
         Route::post('workspaces/{workspace:public_id}/projects', [ProjectController::class, 'store'])->name('workspaces.projects.store');
         Route::post('workspaces/{workspace:public_id}/canvases', [CanvasController::class, 'storeGlobal'])->name('workspaces.canvases.store');
+        Route::post('workspaces/{workspace:public_id}/canvases/bulk', CanvasBulkController::class)
+            ->middleware('throttle:30,1')
+            ->name('workspaces.canvases.bulk');
         Route::get('projects/{project:public_id}/canvases', [ProjectCanvasesController::class, 'index'])->name('projects.canvases.index');
         Route::post('projects/{project:public_id}/canvases', [CanvasController::class, 'store'])->name('projects.canvases.store');
         // Image and PDF canvases (uploaded file instead of a website URL).
@@ -213,6 +218,12 @@ Route::middleware(['web', 'active_workspace'])->group(function () {
 // Guest Access Routes
 Route::middleware(['web'])->group(function () {
     Route::get('guest/c/{token}', [GuestAccessController::class, 'show'])->name('guest.canvases.show');
+    Route::get('unsubscribe/c/{canvas:public_id}/{recipient}', [CanvasUnsubscribeController::class, 'show'])
+        ->middleware(['signed', 'throttle:30,1'])
+        ->name('canvases.unsubscribe');
+    Route::post('unsubscribe/c/{canvas:public_id}/{recipient}', [CanvasUnsubscribeController::class, 'store'])
+        ->middleware(['signed', 'throttle:30,1'])
+        ->name('canvases.unsubscribe.store');
     Route::post('guest/c/{token}/unlock', [GuestAccessController::class, 'unlock'])->name('guest.canvases.unlock');
     Route::post('guest/c/{token}/identify', [GuestAccessController::class, 'identify'])->name('guest.canvases.identify');
     Route::post('guest/c/{token}/threads', [GuestAccessController::class, 'storeThread'])

@@ -40,7 +40,8 @@ class BulkUpdateCommentThreads
         $result = ['updated' => 0, 'skipped' => count(array_unique($threadIds)) - $threads->count(), 'notAllowed' => 0, 'invalidTransition' => 0];
 
         foreach ($threads as $thread) {
-            if (! Gate::forUser($actor)->allows('update', $thread)) {
+            // Status changes stay possible on an archived canvas; every other action needs a live one.
+            if (! Gate::forUser($actor)->allows($action === 'status' ? 'changeStatus' : 'update', $thread)) {
                 $result['notAllowed']++;
                 $result['skipped']++;
 

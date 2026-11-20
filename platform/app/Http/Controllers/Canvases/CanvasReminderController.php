@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Canvases;
 use App\Domain\Canvases\Actions\BuildNextSteps;
 use App\Domain\Canvases\Actions\DeleteCanvasReminder;
 use App\Domain\Canvases\Actions\ScheduleCanvasReminders;
+use App\Domain\Canvases\Services\ClientEmailPreferences;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendCanvasReminderJob;
 use App\Models\Canvas;
 use App\Models\CanvasReminder;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -111,11 +113,14 @@ class CanvasReminderController extends Controller
             ->pluck('email')
             ->map(fn (string $email): string => strtolower(trim($email)))
             ->unique()
+            // Skip people outside the workspace when client emails are off or they unsubscribed.
+            ->reject(fn (string $email): bool => $this->isExternal($canvas, $email)
+                && app(ClientEmailPreferences::class)->blockReason($canvas, $email) !== null)
             ->take(50)
             ->values();
 
         if ($pending->isEmpty()) {
-            return response()->json(['code' => 'nobody_to_nudge', 'message' => 'Everyone has already left feedback.'], 422);
+            return response()->json(['code' => 'nobody_to_nudge', 'message' => 'Nobody is waiting for a reminder: everyone has left feedback or opted out of emails.'], 422);
         }
         if (! Cache::add('canvas-nudge:'.$canvas->id, true, now()->addHour())) {
             return response()->json(['code' => 'nudge_cooldown', 'message' => 'Reviewers were reminded less than an hour ago.'], 429);
@@ -131,5 +136,12 @@ class CanvasReminderController extends Controller
         }
 
         return response()->json(['sent' => $pending->count(), 'message' => 'Reminder sent to '.$pending->count().' '.($pending->count() === 1 ? 'reviewer' : 'reviewers').'.']);
+    }
+
+    private function isExternal(Canvas $canvas, string $email): bool
+    {
+        $user = User::query()->where('email', $email)->first();
+
+        return ! ($user && $user->can('view', $canvas));
     }
 }

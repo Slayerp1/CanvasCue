@@ -27,6 +27,7 @@ final class ActivityLabels
             'canvas.renamed' => 'Renamed a canvas',
             'canvas.owner_changed' => 'Changed the canvas owner',
             'canvas.source_changed' => 'Changed the canvas source',
+            'canvas.client_emails_changed' => 'Changed client email settings',
             'canvas.moved' => 'Moved a canvas',
             'project.created' => 'Created a project',
             'project.updated' => 'Updated a project',

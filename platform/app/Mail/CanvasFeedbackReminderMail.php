@@ -8,6 +8,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
+use Illuminate\Mail\Mailables\Headers;
 use Illuminate\Queue\SerializesModels;
 
 class CanvasFeedbackReminderMail extends Mailable
@@ -19,11 +20,28 @@ class CanvasFeedbackReminderMail extends Mailable
      */
     /**
      * @param  string|null  $reviewUrl  link the recipient can open (guest link for people outside the workspace)
+     * @param  string|null  $unsubscribeUrl  signed opt-out link, only for people outside the workspace
      */
     public function __construct(
         public CanvasReminder $reminder,
         public ?string $reviewUrl = null,
+        public ?string $unsubscribeUrl = null,
     ) {}
+
+    /**
+     * One-click unsubscribe (RFC 8058) for people outside the workspace.
+     */
+    public function headers(): Headers
+    {
+        if ($this->unsubscribeUrl === null) {
+            return new Headers;
+        }
+
+        return new Headers(text: [
+            'List-Unsubscribe' => '<'.$this->unsubscribeUrl.'>',
+            'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click',
+        ]);
+    }
 
     /**
      * Get the message envelope.

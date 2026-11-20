@@ -9,6 +9,7 @@ type SearchResult = {
     name?: string;
     title?: string;
     canvas_title?: string;
+    created_by?: string | null;
     url: string;
 };
 
@@ -85,6 +86,7 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
                             <CommandItem key={c.id} onSelect={() => navigate(c.url)}>
                                 <FileImage className="mr-2 h-4 w-4" />
                                 <span>{c.title}</span>
+                                {c.created_by && <span className="ml-2 text-xs text-gray-400">by {c.created_by}</span>}
                             </CommandItem>
                         ))}
                     </CommandGroup>
