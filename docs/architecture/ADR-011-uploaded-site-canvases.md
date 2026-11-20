@@ -49,4 +49,4 @@ Uploaded files are **attacker-controllable code**. They must never run on the ap
 - Static sites, exported prototypes and SPAs with relative assets work, and comments anchor like a live website.
 - Sites calling their own backend APIs fail, because there is no backend. That is expected for an upload.
 - Old versions show the current bundle in the frame. Their comments remain, but they don't re-render the old files (known limitation).
-- Unpacked files use disk space per version, with no cleanup job yet (same as replaced images).
+- Unpacked files use disk space per version. Since 2026-11-20 the daily `canvascue:prune-storage` job removes them once no version or canvas uses the upload.

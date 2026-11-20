@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 Schedule::command('canvas:send-reminders')->everyMinute();
 Schedule::command('canvascue:send-digests')->everyThirtyMinutes()->withoutOverlapping();
 Schedule::command('canvascue:analytics-prune')->daily()->withoutOverlapping();
+// Unused files (deleted versions, replaced images, unpacked sites, abandoned uploads); deleted canvases keep theirs.
+Schedule::command('canvascue:prune-storage')->dailyAt('03:30')->withoutOverlapping();

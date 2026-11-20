@@ -34,4 +34,4 @@ Comparable products also let you **replace** one image, for example with a fixed
 - Single-image canvases look and behave exactly as before. The image strip only appears for managers, or once a canvas has two or more images.
 - The review surface shows one image at a time with a strip of thumbnails. Selecting a comment opens its image.
 - PDFs are unchanged. Mixing PDFs and images in one canvas is out of scope.
-- Storage grows with replaced files. This is the same open limitation as deleted versions: no cleanup job yet.
+- Replaced files stay while any version uses them. Since 2026-11-20 the daily `canvascue:prune-storage` job removes them once nothing does.

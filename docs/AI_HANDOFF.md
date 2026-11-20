@@ -6,6 +6,21 @@
 
 ## Outcome
 
+**2026-11-20: Storage clean-up job.**
+- `App\Domain\Storage\PruneOrphanedStorage` plus `canvascue:prune-storage {--dry-run} {--grace-hours=24}`, scheduled daily at 03:30. See `docs/STORAGE_CLEANUP.md`.
+- **What it removes:**
+  - asset rows (and their files and site folders) referenced by no canvas (deleted ones included), version, canvas image, thread screenshot or comment attachment;
+  - stray files in CanvasCue's own folders that have no asset row;
+  - unpacked site folders with no asset.
+- **Never removed:**
+  - anything newer than the grace period;
+  - a file whose path another asset row still uses (website thumbnails share one path);
+  - anything outside the known folders.
+- **Deleted canvases keep their files:** a purge or retention period needs a user decision.
+- **Dry run on local dev data:** 47 stray files (3.7 MB). Of these, 35 are thumbnails of canvases that no longer exist (hard-deleted e2e fixtures) and 12 are files in test workspaces. Not deleted.
+- **Tests:** `StoragePruneTest` (7). Full server suite 593 passed.
+- **Note:** `Number::fileSize` needs ext-intl, which isn't installed locally, so the command formats sizes itself.
+
 **2026-11-20: Project pages create every canvas type.**
 - The project page's website-only `NewCanvasModal` is replaced by the shared `NewCanvasDialog` with a new `project` prop. Its website and file uploads post to `projects.canvases.store` / `projects.canvases.upload`.
 - PDF / Images and Email (.eml) are enabled in the project's New canvas menu, and the dialog's file tab is now called "Files".
