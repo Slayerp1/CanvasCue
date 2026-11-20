@@ -33,6 +33,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
         reset,
         clearErrors,
         post,
+        transform,
         processing,
         errors: serverErrors,
     } = useForm<NewCanvasForm>({
@@ -101,16 +102,22 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
     const handleSubmit: FormEventHandler = (e) => {
         e.preventDefault();
 
-        // Simple client side validation for the mock
-        if (!data.source_url) {
-            setErrors({ source_url: 'The URL field is required.' });
+        // People type "example.com" (as the placeholder suggests); add https:// when no scheme is given.
+        const raw = data.source_url.trim();
+        if (!raw) {
+            setErrors({ source_url: 'Enter a website address.' });
             return;
         }
-
+        const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`;
+        let parsed: URL;
         try {
-            new URL(data.source_url);
+            parsed = new URL(withScheme);
         } catch {
-            setErrors({ source_url: 'Please enter a valid URL.' });
+            setErrors({ source_url: 'Enter a valid website address, like example.com.' });
+            return;
+        }
+        if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname.includes('.')) {
+            setErrors({ source_url: 'Enter a valid website address, like example.com.' });
             return;
         }
 
@@ -120,6 +127,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
             return;
         }
 
+        transform((form) => ({ ...form, source_url: withScheme }));
         post(route('workspaces.canvases.store', currentWorkspace.id), {
             preserveScroll: true,
             onSuccess: handleClose,
@@ -231,7 +239,13 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                             <div className="relative">
                                 <input
                                     id="nc-source-url"
-                                    type="url"
+                                    type="text"
+                                    inputMode="url"
+                                    autoCapitalize="none"
+                                    autoCorrect="off"
+                                    spellCheck={false}
+                                    aria-invalid={Boolean(errors.source_url || serverErrors.source_url)}
+                                    aria-describedby={errors.source_url || serverErrors.source_url ? 'nc-source-url-error' : undefined}
                                     placeholder="example-website.com"
                                     value={data.source_url}
                                     onChange={(e) => {
@@ -244,6 +258,7 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                 />
                                 <button
                                     type="submit"
+                                    aria-label="Create canvas"
                                     disabled={processing || !data.source_url.trim()}
                                     className={`absolute top-1/2 right-2 -translate-y-1/2 p-1 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 ${data.source_url.trim() ? 'text-[#0F766E] hover:text-[#0F766E]/80 focus:text-[#0F766E]' : 'text-[#9FCFC8]'}`}
                                 >
@@ -266,7 +281,9 @@ export function NewCanvasDialog({ open, onClose, projects, initialKind = 'websit
                                 </button>
                             </div>
                             {(errors.source_url || serverErrors.source_url) && (
-                                <p className="mt-2 text-[12px] text-red-600">{errors.source_url || serverErrors.source_url}</p>
+                                <p id="nc-source-url-error" role="alert" className="mt-2 text-[12px] text-red-600">
+                                    {errors.source_url || serverErrors.source_url}
+                                </p>
                             )}
                         </div>
                     </form>

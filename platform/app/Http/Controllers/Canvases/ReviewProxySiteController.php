@@ -42,6 +42,7 @@ class ReviewProxySiteController extends Controller
             $request->getPathInfo(),
             $request->getQueryString(),
             $request->header('Accept'),
+            $request->header('Sec-Fetch-Dest'),
         );
     }
 

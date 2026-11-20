@@ -49,7 +49,7 @@ test.describe('Laravel Review Surface', () => {
         );
         await draftForm.evaluate((form: HTMLFormElement) => form.requestSubmit());
         expect((await commentResponsePromise).status()).toBeLessThan(400);
-        await expect(page.getByRole('button', { name: '1 comments' })).toBeVisible();
+        await expect(page.getByRole('button', { name: '1 comment' })).toBeVisible();
 
         const savedPin = page.getByRole('button', { name: 'View thread 1' });
         await expect(savedPin).toHaveCount(1);

@@ -136,7 +136,7 @@ export function ResponsiveToolbar({ viewport, onChange }: { viewport: ViewportPr
 export function DeviceRuler({ width, visible }: { width: number; visible: boolean }) {
     return (
         <div
-            className={`pointer-events-none relative -mt-1 mb-1 h-3 w-full shrink-0 transition-opacity duration-150 ${visible ? 'opacity-100' : 'opacity-0'}`}
+            className={`pointer-events-none relative -mt-1 mb-1 h-3 w-full shrink-0 overflow-hidden transition-opacity duration-150 ${visible ? 'opacity-100' : 'opacity-0'}`}
             data-testid="device-ruler"
             data-visible={visible}
             aria-hidden="true"

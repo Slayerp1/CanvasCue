@@ -31,7 +31,7 @@ async function openSidebar(page: Page) {
     const side = page.getByRole('complementary', { name: 'Comments' });
     if (!(await side.isVisible().catch(() => false)))
         await page
-            .getByRole('button', { name: /comments/ })
+            .getByRole('button', { name: /^\d+ comments?$/ })
             .first()
             .click();
     await expect(side).toBeVisible();
@@ -151,7 +151,7 @@ test.describe('Sharing', () => {
 test.describe('Review screen', () => {
     test('footer: comments, responsive preview, versions, Browse/Comment, finish review, export, share', async ({ page }) => {
         await openReview(page);
-        await expect(page.getByRole('button', { name: /comments/ }).first()).toBeVisible();
+        await expect(page.getByRole('button', { name: /^\d+ comments?$/ }).first()).toBeVisible();
         await expect(page.getByRole('button', { name: 'Responsive preview' })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Version 1/ })).toBeVisible();
         await expect(page.getByRole('button', { name: /Finish review/ })).toBeVisible();

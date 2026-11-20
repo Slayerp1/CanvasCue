@@ -13,12 +13,23 @@ class ReviewProxySite
 {
     private const REWRITABLE_TYPES = ['text/html', 'application/xhtml+xml', 'text/css', 'javascript', 'ecmascript'];
 
+    /** Fetch destinations that are page documents and get the comment bridge. */
+    private const DOCUMENT_DESTINATIONS = ['document', 'iframe', 'frame', 'embed', 'object'];
+
+    /** Streamed media is loaded straight from the site: too large and range-requested to buffer here. */
+    private const MEDIA_DESTINATIONS = ['video', 'audio', 'track'];
+
+    private const MEDIA_EXTENSIONS = ['mp4', 'm4v', 'webm', 'ogv', 'mov', 'mp3', 'm4a', 'aac', 'wav', 'oga', 'ogg', 'flac'];
+
     public function __construct(
         private readonly TargetHttpClient $targetHttpClient,
         private readonly ReviewProxyOrigin $proxyOrigin,
     ) {}
 
-    public function respond(Canvas $canvas, string $pathInfo, ?string $queryString, ?string $accept): Response
+    /**
+     * @param  string|null  $fetchDest  the browser's Sec-Fetch-Dest header ("document", "iframe", "empty", "video", ...)
+     */
+    public function respond(Canvas $canvas, string $pathInfo, ?string $queryString, ?string $accept, ?string $fetchDest = null): Response
     {
         $canvasOrigin = $this->originOf($canvas->normalized_url);
 
@@ -28,6 +39,16 @@ class ReviewProxySite
 
         $path = $pathInfo === '' ? '/' : $pathInfo;
         $targetUrl = $canvasOrigin.$path.($queryString !== null && $queryString !== '' ? '?'.$queryString : '');
+        $fetchDest = $fetchDest !== null ? strtolower(trim($fetchDest)) : null;
+
+        // Video and audio go straight to the site (only ever the canvas's own, already validated origin):
+        // CanvasCue never fetches them, so there is no server-side request and no buffering of large files.
+        if ($this->isMedia($path, $fetchDest)) {
+            return response('', 302)
+                ->header('Location', $targetUrl)
+                ->header('Referrer-Policy', 'no-referrer')
+                ->header('Cache-Control', 'private, max-age=300');
+        }
 
         try {
             $result = $this->targetHttpClient->fetch($targetUrl, $accept ? ['Accept' => $accept] : []);
@@ -57,7 +78,9 @@ class ReviewProxySite
             $body = $this->relativizeOrigins($body, array_filter([$canvasOrigin, $finalOrigin]));
         }
 
-        if ($isHtml) {
+        // Only page documents get the bridge. HTML fragments that the site loads with fetch() (menus,
+        // footers, partials) must stay untouched, or the site renders the injected script as content.
+        if ($isHtml && $this->isDocument($body, $fetchDest)) {
             $body = $this->injectBridge($body);
         }
 
@@ -130,8 +153,33 @@ HTML;
         if (preg_match('/<head\b[^>]*>/i', $html) === 1) {
             return preg_replace('/<head\b([^>]*)>/i', "<head$1>\n{$bridge}", $html, 1) ?? $html;
         }
+        if (preg_match('/<body\b[^>]*>/i', $html) === 1) {
+            return preg_replace('/<body\b([^>]*)>/i', "<body$1>\n{$bridge}", $html, 1) ?? $html;
+        }
 
         return $bridge.$html;
+    }
+
+    private function isDocument(string $html, ?string $fetchDest): bool
+    {
+        if ($fetchDest !== null && $fetchDest !== '') {
+            return in_array($fetchDest, self::DOCUMENT_DESTINATIONS, true);
+        }
+
+        // No Sec-Fetch-Dest (older browsers): treat markup with a document structure as a page.
+        return preg_match('/<(?:!doctype\s+html|html|head|body)\b/i', $html) === 1;
+    }
+
+    private function isMedia(string $path, ?string $fetchDest): bool
+    {
+        if ($fetchDest !== null && in_array($fetchDest, self::MEDIA_DESTINATIONS, true)) {
+            return true;
+        }
+        if ($fetchDest !== null && $fetchDest !== '' && $fetchDest !== 'empty') {
+            return false;
+        }
+
+        return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::MEDIA_EXTENSIONS, true);
     }
 
     private function isRewritable(string $contentType): bool

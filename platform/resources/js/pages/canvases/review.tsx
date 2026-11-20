@@ -227,6 +227,16 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const frameSandbox = frameUsesProxy ? canvas.review.target.proxy.sandbox : canvas.review.target.iframe.sandbox;
     const canRenderTargetFrame = frameSrc !== null;
 
+    // Live sites can take a while; show a loading state until the frame's load event (the bridge's
+    // "ready" comes too early: many sites keep the page hidden until their own scripts finish).
+    const [frameLoading, setFrameLoading] = useState(true);
+    useEffect(() => {
+        if (!frameSrc) return;
+        setFrameLoading(true);
+        const fallback = window.setTimeout(() => setFrameLoading(false), 30_000);
+        return () => window.clearTimeout(fallback);
+    }, [frameSrc]);
+
     function toggleReviewMode() {
         pendingWheelDelta.current = { x: 0, y: 0 };
         // With the preferred proxy the same frame serves both modes and stays connected,
@@ -386,34 +396,36 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         setDraftAnchor(null);
 
         function handleMessage(event: MessageEvent<BridgeMessage>) {
+            // Live sites post their own messages (analytics, cookie banners, embeds). Anything that is not
+            // on the bridge channel is none of our business: drop it without touching the bridge state.
+            if (!event.data || typeof event.data !== 'object' || (event.data as { channel?: unknown }).channel !== 'canvascue.target-bridge') {
+                return;
+            }
+
+            // A rejected bridge message is reported, but never knocks a connected bridge offline.
+            const reject = (message: string) =>
+                setBridgeState((current) => ({
+                    ...current,
+                    status: current.status === 'connected' ? 'connected' : 'ignored',
+                    message,
+                }));
+
             const iframe = document.querySelector('iframe');
 
             if (!iframe || event.source !== iframe.contentWindow) {
-                setBridgeState((current) => ({
-                    ...current,
-                    status: 'ignored',
-                    message: 'Ignored a bridge message from an unexpected frame.',
-                }));
+                reject('Ignored a bridge message from an unexpected frame.');
                 return;
             }
 
             if (event.origin !== expectedOrigin) {
-                setBridgeState((current) => ({
-                    ...current,
-                    status: 'ignored',
-                    message: 'Ignored a bridge message from an unexpected origin.',
-                }));
+                reject('Ignored a bridge message from an unexpected origin.');
                 return;
             }
 
             const parsed = parseBridgeMessage(event.data);
 
             if (!parsed) {
-                setBridgeState((current) => ({
-                    ...current,
-                    status: 'ignored',
-                    message: 'Ignored an invalid bridge message.',
-                }));
+                reject('Ignored an invalid bridge message.');
                 return;
             }
 
@@ -527,7 +539,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     title: parsed.title,
                     viewport: parsed.viewport,
                     scroll: parsed.scroll,
-                    message: 'Local fixture bridge is reporting target state.',
+                    message: 'Bridge connected; the page is reporting its state.',
                 };
             });
         }
@@ -839,7 +851,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 </div>
             </header>
 
-            <main className="relative flex h-[calc(100vh-104px)] min-h-0 shrink-0 flex-row sm:h-[calc(100vh-60px)]">
+            <main className="relative flex h-[calc(100vh-104px)] min-h-0 shrink-0 flex-row xl:h-[calc(100vh-60px)]">
                 {commentsOpen && (
                     <ReviewSidebar
                         threads={liveThreads}
@@ -973,17 +985,42 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                                             </div>
                                         </div>
                                     ) : canRenderTargetFrame ? (
-                                        <iframe
-                                            ref={targetFrameRef}
-                                            key={frameUsesProxy ? 'proxy-frame' : 'direct-frame'}
-                                            data-testid="fixture-frame"
-                                            title={`${canvas.title} review preview`}
-                                            src={frameSrc ?? undefined}
-                                            sandbox={frameSandbox.join(' ')}
-                                            referrerPolicy="no-referrer"
-                                            onLoad={initializeTargetBridge}
-                                            className="absolute inset-0 h-full w-full border-0 bg-white"
-                                        />
+                                        <>
+                                            <iframe
+                                                ref={targetFrameRef}
+                                                key={frameUsesProxy ? 'proxy-frame' : 'direct-frame'}
+                                                data-testid="fixture-frame"
+                                                title={`${canvas.title} review preview`}
+                                                src={frameSrc ?? undefined}
+                                                sandbox={frameSandbox.join(' ')}
+                                                referrerPolicy="no-referrer"
+                                                onLoad={(event) => {
+                                                    setFrameLoading(false);
+                                                    initializeTargetBridge(event);
+                                                }}
+                                                className="absolute inset-0 h-full w-full border-0 bg-white"
+                                            />
+                                            {frameLoading && (
+                                                <div
+                                                    role="status"
+                                                    data-testid="frame-loading"
+                                                    className="pointer-events-none absolute inset-0 z-10 grid place-items-center bg-white/90"
+                                                >
+                                                    <span className="flex items-center gap-2 text-[13px] text-[#6b6661]">
+                                                        <LoaderCircle className="size-4 animate-spin text-[#0F766E]" aria-hidden="true" />
+                                                        Loading{' '}
+                                                        {(() => {
+                                                            try {
+                                                                return new URL(canvas.normalizedUrl ?? '').hostname;
+                                                            } catch {
+                                                                return 'the website';
+                                                            }
+                                                        })()}
+                                                        …
+                                                    </span>
+                                                </div>
+                                            )}
+                                        </>
                                     ) : (
                                         <div className="max-w-lg">
                                             <div className="mx-auto grid size-12 place-items-center rounded-full border">
@@ -1296,7 +1333,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                 </section>
             </main>
 
-            <footer className="fixed right-0 bottom-0 left-0 z-30 grid min-h-[104px] grid-cols-2 items-center gap-2 border-t border-[#dfdcda] bg-white px-2 py-2 shadow-sm sm:flex sm:h-[60px] sm:min-h-0 sm:justify-between sm:px-4 sm:py-0">
+            <footer className="fixed right-0 bottom-0 left-0 z-30 grid min-h-[104px] grid-cols-2 items-center gap-2 border-t border-[#dfdcda] bg-white px-2 py-2 shadow-sm sm:px-4 xl:flex xl:h-[60px] xl:min-h-0 xl:justify-between xl:py-0">
                 <div className="flex min-w-0 items-center gap-2">
                     <span className="mr-1 hidden size-8 place-items-center rounded-full sm:grid">
                         <AppLogoIcon className="size-6" />
@@ -1308,7 +1345,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         onClick={() => setCommentsOpen((open) => !open)}
                     >
                         <MessageSquare className="mr-2 size-4" />
-                        {liveThreads.length} comments
+                        {liveThreads.length} {liveThreads.length === 1 ? 'comment' : 'comments'}
                         {unreadCount > 0 && <span className="ml-1.5 size-2 rounded-full bg-[#ef4444]" aria-label={`${unreadCount} unread`} />}
                     </Button>
                     <Button
@@ -1384,7 +1421,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                     )}
                 </div>
 
-                <div className="order-first col-span-2 flex items-center justify-center gap-3 text-sm font-semibold sm:absolute sm:left-1/2 sm:order-none sm:-translate-x-1/2">
+                <div className="order-first col-span-2 flex items-center justify-center gap-3 text-sm font-semibold xl:absolute xl:left-1/2 xl:order-none xl:-translate-x-1/2">
                     <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#6f6964]'}>Browse</span>
                     <button
                         type="button"

@@ -6,6 +6,25 @@
 
 ## Outcome
 
+**2026-11-20: Live-site test (www.cyient.com, which blocks iframes, so it runs through the separate-origin proxy).**
+- **Fixed:**
+  - **Fetched HTML fragments got the comment bridge.** The proxy injected the bridge into fetched fragments (e.g. `nav.plain.html`), which replaced the site's logo and header. Now only documents get it (`Sec-Fetch-Dest` document/iframe; otherwise, markup with document structure).
+  - **Videos returned 502 through the proxy.** Video and audio now redirect to the canvas's own origin; CanvasCue never fetches them.
+  - **The bridge went offline on live sites.** The site's own `postMessage` traffic (analytics, cookie banners) marked the bridge "invalid", so comments lost their element anchor and screenshot. Messages that aren't on the bridge channel are now ignored, and a rejected message no longer disconnects a connected bridge.
+  - **Element selectors were ambiguous.** First-of-type steps had no index. Now every step with same-tag siblings gets `:nth-of-type`, and ids are escaped and used only when unique. Verified unique for all 1,611 elements on the live page.
+  - **Bare domains were rejected.** "www.cyient.com" was silently blocked by `type=url`; the field now adds `https://` and shows errors.
+  - **The dashboard polled forever.** It requested `/dashboard` every 2 s while any canvas lacked a thumbnail. Now only canvases created in the last 10 minutes, every 4 s, at most 45 times.
+  - **Review footer.** Items overlapped between 640 and 1280px (now two rows below `xl`). The label now reads "1 comment".
+  - **Review frame.** Added a loading state.
+  - **Device ruler** no longer overflows the stage horizontally.
+- **Verified live:**
+  - Canvas creation and thumbnail.
+  - Proxy rendering, including header, fonts and the cookie banner.
+  - A comment with an element anchor and a successful live screenshot.
+  - Broken-link scan: 45 links, 0 broken, which an independent curl check confirmed.
+  - iPhone X responsive preview.
+- **Not reachable:** cyientdlm.com timed out from this machine (curl and browser).
+
 **2026-11-19: Google sign-in** (`docs/GOOGLE_SIGN_IN.md`).
 - **Flow:** own OAuth 2.0 + PKCE in `Domain/Auth/GoogleOAuth` and `Auth/GoogleAuthController` (routes `auth.google`, `auth.google.callback`). No new package.
 - **Accounts:**

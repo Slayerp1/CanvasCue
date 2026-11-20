@@ -207,3 +207,40 @@ test('proxy routes do not exist on the application host', function () {
     // The app host keeps serving the app, not proxied content.
     $this->actingAs($member)->get('/blog/post')->assertNotFound();
 });
+
+test('html fragments fetched by the site are not given the bridge; page documents are', function () {
+    [$canvas] = proxyCanvas('https://example.com/');
+    fakeProxyDns();
+    Http::fake([
+        'https://example.com/nav.plain.html' => Http::response('<div><picture><img src="./logo.png"></picture></div><div><ul><li>Menu</li></ul></div>', 200, ['Content-Type' => 'text/html']),
+        'https://example.com/' => Http::response('<!doctype html><html><head></head><body>Home</body></html>', 200, ['Content-Type' => 'text/html']),
+    ]);
+    $host = 'http://'.proxyHostFor($canvas);
+
+    // fetch('/nav.plain.html') from the page: Sec-Fetch-Dest is "empty".
+    $fragment = $this->withHeader('Sec-Fetch-Dest', 'empty')->get($host.'/nav.plain.html')->assertOk();
+    expect($fragment->getContent())->toStartWith('<div><picture>')->not->toContain('canvascue.target-bridge');
+
+    // Without Sec-Fetch-Dest, markup without a document structure is still treated as a fragment.
+    $this->withHeaders(['Sec-Fetch-Dest' => ''])->get($host.'/nav.plain.html')->assertDontSee('canvascue.target-bridge', false);
+
+    $this->withHeader('Sec-Fetch-Dest', 'iframe')->get($host.'/')->assertSee('canvascue.target-bridge', false);
+});
+
+test('video and audio are loaded straight from the canvas site, never fetched by CanvasCue', function () {
+    [$canvas] = proxyCanvas('https://example.com/');
+    fakeProxyDns();
+    Http::fake();
+    $host = 'http://'.proxyHostFor($canvas);
+
+    $this->withHeader('Sec-Fetch-Dest', 'video')->get($host.'/media/banner.mp4?v=2')
+        ->assertRedirect('https://example.com/media/banner.mp4?v=2')
+        ->assertHeader('Referrer-Policy', 'no-referrer');
+    $this->get($host.'/audio/intro.MP3')->assertRedirect('https://example.com/audio/intro.MP3');
+
+    // An image that happens to end in .mp4 elsewhere is not the concern: a non-media destination is proxied.
+    Http::fake(['https://example.com/poster.mp4' => Http::response('IMG', 200, ['Content-Type' => 'image/png'])]);
+    $this->withHeader('Sec-Fetch-Dest', 'image')->get($host.'/poster.mp4')->assertOk();
+
+    Http::assertSentCount(1);
+});

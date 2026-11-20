@@ -62,26 +62,31 @@ class TargetBridgeScript
     return range;
   }
 
+  // A selector that matches exactly the clicked element: the nearest unique id, then
+  // tag:nth-of-type(n) for every step whose parent has more than one child of that tag.
   function generateSelector(el) {
     if (!el || el.nodeType !== Node.ELEMENT_NODE) return '';
-    if (el.id) return '#' + el.id;
-    let path = [];
+    const esc = (value) => (window.CSS && CSS.escape ? CSS.escape(value) : String(value).replace(/[^a-zA-Z0-9_-]/g, '\\$&'));
+    const uniqueId = (node) => {
+      if (!node.id) return false;
+      try { return document.querySelectorAll('#' + esc(node.id)).length === 1; } catch (e) { return false; }
+    };
+    const path = [];
     while (el && el.nodeType === Node.ELEMENT_NODE) {
-      let selector = el.nodeName.toLowerCase();
-      if (el.id) {
-        path.unshift('#' + el.id);
+      if (uniqueId(el)) {
+        path.unshift('#' + esc(el.id));
         break;
-      } else {
-        let sib = el, nth = 1;
-        while (sib = sib.previousElementSibling) {
-          if (sib.nodeName.toLowerCase() == selector) nth++;
-        }
-        if (nth != 1) selector += ":nth-of-type("+nth+")";
+      }
+      let selector = el.nodeName.toLowerCase();
+      const parent = el.parentElement;
+      if (parent) {
+        const sameTag = Array.prototype.filter.call(parent.children, (child) => child.nodeName === el.nodeName);
+        if (sameTag.length > 1) selector += ':nth-of-type(' + (sameTag.indexOf(el) + 1) + ')';
       }
       path.unshift(selector);
-      el = el.parentNode;
+      el = parent;
     }
-    return path.join(" > ");
+    return path.join(' > ');
   }
 
   const post = (type, extraPayload = {}) => window.parent.postMessage({

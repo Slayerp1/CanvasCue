@@ -23,7 +23,7 @@ import {
     Trash2,
     Video,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 export default function Dashboard() {
     const {
@@ -114,16 +114,22 @@ export default function Dashboard() {
         .filter((p) => p.archivedAt !== null)
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
-    // Smart auto-refresh polling for pending thumbnails
+    // Refresh while new canvases wait for their preview: only canvases created in the last 10 minutes,
+    // every 4 s, at most 45 times per page view (about 3 minutes). Old canvases without a preview
+    // (renderer down, site blocks screenshots) no longer keep the dashboard polling forever.
+    const thumbnailPolls = useRef(0);
     useEffect(() => {
-        const hasPendingThumbnails = allCanvases.some((canvas) => !canvas.thumbnailUrl);
-        if (!hasPendingThumbnails) return;
+        const recentlyCreated = (canvas: { createdAt?: string | null }) =>
+            Boolean(canvas.createdAt) && Date.now() - new Date(canvas.createdAt as string).getTime() < 10 * 60_000;
+        const waiting = allCanvases.some((canvas) => !canvas.thumbnailUrl && recentlyCreated(canvas));
+        if (!waiting || thumbnailPolls.current >= 45) return;
 
-        const interval = setInterval(() => {
+        const timer = setTimeout(() => {
+            thumbnailPolls.current += 1;
             router.reload({ only: ['projects', 'unassignedCanvases'] });
-        }, 2000);
+        }, 4000);
 
-        return () => clearInterval(interval);
+        return () => clearTimeout(timer);
     }, [allCanvases]);
 
     // Inertia navigation loading state

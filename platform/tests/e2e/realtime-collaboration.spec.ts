@@ -174,7 +174,7 @@ test.describe('Realtime collaboration', () => {
             });
             expect(commentResponse.ok()).toBeTruthy();
 
-            await expect(session.ownerPage.getByRole('button', { name: '1 comments' })).toBeVisible();
+            await expect(session.ownerPage.getByRole('button', { name: '1 comment' })).toBeVisible();
             await expect(session.reviewerPage.getByRole('button', { name: '0 comments' })).toBeVisible();
             await expect(session.reviewerPage.getByText(commentBody, { exact: true })).toHaveCount(0);
 
@@ -220,12 +220,12 @@ test.describe('Realtime collaboration', () => {
             await guestPage.getByTestId('draft-anchor-form').evaluate((form: HTMLFormElement) => form.requestSubmit());
             expect((await commentResponsePromise).status()).toBeLessThan(400);
 
-            await expect(session.ownerPage.getByRole('button', { name: '1 comments' })).toBeVisible();
-            await session.ownerPage.getByRole('button', { name: '1 comments' }).click();
+            await expect(session.ownerPage.getByRole('button', { name: '1 comment' })).toBeVisible();
+            await session.ownerPage.getByRole('button', { name: '1 comment' }).click();
             await expect(session.ownerPage.getByText(commentBody, { exact: true })).toBeVisible();
 
             // Guests open the comment in the sidebar: they can reply, but status and assignee are read-only.
-            await guestPage.getByRole('button', { name: '1 comments' }).click();
+            await guestPage.getByRole('button', { name: '1 comment' }).click();
             const guestSidebar = guestPage.getByRole('complementary', { name: 'Comments' });
             await guestSidebar.getByText(commentBody, { exact: true }).first().click();
             await expect(guestSidebar.getByRole('button', { name: 'Reply' })).toBeVisible();
