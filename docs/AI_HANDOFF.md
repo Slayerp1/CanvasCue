@@ -6,6 +6,8 @@
 
 ## Outcome
 
+**2026-11-20: Video canvases are not planned** (user decision). ADR-012 records the options considered (A: MP4/WebM without processing; B: ffmpeg transcoding) and is marked rejected. The disabled "Videos" item was removed from the New canvas menu. Batch F is now complete: multi-image, email, uploaded sites and quick create.
+
 **2026-11-20: Batch F item 3, uploaded site canvases (ADR-011, accepted, with threat model).**
 - **Type `site`:** `.zip` or `.html` through the normal upload endpoint (`AssetCanvasController` routes these to `CreateSiteCanvas`).
   - `StoreSiteBundle` keeps the original upload as an asset and unpacks it with `SiteBundleImporter` into `workspaces/{id}/sites/{ulid}/`. The root, entry, files and skipped counts go on `asset.metadata.site`.

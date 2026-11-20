@@ -31,7 +31,6 @@ import {
     Settings,
     Shapes,
     Trash2,
-    Video,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -257,18 +256,6 @@ export default function Dashboard() {
                                 >
                                     <Mail className="size-4 text-[#6f6964]" />
                                     Email (.eml)
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    disabled
-                                    className="flex items-center justify-between gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <Video className="size-4 text-[#6f6964]" />
-                                        Videos
-                                    </div>
-                                    <span className="rounded-full bg-[#f93c65] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white uppercase">
-                                        New
-                                    </span>
                                 </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>

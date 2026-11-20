@@ -24,7 +24,7 @@
 | **Quick create** with a bookmarklet, or by putting a URL prefix (`…/on/<url>`) in front of any address. | ✅ Added 2026-11-20: `/on?url=…` and `/on/<address>` open a confirmation page that offers existing canvases for the address; the bookmarklet is in Settings → Integrations. |
 | **Images:** PNG, JPG, animated GIF. One canvas can hold **several images**, which can be added, reordered or replaced; replacing an image keeps its pins. | ✅ Added 2026-11-20 (ADR-009): up to 50 images per canvas, add/rename/reorder/replace/delete, and replacing keeps pins. A new version copies the image list. Images with comments can't be deleted. |
 | **PDF:** "Update PDF" swaps the file and keeps comments on pages that still exist. | 🟡 A new version holds the new file; comments stay on the old version. |
-| **Video** (MP4/MOV/WEBM, processed after upload). Clicking pauses the video and pins the comment at that **timestamp**; selecting a comment seeks to it. Player has speed, loop, quality and volume, plus keyboard shortcuts (space, arrows, F, M, loop). | ❌ |
+| **Video** (MP4/MOV/WEBM, processed after upload). Clicking pauses the video and pins the comment at that **timestamp**; selecting a comment seeks to it. Player has speed, loop, quality and volume, plus keyboard shortcuts (space, arrows, F, M, loop). |⏭️ Not planned (user decision, 2026-11-20). See ADR-012 (rejected). |
 | **Email:** forward to a personal address, upload `.eml`, or send a new version to a per-canvas address. Header fields (subject, preview text, from, to) can be commented on. | 🟡 Added 2026-11-20 (ADR-010): `.eml` upload and new versions, rendered sanitized in a sandbox without scripts, with remote images blocked for privacy. The header shows subject, sender and date (recipients are never shown). No inbound addresses. |
 | **HTML / static site** uploaded by an AI agent (single file, folder or zip) via CLI or MCP. Redeploying updates the same canvas and keeps the link. | 🟡 Added 2026-11-20 (ADR-011): upload a `.zip` or `.html` in the app; a new version replaces the files and keeps the link. Served only from the isolated proxy origin, with comments anchored like a live site. No CLI/MCP deploy yet. |
 | Change a canvas URL (e.g. staging → production); comments follow when only the domain changes. | ✅ |
@@ -184,7 +184,7 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 
 **Batch F: new canvas types (larger; each needs an ADR)**
 1. **Multi-image canvases**, with pins kept per image when an image is replaced. ✅ Done 2026-11-20 (ADR-009).
-2. **Video canvases:**
+2. ~~**Video canvases:**~~ Not planned (user decision, 2026-11-20); the options are recorded in ADR-012.
    - Needs transcoding (ffmpeg in the renderer service: a new dependency and an ADR).
    - Comments get a `timestamp_ms` anchor; the player has shortcuts.
 3. **Static HTML/zip upload:** ✅ Done 2026-11-20 (ADR-011).

@@ -26,7 +26,6 @@ import {
     Trash2,
     TriangleAlert,
     Users,
-    Video,
     X,
 } from 'lucide-react';
 import { FormEventHandler, useEffect, useState } from 'react';
@@ -848,18 +847,6 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
                                         <Mail className="size-4 text-[#8c8782]" />
                                         Email
-                                    </DropdownMenuItem>
-                                    <DropdownMenuItem
-                                        disabled
-                                        className="flex items-center justify-between gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            <Video className="size-4 text-[#8c8782]" />
-                                            Videos
-                                        </div>
-                                        <span className="rounded-full bg-[#f93c65] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white uppercase">
-                                            New
-                                        </span>
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
