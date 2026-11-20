@@ -130,8 +130,8 @@
 ## 7. Integrations, API and AI
 | Pastel behaviour | CanvasCue |
 |---|---|
-| **Jira, Asana, Trello and Monday:** a manual "export" of all, active, resolved or selected comments. Each issue gets the screenshot, metadata and a backlink. No two-way sync. | ❌ |
-| **ClickUp:** manual and automatic export (task or subtask), with an optional Resolved sync one way. | ❌ |
+| **Jira, Asana, Trello and Monday:** a manual "export" of all, active, resolved or selected comments. Each issue gets the screenshot, metadata and a backlink. No two-way sync. | ⏭️ Skipped by decision (2026-11-20). Use Send to webhook with Zapier or Make. |
+| **ClickUp:** manual and automatic export (task or subtask), with an optional Resolved sync one way. | ⏭️ Skipped by decision (2026-11-20). Use webhooks with Zapier or Make. |
 | **Webhook:** a manual export of selected comments as a JSON POST. No signing or retries are documented. | ⭐ Automatic, signed, retried, with a delivery log, plus **Send to webhook** for selected comments (`comments.exported`). |
 | **Zapier:** a "new comment" trigger. **Slack:** via Zapier only. | 🟡 Webhooks work with Zapier/Make catch hooks. |
 | **MCP** over HTTP with OAuth-style approval and about 19 tools (read, reply, status, assign, create/share canvas, upload assets). | 🟡 Local stdio MCP with 5 tools and a token. |
@@ -176,10 +176,10 @@ Each batch is a self-contained change with tests, in AGENTS.md order.
 3. Archived canvases allow status changes (policy fix with tests).
 4. Per-canvas client-email setting, plus an unsubscribe link in guest emails.
 
-**Batch E: export and integrations** ✅ Items 1, 2 and 4 done 2026-11-20 (item 3 waits for the team's choice of tools)
+**Batch E: export and integrations** ✅ Done 2026-11-20 (item 3 skipped by decision)
 1. Export picker for CSV/PDF: all, by status, or selected threads.
 2. "Send to webhook" for the selected comments.
-3. Native Jira / Asana / Trello / Monday / ClickUp export. Needs each service's OAuth app or API token, so ask which tools the team uses.
+3. ~~Native Jira / Asana / Trello / Monday / ClickUp export.~~ Skipped (2026-11-20): webhooks with Zapier or Make cover these tools. Revisit only if a team asks for a specific native integration.
 4. Tokens: choose the use (API, MCP or CLI) and the expiry (7 days to 1 year). CLI `login` and `deploy` arrive with item F3.
 
 **Batch F: new canvas types (larger; each needs an ADR)**

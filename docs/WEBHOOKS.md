@@ -60,7 +60,7 @@ const valid = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(v1)) && 
 - **Send to webhook** (review sidebar → Select comments) lets any workspace member who can see the canvas post up to 100 selected comments to an active webhook of that workspace. It is signed, retried and logged like any other delivery. Members see only the webhook's host, never its full URL.
 - **Deliveries** shows the last 50 attempts: status, HTTP code, error and time. Payloads are not stored.
 
-Zapier and Make can consume these webhooks through their "Catch hook" triggers. Native Jira, Asana, ClickUp, Monday and Trello exports are not built yet; they need each service's OAuth app.
+Zapier and Make can consume these webhooks through their "Catch hook" triggers. Native Jira, Asana, ClickUp, Monday and Trello exports are not planned (decided 2026-11-20); send comments to those tools through a webhook and Zapier or Make instead.
 
 ## Broken-link scanner
 

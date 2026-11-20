@@ -6,7 +6,7 @@
 
 ## Outcome
 
-**2026-11-20: Pastel parity, batch E (export and integrations; native PM-tool export still waits for the team's choice).**
+**2026-11-20: Pastel parity, batch E (export and integrations).** Native Jira/Asana/Trello/Monday/ClickUp export was skipped by user decision; webhooks plus Zapier/Make cover it. The parity e2e `GAP` fixme for it stays as a reminder of the difference.
 - **Export picker:** the review Export menu opens "Export feedback…" (`components/review/export-dialog.tsx`): all comments, by status, or the selected comments, as CSV or PDF.
   - The server parses `status=a,b` and `threads=id,id` (at most 200) in `ExportThreadFilter`. Unknown statuses give a 422, and thread ids are matched inside the exported canvas only.
   - The file name says what's inside, e.g. `title-resolved.csv` or `title-selected.pdf`.
