@@ -60,12 +60,13 @@ test('new comments record the preview mode they were left in; unknown modes are 
 
     $this->actingAs($owner)->post(route('canvases.review.comment-threads.store', $canvas->public_id), ['body' => 'Phone', 'anchor' => $anchor('mobile')])
         ->assertSessionHasNoErrors();
-    expect(CommentThread::query()->latest('id')->first()->anchor['viewport'])->toBe(['width' => 375, 'height' => 812, 'mode' => 'mobile']);
+    // toEqual, not toBe: MySQL's JSON column reorders object keys.
+    expect(CommentThread::query()->latest('id')->first()->anchor['viewport'])->toEqual(['width' => 375, 'height' => 812, 'mode' => 'mobile']);
 
     $this->actingAs($owner)->post(route('canvases.review.comment-threads.store', $canvas->public_id), ['body' => 'Bad', 'anchor' => $anchor('watch')])
         ->assertSessionHasErrors('anchor.viewport.mode');
 
     $this->actingAs($owner)->post(route('canvases.review.comment-threads.store', $canvas->public_id), ['body' => 'Old client', 'anchor' => $anchor(null)])
         ->assertSessionHasNoErrors();
-    expect(CommentThread::query()->latest('id')->first()->anchor['viewport'])->toBe(['width' => 375, 'height' => 812]);
+    expect(CommentThread::query()->latest('id')->first()->anchor['viewport'])->toEqual(['width' => 375, 'height' => 812]);
 });
