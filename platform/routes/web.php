@@ -186,6 +186,9 @@ Route::middleware(['auth'])->group(function () {
         // Canvas Sharing & Approvals
         Route::post('canvases/{canvas:public_id}/settings', [CanvasShareController::class, 'updateSettings'])->name('canvases.settings.update');
         Route::post('canvases/{canvas:public_id}/share-links', [CanvasShareController::class, 'generateLink'])->name('canvases.share-links.generate');
+        Route::post('canvases/{canvas:public_id}/share-links/current', [CanvasShareController::class, 'currentLink'])
+            ->middleware('throttle:30,1')
+            ->name('canvases.share-links.current');
         Route::delete('share-links/{link:public_id}', [CanvasShareController::class, 'revokeLink'])->name('canvases.share-links.revoke');
         Route::post('canvases/{canvas:public_id}/invitations', [CanvasShareController::class, 'inviteGuest'])->name('canvases.invitations.store');
         Route::delete('invitations/{invitation:public_id}', [CanvasShareController::class, 'revokeInvitation'])->name('canvases.invitations.revoke');

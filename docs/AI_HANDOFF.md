@@ -6,6 +6,22 @@
 
 ## Outcome
 
+**2026-11-20: Client sharing fixed (found by repeating a Pastel client review on CanvasCue).**
+- **Copy link** in the Share dialog used to copy the team URL even with "Anyone with the link", which sent clients to the login page. It now calls `POST canvases/{canvas}/share-links/current` (`canvases.share-links.current`, members who can update the canvas, `throttle:30,1`). That returns `{url}` for `/guest/c/{token}`, or 422 `share_link_unavailable` when access isn't "Anyone with the link". Other modes still copy the team URL. The dialog explains who can open the link.
+- **Share-link tokens** are now `HMAC-SHA256(APP_KEY, 'canvas-share-link|'.public_id)`, base64url (`GenerateCanvasShareLink::tokenFor`). Only the SHA-256 hash is stored, so the same link can be copied again. `current()` reuses the newest active link that has more than a day left, or creates one. Older random-token links still work but can't be shown again. Rotating APP_KEY invalidates links.
+- **Guest names:** `GuestAccessController::show` no longer creates a "Guest reviewer" identity on every visit, so anonymous visits stop counting as reviewers. Invited guests are still recorded by email. The payload `review.guest` = `{name, needsName, canComment}`.
+  - `GuestReviewAccess::needsName()`: a missing or placeholder (`PLACEHOLDER_NAME`) name now gets 403 on comment, reply, reaction and finish.
+  - UI: `components/review/guest-name-gate.tsx` (context plus a Radix dialog) asks "Who's leaving feedback?" (name required, email optional) before Comment mode, reply, reaction or Finish review. The name and email are remembered in the guest's own localStorage.
+- **Tests:** `GuestShareLinkTest` (7). Full server suite 603 passed. Parity, review and laravel-review browser suites: 34 passed, 3 skipped. "Only me keeps a canvas private" failed once in the full run and then passed 5 times in a row (looks like a timing race in the test).
+- **Manual:** a scripted client (Edge/Windows UA, 1520×672) opened the copied link, was asked for a name, then left comments with an attachment on the home and Hyderabad pages and a reply. All comments show "Srujan".
+- **Still open from that comparison:** canvas title uses the domain, not the page title. New canvases default to "Only my team" with guest commenting paused. The Browse/Comment toggle doesn't expose its on/off state (needs `role="switch"`/`aria-checked`). The recorded screen size is the review frame, not the client's window.
+
+**2026-11-20: Faster live-site loading in review (local dev).**
+- **Cause:** `php artisan serve` ignores `PHP_CLI_SERVER_WORKERS` unless it runs with `--no-reload`, so the dev server handled one request at a time. A proxied site with about 120 assets queued for a minute or more. Measured: 16 proxied images in parallel took 7.7 s on 1 worker and 2.1 s on 8 workers.
+- `composer dev` now runs `php artisan serve --no-reload`, and `.env.example` sets `PHP_CLI_SERVER_WORKERS=8`. Restart `composer dev` after changing `.env`.
+- The review page's "Loading …" overlay now clears 8 s after the bridge connects (2.5 s was too short: Cyient DLM showed a blank page), or on the frame's `load` event if that comes first. Before, it waited for every image and tracker.
+- The "Waiting on N reviewers" toast already exists (`review.tsx`). It appears only when the canvas has invited reviewers who haven't commented or decided, and once per tab session.
+
 **2026-11-20: Website previews fixed.**
 - **Renderer** (`services/renderer`):
   - It no longer screenshots 1.5 s after the HTML arrives. It now waits for load (≤10 s), a quiet network (≤4 s) and web fonts, uses `reducedMotion: 'reduce'`, and identifies as normal desktop Chrome rather than "HeadlessChrome" (medium.com used to get HTTP 403).

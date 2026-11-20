@@ -1,4 +1,5 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
+import { useRequireGuestName } from '@/components/review/guest-name-gate';
 import { Button } from '@/components/ui/button';
 import {
     type ReviewCommentAttachment,
@@ -152,10 +153,15 @@ const REACTION_CHOICES = ['👍', '❤️', '🎉', '😄', '👀', '✅'] as co
 export function CommentReactions({ comment, guestToken }: { comment: ReviewThreadComment; guestToken: string | null }) {
     const [reactions, setReactions] = useState<ReviewCommentReaction[]>(comment.reactions ?? []);
     const [pickerOpen, setPickerOpen] = useState(false);
+    const requireGuestName = useRequireGuestName();
     useEffect(() => setReactions(comment.reactions ?? []), [comment.reactions]);
 
-    async function toggle(emoji: string) {
+    function toggle(emoji: string) {
         setPickerOpen(false);
+        requireGuestName(() => void sendToggle(emoji));
+    }
+
+    async function sendToggle(emoji: string) {
         const previous = reactions;
         setReactions((current) => applyToggle(current, emoji));
         const url = guestToken

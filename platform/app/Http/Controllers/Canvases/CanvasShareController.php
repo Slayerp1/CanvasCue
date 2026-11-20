@@ -13,8 +13,10 @@ use App\Http\Requests\Canvases\UpdateCanvasAccessSettingsRequest;
 use App\Models\Canvas;
 use App\Models\CanvasInvitation;
 use App\Models\CanvasShareLink;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class CanvasShareController extends Controller
@@ -74,6 +76,29 @@ class CanvasShareController extends Controller
         $action->handle($canvas, $request->user(), $expiresAt);
 
         return back()->with('status', 'share-link-generated');
+    }
+
+    /**
+     * The guest link for "Anyone with the link" canvases, reused across copies. JSON for the share dialog.
+     */
+    public function currentLink(Request $request, Canvas $canvas, GenerateCanvasShareLink $action): JsonResponse
+    {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        if ($canvas->guest_access_mode !== Canvas::GUEST_ACCESS_LINK) {
+            return response()->json([
+                'code' => 'share_link_unavailable',
+                'message' => 'Set access to "Anyone with the link" to share a guest link.',
+            ], 422);
+        }
+
+        $token = DB::transaction(function () use ($canvas, $request, $action): string {
+            Canvas::query()->whereKey($canvas->id)->lockForUpdate()->first();
+
+            return $action->current($canvas, $request->user());
+        });
+
+        return response()->json(['url' => route('guest.canvases.show', $token)])->header('Cache-Control', 'no-store');
     }
 
     public function revokeLink(

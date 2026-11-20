@@ -62,17 +62,22 @@ class GuestAccessController extends Controller
 
         abort_if($currentVersion === null, 404, 'Version not found.');
 
-        // Create a fake guest user for the review state if they identified
+        // Invited guests are known by their invitation, so they are recorded on every visit. Anyone opening
+        // a share link stays anonymous until they give a name (the review page asks before their first
+        // comment): an anonymous visit creates no identity and never counts as a reviewer.
         $invitation = $guestAccess->acceptInvitation($token);
-        $existingIdentity = $guestAccess->identity($request, $canvas);
-        $identity = $guestAccess->identify(
-            $request,
-            $canvas,
-            $existingIdentity?->display_name ?? 'Guest reviewer',
-            $invitation?->email ?? $existingIdentity?->email,
-        );
-        $guestName = $identity->display_name;
-        rescue(fn () => app(RecordCanvasView::class)->handle($canvas, $identity), report: true);
+        $identity = $guestAccess->identity($request, $canvas);
+        if ($invitation !== null) {
+            $identity = $guestAccess->identify(
+                $request,
+                $canvas,
+                $identity?->display_name ?? GuestReviewAccess::PLACEHOLDER_NAME,
+                $invitation->email ?? $identity?->email,
+            );
+        }
+        if ($identity !== null) {
+            rescue(fn () => app(RecordCanvasView::class)->handle($canvas, $identity), report: true);
+        }
 
         $review = $buildReviewSurfaceState->handle(
             canvas: $canvas,
@@ -92,7 +97,8 @@ class GuestAccessController extends Controller
         ];
 
         $review['guest'] = [
-            'name' => $guestName,
+            'name' => $identity !== null && ! $guestAccess->needsName($identity) ? $identity->display_name : null,
+            'needsName' => $identity === null || $guestAccess->needsName($identity),
             'canComment' => $canvas->guest_commenting_enabled && $canvas->status !== Canvas::STATUS_REVIEW_FINISHED,
         ];
 

@@ -311,6 +311,13 @@ export interface CanvasReview {
             /** Viewer can manage the canvas (Next steps, settings). */
             manage?: boolean;
         };
+        /** Present on guest review pages only. */
+        guest?: {
+            name: string | null;
+            /** The guest has not given a name yet; ask before their first comment. */
+            needsName: boolean;
+            canComment: boolean;
+        };
         viewportPresets: ViewportPreset[];
     };
 }

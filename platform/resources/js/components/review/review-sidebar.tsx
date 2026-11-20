@@ -1,5 +1,6 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { BulkActionsPanel, BulkSelectionContext, useBulkSelection } from '@/components/review/bulk-actions';
+import { useRequireGuestName } from '@/components/review/guest-name-gate';
 import { LinkScanFooter } from '@/components/review/link-scan';
 import { NextStepsPanel } from '@/components/review/next-steps-panel';
 import {
@@ -821,6 +822,7 @@ function ThreadDetail({
     onBack: () => void;
     onStep: (direction: -1 | 1) => void;
 }) {
+    const requireGuestName = useRequireGuestName();
     const isTeamThread = thread.visibility === 'team';
     const visibilityForm = useForm<{ visibility: 'public' | 'team' }>({ visibility: isTeamThread ? 'public' : 'team' });
 
@@ -883,6 +885,10 @@ function ThreadDetail({
 
     function submitReply(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+        requireGuestName(sendReply);
+    }
+
+    function sendReply() {
         const url = guestToken
             ? route('guest.canvases.comment-replies.store', { token: guestToken, thread: thread.id })
             : route('review.comment-threads.comments.store', thread.id);

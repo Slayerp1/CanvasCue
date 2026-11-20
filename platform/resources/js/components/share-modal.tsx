@@ -231,10 +231,47 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         message: '',
     });
 
-    const handleCopyLink = () => {
-        const url = route('canvases.review', canvas.id);
-        const absoluteUrl = url.startsWith('http') ? url : window.location.origin + url;
-        navigator.clipboard.writeText(absoluteUrl);
+    // "Anyone with the link" copies the guest link (no account needed); otherwise the team's own review URL.
+    const [copyMessage, setCopyMessage] = useState<string | null>(null);
+    const [isCopying, setIsCopying] = useState(false);
+    const handleCopyLink = async () => {
+        setCopyMessage(null);
+        let absoluteUrl: string;
+        if (settingsData.guest_access_mode === 'link') {
+            setIsCopying(true);
+            try {
+                const response = await fetch(route('canvases.share-links.current', canvas.id), {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                    },
+                });
+                const body = (await response.json().catch(() => ({}))) as { url?: string; message?: string };
+                if (!response.ok || !body.url) {
+                    setCopyMessage(body.message ?? 'The guest link could not be created. Try again.');
+                    return;
+                }
+                absoluteUrl = body.url;
+            } catch {
+                setCopyMessage('The guest link could not be created. Check your connection and try again.');
+                return;
+            } finally {
+                setIsCopying(false);
+            }
+        } else {
+            const url = route('canvases.review', canvas.id);
+            absoluteUrl = url.startsWith('http') ? url : window.location.origin + url;
+        }
+        try {
+            await navigator.clipboard.writeText(absoluteUrl);
+        } catch {
+            // Clipboard blocked (e.g. permissions): show the link so it can be copied by hand.
+            setCopyMessage(absoluteUrl);
+            return;
+        }
         setIsLinkCopied(true);
         setTimeout(() => setIsLinkCopied(false), 2000);
     };
@@ -452,12 +489,21 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         <Button
                             variant="outline"
                             className="flex items-center gap-2 border-gray-300 px-4 text-[#1a1a1a] shadow-sm hover:bg-gray-50"
-                            onClick={handleCopyLink}
+                            onClick={() => void handleCopyLink()}
+                            disabled={isCopying}
                         >
                             <Copy className="h-4 w-4 text-gray-500" />
                             {isLinkCopied ? 'Copied!' : 'Copy link'}
                         </Button>
                     </div>
+                    <p className="mt-2 text-[12px] text-gray-500" aria-live="polite">
+                        {copyMessage ??
+                            (settingsData.guest_access_mode === 'link'
+                                ? 'Anyone with the link can view and comment. No account needed.'
+                                : settingsData.guest_access_mode === 'private'
+                                  ? 'Only you can open this link.'
+                                  : 'Only people in your workspace can open this link.')}
+                    </p>
                 </div>
 
                 {!showPersonalMessage ? (

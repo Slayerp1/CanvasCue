@@ -16,6 +16,9 @@ use Illuminate\Support\Str;
 
 class GuestReviewAccess
 {
+    /** Display name of an invited guest who has not told us their name yet. */
+    public const PLACEHOLDER_NAME = 'Guest reviewer';
+
     public function __construct(
         private readonly CookieJar $cookies,
         private readonly RecordActivity $recordActivity,
@@ -74,7 +77,7 @@ class GuestReviewAccess
         abort_unless($canvas->status === Canvas::STATUS_ACTIVE && $canvas->archived_at === null, 403, 'This review is not accepting comments.');
 
         $identity = $this->identity($request, $canvas);
-        abort_if($identity === null, 403, 'Guest identification is required.');
+        abort_if($identity === null || $this->needsName($identity), 403, 'Guest identification is required.');
 
         $identity->forceFill(['last_seen_at' => now()])->save();
 
@@ -118,7 +121,7 @@ class GuestReviewAccess
         abort_unless($canvas->status === Canvas::STATUS_ACTIVE && $canvas->archived_at === null, 403, 'This review cannot be finished.');
 
         $identity = $this->identity($request, $canvas);
-        abort_if($identity === null, 403, 'Guest identification is required.');
+        abort_if($identity === null || $this->needsName($identity), 403, 'Guest identification is required.');
 
         return $identity;
     }
@@ -198,6 +201,13 @@ class GuestReviewAccess
             ->where('canvas_id', $canvas->id)
             ->where('browser_token_hash', hash('sha256', $rawToken))
             ->first();
+    }
+
+    public function needsName(GuestIdentity $identity): bool
+    {
+        $name = trim((string) $identity->display_name);
+
+        return $name === '' || $name === self::PLACEHOLDER_NAME;
     }
 
     public function cookieName(Canvas $canvas): string

@@ -3,6 +3,7 @@ import { FinishReviewDialog } from '@/components/finish-review-dialog';
 import { initials, otherViewers, PresenceAvatars, type PresenceMember } from '@/components/presence-avatars';
 import { AssetReviewSurface } from '@/components/review/asset-review-surface';
 import { ExportDialog } from '@/components/review/export-dialog';
+import { GuestNameGate, useRequireGuestName } from '@/components/review/guest-name-gate';
 import { KeyboardShortcutsDialog } from '@/components/review/keyboard-shortcuts';
 import { ManageVersionsDialog } from '@/components/review/manage-versions-dialog';
 import { NewVersionDialog } from '@/components/review/new-version-dialog';
@@ -92,7 +93,16 @@ type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:cl
 /** Live on-screen pin positions reported by the target bridge (frame viewport pixels). */
 type AnchorPosition = { x: number | null; y: number | null; resolved: boolean };
 
-export default function CanvasReviewPage({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
+export default function CanvasReviewPage(props: CanvasReviewProps) {
+    return (
+        <GuestNameGate guestToken={props.isGuest ? (props.guestToken ?? null) : null} needsName={props.canvas.review.guest?.needsName === true}>
+            <CanvasReviewSurface {...props} />
+        </GuestNameGate>
+    );
+}
+
+function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
+    const requireGuestName = useRequireGuestName();
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -239,8 +249,11 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
     const frameSandbox = frameUsesProxy ? canvas.review.target.proxy.sandbox : canvas.review.target.iframe.sandbox;
     const canRenderTargetFrame = frameSrc !== null;
 
-    // Live sites can take a while; show a loading state until the frame's load event (the bridge's
-    // "ready" comes too early: many sites keep the page hidden until their own scripts finish).
+    // Live sites can take a while; show a loading state until the frame's load event. The bridge's
+    // "ready" alone comes too early (many sites keep the page hidden until their own scripts finish),
+    // but the load event waits for every image and tracker, so the overlay also clears a short grace
+    // period (8 s) after the bridge connects: long enough for sites that reveal themselves with script, short
+    // enough that one slow image or tracker does not hold the whole review hostage.
     const [frameLoading, setFrameLoading] = useState(true);
     useEffect(() => {
         if (!frameSrc) return;
@@ -248,9 +261,21 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
         const fallback = window.setTimeout(() => setFrameLoading(false), 30_000);
         return () => window.clearTimeout(fallback);
     }, [frameSrc]);
+    const bridgeConnected = bridgeState.status === 'connected';
+    useEffect(() => {
+        if (!frameLoading || !bridgeConnected) return;
+        const grace = window.setTimeout(() => setFrameLoading(false), 8_000);
+        return () => window.clearTimeout(grace);
+    }, [frameLoading, bridgeConnected]);
 
     function toggleReviewMode() {
         if (versionClosed && mode === 'browse') return;
+        // A guest is asked for their name once, before they can start pinning comments.
+        if (mode === 'browse') requireGuestName(switchReviewMode);
+        else switchReviewMode();
+    }
+
+    function switchReviewMode() {
         pendingWheelDelta.current = { x: 0, y: 0 };
         // With the preferred proxy the same frame serves both modes and stays connected,
         // so only reset the bridge when switching modes reloads the frame.
@@ -1613,7 +1638,7 @@ export default function CanvasReviewPage({ canvas, isGuest = false, guestToken =
                         <>
                             <Button
                                 type="button"
-                                onClick={() => setFinishDialogOpen(true)}
+                                onClick={() => requireGuestName(() => setFinishDialogOpen(true))}
                                 disabled={liveStatus !== 'active'}
                                 title={liveStatus !== 'active' ? 'Only active canvases can be finished.' : undefined}
                                 className="h-9 rounded-md bg-[#087f5b] px-3 text-sm font-medium text-white hover:bg-[#066c4d]"
