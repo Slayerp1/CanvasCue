@@ -727,6 +727,8 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
+Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order (A: review shortcuts, assignee filter, viewport-follows-comment, off-screen pin arrows, single-thread visibility; then B: versions and approvals). Batches E3 and F need user decisions or ADRs.
+
 Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
 
 See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Half-built UI, bulk actions and AI agent access are done; next on the gap list: outgoing webhooks, per-thread activity history, "Only me" canvases, broken-link scanner. 
