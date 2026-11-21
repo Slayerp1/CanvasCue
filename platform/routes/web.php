@@ -11,6 +11,7 @@ use App\Http\Controllers\Canvases\CanvasImageController;
 use App\Http\Controllers\Canvases\CanvasReminderController;
 use App\Http\Controllers\Canvases\CanvasSettingsDetailsController;
 use App\Http\Controllers\Canvases\CanvasShareController;
+use App\Http\Controllers\Canvases\CanvasShortLinkController;
 use App\Http\Controllers\Canvases\CanvasUnsubscribeController;
 use App\Http\Controllers\Canvases\CanvasVersionController;
 use App\Http\Controllers\Canvases\ExportController;
@@ -246,6 +247,10 @@ Route::middleware(['web', 'active_workspace'])->group(function () {
 // Guest Access Routes
 Route::middleware(['web'])->group(function () {
     Route::get('guest/c/{token}', [GuestAccessController::class, 'show'])->name('guest.canvases.show');
+    // One short link for team and guests: /l/{code}#/page/path
+    Route::get('l/{code}', CanvasShortLinkController::class)
+        ->middleware('throttle:60,1')
+        ->name('canvases.short-link');
     Route::get('unsubscribe/c/{canvas:public_id}/{recipient}', [CanvasUnsubscribeController::class, 'show'])
         ->middleware(['signed', 'throttle:30,1'])
         ->name('canvases.unsubscribe');

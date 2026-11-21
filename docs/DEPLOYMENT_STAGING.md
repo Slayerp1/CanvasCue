@@ -169,7 +169,7 @@ GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=https://canvascue-staging.example.com/auth/google/callback
 ```
 
-- **`APP_KEY`:** keep it stable. Guest share links are derived from it, so changing it breaks every copied guest link.
+- **`APP_KEY`:** keep it stable. Guest share links and short `/l/{code}` links are derived from it, so changing it breaks every copied link.
 - **Reverb variables:** the `VITE_REVERB_*` lines in `.env.example` copy the `REVERB_*` values into the frontend build. The build runs on the server, so they come from this file.
 - **Dev-only:** `PHP_CLI_SERVER_WORKERS` only matters for `php artisan serve` and is not used with PHP-FPM.
 
@@ -207,7 +207,7 @@ The server must be able to `git fetch` the repository. For a private repo, add a
 ## 6. Checking a release on staging
 
 - Sign in, then open a website canvas. The site should appear within a few seconds and the review bridge should connect.
-- **Share → "Anyone with the link" → Copy link:** the link should be `/guest/c/…`. Open it in a private window and switch to Comment: it should ask "Who's leaving feedback?", and the comment should show that name.
+- **Share → "Anyone with the link" → Copy link:** the link should be a short `/l/…` link. Open it in a private window and switch to Comment: it should ask "Who's leaving feedback?", and the comment should show that name.
 - Create a canvas from a URL. Its thumbnail should arrive, which proves the queue and the renderer work.
 - Open the same canvas in two browsers. A comment in one should appear live in the other (Reverb).
 - `php artisan schedule:list` should show reminders, digests, analytics prune and storage prune.
@@ -224,7 +224,7 @@ Migrations are not rolled back automatically. If a release's migration has to be
 
 ## Release notes: PR #1 (first deploy of this branch)
 
-- **22 new migrations.** Nearly all add tables or nullable columns. Three change existing columns:
+- **23 new migrations.** The latest adds `canvas_share_links.short_code_hash` for short `/l/{code}` links. Nearly all add tables or nullable columns. Three change existing columns:
   - `comment_threads.created_by_user_id` and `comments.author_user_id` become nullable, for guest authors.
   - `canvas_reminders.public_id` is added, filled in for every existing row, then made required and unique.
   - None drop data. Take a database backup before the first deploy anyway.

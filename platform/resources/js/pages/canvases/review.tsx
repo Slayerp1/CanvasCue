@@ -235,7 +235,10 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
     const proxyPreferred = canvas.review.target.proxy.preferred === true;
     const proxyOrigin = canvas.review.target.proxy.origin ?? null;
     // When a comment on another page is opened, the proxied frame navigates to that page's path.
-    const [proxyPathOverride, setProxyPathOverride] = useState<string | null>(null);
+    // A link like /l/{code}#/about/ opens the site on that page (Pastel-style deep links).
+    const [proxyPathOverride, setProxyPathOverride] = useState<string | null>(() =>
+        typeof window === 'undefined' ? null : pagePathFromHash(window.location.hash),
+    );
     const baseProxyFrameSrc = isGuest && !proxyPreferred ? null : canvas.review.target.proxy.src;
     const proxyFrameSrc = proxyPathOverride && proxyOrigin && baseProxyFrameSrc ? proxyOrigin + proxyPathOverride : baseProxyFrameSrc;
     const useProxyFrame = proxyFrameSrc !== null && (mode === 'comment' || proxyPreferred);
@@ -267,6 +270,34 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
         const grace = window.setTimeout(() => setFrameLoading(false), 8_000);
         return () => window.clearTimeout(grace);
     }, [frameLoading, bridgeConnected]);
+
+    // Keep the address bar's "#/page/path" in step with the page shown, so a copied or bookmarked URL
+    // reopens on the same page. replaceState: browsing the site must not fill the browser history.
+    const shownPagePath = useRef<string | null>(null);
+    useEffect(() => {
+        if (assetSource || bridgeState.status !== 'connected' || !bridgeState.path?.startsWith('/')) return;
+        shownPagePath.current = bridgeState.path;
+        restorePageHash(bridgeState.path);
+    }, [assetSource, bridgeState.status, bridgeState.path]);
+    // Inertia rewrites the address without the fragment after every form submit (comment, reply, name),
+    // which would make a reload open the site's home page; put the page back once the visit settles.
+    useEffect(
+        () =>
+            router.on('finish', () => {
+                window.setTimeout(() => {
+                    if (shownPagePath.current) restorePageHash(shownPagePath.current);
+                }, 0);
+            }),
+        [],
+    );
+    useEffect(() => {
+        const onHashChange = () => {
+            const path = pagePathFromHash(window.location.hash);
+            if (path && path !== bridgeState.path) setProxyPathOverride(path);
+        };
+        window.addEventListener('hashchange', onHashChange);
+        return () => window.removeEventListener('hashchange', onHashChange);
+    }, [bridgeState.path]);
 
     function toggleReviewMode() {
         if (versionClosed && mode === 'browse') return;
@@ -1974,6 +2005,40 @@ function isViewport(value: unknown): value is { width: number; height: number } 
         (value as { width: number }).width <= 10000 &&
         (value as { height: number }).height <= 10000
     );
+}
+
+/** The page path to show after "#", without CanvasCue's own bridge parameters (canvascue_*). */
+function shareablePagePath(path: string): string {
+    try {
+        const url = new URL(path, 'https://page.invalid');
+        for (const key of [...url.searchParams.keys()]) {
+            if (key.toLowerCase().startsWith('canvascue_')) url.searchParams.delete(key);
+        }
+        return url.pathname + url.search;
+    } catch {
+        return path;
+    }
+}
+
+function restorePageHash(path: string) {
+    const hash = `#${shareablePagePath(path)}`;
+    if (window.location.hash !== hash) {
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${hash}`);
+    }
+}
+
+/** The site path in a "#/page/path" fragment, or null when it is missing or could leave the site's origin. */
+function pagePathFromHash(hash: string): string | null {
+    if (!hash.startsWith('#/')) return null;
+    const path = hash.slice(1);
+    // "//host" would be protocol-relative; backslashes and control characters are never valid here.
+    if (path.startsWith('//') || path.includes('\\') || path.length > 2048 || /[\u0000-\u001f\u007f]/.test(path)) return null;
+    try {
+        decodeURI(path);
+    } catch {
+        return null;
+    }
+    return path;
 }
 
 function isScroll(value: unknown): value is { x: number; y: number } {

@@ -79,26 +79,23 @@ class CanvasShareController extends Controller
     }
 
     /**
-     * The guest link for "Anyone with the link" canvases, reused across copies. JSON for the share dialog.
+     * The canvas's short link (/l/{code}) for the share dialog: team members open it as themselves, and
+     * guests can use it while access is "Anyone with the link". Reused across copies.
      */
     public function currentLink(Request $request, Canvas $canvas, GenerateCanvasShareLink $action): JsonResponse
     {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
-        if ($canvas->guest_access_mode !== Canvas::GUEST_ACCESS_LINK) {
-            return response()->json([
-                'code' => 'share_link_unavailable',
-                'message' => 'Set access to "Anyone with the link" to share a guest link.',
-            ], 422);
-        }
-
-        $token = DB::transaction(function () use ($canvas, $request, $action): string {
+        $current = DB::transaction(function () use ($canvas, $request, $action): array {
             Canvas::query()->whereKey($canvas->id)->lockForUpdate()->first();
 
             return $action->current($canvas, $request->user());
         });
 
-        return response()->json(['url' => route('guest.canvases.show', $token)])->header('Cache-Control', 'no-store');
+        return response()->json([
+            'url' => route('canvases.short-link', $current['code']),
+            'guestAccess' => $canvas->guest_access_mode === Canvas::GUEST_ACCESS_LINK && ! $canvas->is_private,
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function revokeLink(

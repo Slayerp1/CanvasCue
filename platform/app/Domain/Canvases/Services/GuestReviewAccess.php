@@ -28,8 +28,9 @@ class GuestReviewAccess
     {
         $hash = hash('sha256', $token);
 
+        // A share link opens with its long guest token or its short code (/l/{code}).
         $link = CanvasShareLink::query()
-            ->where('token_hash', $hash)
+            ->where(fn ($query) => $query->where('token_hash', $hash)->orWhere('short_code_hash', $hash))
             ->whereNull('revoked_at')
             ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->first();
@@ -169,7 +170,8 @@ class GuestReviewAccess
             $cookieName,
             $rawToken,
             60 * 24 * 365,
-            '/guest/c/',
+            // Sent on both /guest/c/{token} and short /l/{code} pages; the name is canvas-specific.
+            '/',
             null,
             $request->isSecure(),
             true,

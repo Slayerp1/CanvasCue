@@ -390,7 +390,8 @@ test.describe('Review screen', () => {
         await expect(dialog.getByRole('listitem').filter({ hasText: 'Version 2' }).getByRole('button', { name: 'Delete' })).toHaveCount(0);
         await dialog.getByRole('listitem').filter({ hasText: 'Version 1' }).getByRole('button', { name: 'Delete' }).click();
         await dialog.getByRole('button', { name: 'Delete permanently' }).click();
-        await expect(page).toHaveURL(new RegExp(`/canvases/${fx.canvas_id}/review$`));
+        // The review keeps the page being shown after "#" (Pastel-style deep link).
+        await expect(page).toHaveURL(new RegExp(`/canvases/${fx.canvas_id}/review(#/[^?]*)?$`));
         await page.getByRole('button', { name: /^Version 2/ }).click();
         await expect(page.getByRole('menuitem', { name: /^Version 1/ })).toHaveCount(0);
     });

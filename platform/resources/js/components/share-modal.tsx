@@ -231,39 +231,38 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         message: '',
     });
 
-    // "Anyone with the link" copies the guest link (no account needed); otherwise the team's own review URL.
+    // Copy link gives the canvas's short link (/l/{code}), the same for team and guests, plus the page
+    // currently open in the review ("#/page/path"). People who cannot manage sharing get the review URL.
     const [copyMessage, setCopyMessage] = useState<string | null>(null);
     const [isCopying, setIsCopying] = useState(false);
     const handleCopyLink = async () => {
         setCopyMessage(null);
-        let absoluteUrl: string;
-        if (settingsData.guest_access_mode === 'link') {
-            setIsCopying(true);
-            try {
-                const response = await fetch(route('canvases.share-links.current', canvas.id), {
-                    method: 'POST',
-                    credentials: 'same-origin',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
-                    },
-                });
-                const body = (await response.json().catch(() => ({}))) as { url?: string; message?: string };
-                if (!response.ok || !body.url) {
-                    setCopyMessage(body.message ?? 'The guest link could not be created. Try again.');
-                    return;
-                }
-                absoluteUrl = body.url;
-            } catch {
-                setCopyMessage('The guest link could not be created. Check your connection and try again.');
+        const pageHash = window.location.pathname.includes(canvas.id) && window.location.hash.startsWith('#/') ? window.location.hash : '';
+        const reviewUrl = route('canvases.review', canvas.id);
+        let absoluteUrl = (reviewUrl.startsWith('http') ? reviewUrl : window.location.origin + reviewUrl) + pageHash;
+        setIsCopying(true);
+        try {
+            const response = await fetch(route('canvases.share-links.current', canvas.id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                },
+            });
+            const body = (await response.json().catch(() => ({}))) as { url?: string };
+            if (response.ok && body.url) {
+                absoluteUrl = body.url + pageHash;
+            } else if (response.status !== 403) {
+                setCopyMessage('The share link could not be created. Try again.');
                 return;
-            } finally {
-                setIsCopying(false);
             }
-        } else {
-            const url = route('canvases.review', canvas.id);
-            absoluteUrl = url.startsWith('http') ? url : window.location.origin + url;
+        } catch {
+            setCopyMessage('The share link could not be created. Check your connection and try again.');
+            return;
+        } finally {
+            setIsCopying(false);
         }
         try {
             await navigator.clipboard.writeText(absoluteUrl);

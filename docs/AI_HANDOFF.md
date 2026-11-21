@@ -6,6 +6,25 @@
 
 ## Outcome
 
+**2026-11-21: Pastel-style short links (`/l/{code}#/page/path`).**
+- **Short code:** 10 base62 characters, derived like the guest token (`GenerateCanvasShareLink::shortCodeFor`, HMAC with APP_KEY). Only its SHA-256 hash is stored, in `canvas_share_links.short_code_hash` (new migration). Links made before this get a code the next time someone copies.
+- **`/l/{code}`** (`CanvasShortLinkController`, `throttle:60,1`):
+  - Signed-in people who can view the canvas → redirect to the team review.
+  - "Anyone with the link" → the guest view, rendered at `/l/{code}`, where the guest API calls use the code as their token.
+  - Otherwise → login; signed-in outsiders get 403.
+  - Revoked, expired, unknown or malformed codes → 404.
+- **Copy link** (`share-links/current`) now always returns the short link plus `guestAccess`, for any access mode, and the share dialog adds the current `#/page`. People who can't manage sharing get the plain review URL.
+- **Guest identity cookie** path is now `/`, so `/l/` pages see the guest's name.
+- **Review page:** `#/path` opens the site on that page (validated: same origin, no `//`, no backslashes or control characters), and the hash follows the page shown via `history.replaceState`. Editing the hash by hand navigates the frame.
+- **Tests:** `GuestShareLinkTest` (9). Full server suite 605 passed. Pint, Prettier, tsc and the build all pass. The migration rolls back and re-applies on scratch SQLite.
+- **Browser-checked:**
+  - Owner: `#/…hyderabad/` opened that page; clicking Home updated the address to `#/cyientdlm/`; Copy link gave `/l/XHU1sqcq20#/cyientdlm/`; opening the short link signed in redirected to the team review on the same page.
+  - Logged-out client: same link → guest view at `/l/…` on the Hyderabad page, no Share button, name prompt. The page was kept through naming, commenting and reloading.
+- **Fixed during that check:**
+  - Inertia drops the `#` after form submits and fires `finish`, not `navigate`, so the hash is restored on `router.on('finish')`.
+  - Bridge paths can carry `canvascue_parent_origin`, so `canvascue_*` query parameters are stripped from the hash.
+  - The parity test now accepts `review#/…`. Parity, review and laravel-review browser suites: 35 passed, 3 skipped.
+
 **2026-11-21: Staging deploy prepared (not yet deployed).**
 - `.github/workflows/deploy.yml` now targets staging:
   - Triggers: push to `main`, or a manual run with any `ref`.

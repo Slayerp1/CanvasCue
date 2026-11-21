@@ -12,6 +12,7 @@ class CanvasShareLink extends Model
         'public_id',
         'canvas_id',
         'token_hash',
+        'short_code_hash',
         'created_by_user_id',
         'expires_at',
         'revoked_at',
