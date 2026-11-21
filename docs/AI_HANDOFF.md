@@ -6,6 +6,23 @@
 
 ## Outcome
 
+**2026-11-21: Full-window comment screenshots, like Pastel.**
+- The renderer now captures the whole viewport the comment was left in (`commentScreenshotFrame` defaults its clip to the viewport) instead of a 720×480 crop around the pin. Screenshots taken before this stay cropped.
+- Clicking the screenshot in a thread opens `components/review/screenshot-viewer.tsx`, a Radix dialog that fills the window. Back closes it; the arrows and ←/→ step through the sidebar's comments without closing it; "Open image" still opens the raw file.
+- Checked in the browser as a guest through a short link: open, step 6 → 7 of 8, Back, no console errors. The local renderer (`ts-node`) has to be restarted for new captures to use the full viewport.
+- Known limitation: the captured viewport is the review frame's size, not the reviewer's whole browser window.
+- The viewer is laid out like Pastel's: controls float over the dimmed review and the image fills the window with a small margin.
+- Compared with Pastel (comment 12666454 on the Cyient link):
+  - "Comment left on" card now matches: small thumbnail on the left with an expand icon on hover, then path, browser · OS, device · size.
+  - Escape in the viewer closes only the viewer; before, the thread's own Escape handler also closed the comment. Thread keys now ignore events from inside any dialog.
+  - Per-comment links (added): `/l/{code}/comment/{thread}#/page` (`CanvasShortLinkController::comment`) redirects to `/l/{code}?thread=…`; members are sent on to the review with `?thread=` kept. The thread id is only a hint: `BuildReviewSurfaceState::highlightedThreadId` already ignores threads the viewer may not see (team-only for guests). The review page keeps `?thread=` in step with the open comment (also after Inertia form posts), and the comment header has a Copy link button: the short-link form for managers and guests on a short link, the page's own `?thread=` address otherwise. Tests: 3 new in `GuestShareLinkTest`; checked in the browser as a guest (open by link, J moves and updates the URL, Back clears it, copied link correct).
+  - Fix found while adding test comments: changing the "#/page" fires popstate and Inertia restored its last visit's URL (still with `?thread=`) after the comment was closed; `review.tsx` now re-applies the open comment after popstate. Checked: edit-save, Back, change page → no `?thread=`.
+  - Local test data: 4 "[Test]" comments by guest "Test Reviewer" on the Cyient canvas (home, Hyderabad, cable harness, technical expertise), each with a 1428×828 screenshot. The 4 earlier Pastel-replica test comments (green placeholder image) were deleted at the user's request.
+  - Still different: Pastel records the reviewer's whole window size (1520×672) and captures at it; we record and capture the review frame. Pastel draws no pin in the screenshot; we do (kept).
+- `php artisan canvascue:recapture-comment-screenshots {canvas public id}` (or `--all`) retakes existing screenshots; it skips threads that already have a job waiting. Used locally on the Cyient canvas: 8 retaken at the full 1428×600 viewport.
+- Screenshot URLs carry `?v=` (`screenshotVersion` in the review payload, an HMAC of the asset id so the id isn't exposed) because responses are cached for up to an hour; without it a retaken screenshot showed the old crop.
+- Tests: `CommentScreenshotTest` adds 2 command tests; full suite 603 passed, 4 `RefreshPublicIframeCompatibilityTest` failures only under `--parallel` (pass alone, seen before this change).
+
 **2026-11-21: Pastel-style short links (`/l/{code}#/page/path`).**
 - **Short code:** 10 base62 characters, derived like the guest token (`GenerateCanvasShareLink::shortCodeFor`, HMAC with APP_KEY). Only its SHA-256 hash is stored, in `canvas_share_links.short_code_hash` (new migration). Links made before this get a code the next time someone copies.
 - **`/l/{code}`** (`CanvasShortLinkController`, `throttle:60,1`):

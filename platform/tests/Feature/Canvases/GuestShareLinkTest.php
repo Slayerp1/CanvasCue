@@ -156,3 +156,50 @@ test('an invited guest is recorded on their visit but still asked for a name', f
 
     expect(GuestIdentity::query()->sole()->email)->toBe('client@example.test');
 });
+
+function linkThread(Canvas $canvas, User $owner, string $visibility = CommentThread::VISIBILITY_PUBLIC): CommentThread
+{
+    return CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'canvas_version_id' => $canvas->versions()->firstOrFail()->id,
+        'created_by_user_id' => $owner->id,
+        'visibility' => $visibility,
+    ]);
+}
+
+test('a comment link opens that comment for members and for guests', function () {
+    [$canvas, $owner] = linkSharedCanvas();
+    $thread = linkThread($canvas, $owner);
+    $code = copyShortLink($this, $owner, $canvas);
+
+    $this->get("/l/{$code}/comment/{$thread->public_id}")
+        ->assertRedirect(route('canvases.short-link', ['code' => $code, 'thread' => $thread->public_id]));
+    $this->get("/l/{$code}?thread={$thread->public_id}")
+        ->assertRedirect(route('canvases.review', ['canvas' => $canvas->public_id, 'thread' => $thread->public_id]));
+
+    auth()->logout();
+    $this->get("/l/{$code}?thread={$thread->public_id}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canvas.review.highlightedThreadId', $thread->public_id));
+});
+
+test('a comment link never opens a team-only comment for guests', function () {
+    [$canvas, $owner] = linkSharedCanvas();
+    $thread = linkThread($canvas, $owner, CommentThread::VISIBILITY_TEAM);
+    $code = copyShortLink($this, $owner, $canvas);
+    auth()->logout();
+
+    $this->get("/l/{$code}?thread={$thread->public_id}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('canvas.review.highlightedThreadId', null));
+});
+
+test('malformed comment ids are not found and are dropped from member redirects', function () {
+    [$canvas, $owner] = linkSharedCanvas();
+    $code = copyShortLink($this, $owner, $canvas);
+
+    $this->get("/l/{$code}/comment/not-a-thread")->assertNotFound();
+    $this->get("/l/{$code}?thread=../../x")->assertRedirect(route('canvases.review', $canvas->public_id));
+});

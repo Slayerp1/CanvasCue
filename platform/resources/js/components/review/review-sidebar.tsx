@@ -3,6 +3,7 @@ import { BulkActionsPanel, BulkSelectionContext, useBulkSelection } from '@/comp
 import { useRequireGuestName } from '@/components/review/guest-name-gate';
 import { LinkScanFooter } from '@/components/review/link-scan';
 import { NextStepsPanel } from '@/components/review/next-steps-panel';
+import { ScreenshotViewer } from '@/components/review/screenshot-viewer';
 import {
     appendMention,
     AttachmentPicker,
@@ -34,14 +35,17 @@ import { useForm } from '@inertiajs/react';
 import {
     ArrowDownUp,
     Bell,
+    Check,
     CheckCheck,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     ChevronUp,
     Filter,
+    Link2,
     ListChecks,
     LoaderCircle,
+    Maximize2,
     MessageSquare,
     Monitor,
     Search,
@@ -51,7 +55,7 @@ import {
     Tablet,
     X,
 } from 'lucide-react';
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 
 /** Status presentation shared by sidebar chips, cards and pins. */
 export const STATUS_META: Record<ReviewThreadStatus, { label: string; color: string }> = {
@@ -256,6 +260,17 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
         onStatusFilterChange(STATUS_ORDER);
     }
 
+    const [screenshotOpen, setScreenshotOpen] = useState(false);
+    const activePosition = activeThread ? visible.findIndex((thread) => thread.id === activeThread.id) : -1;
+    const stepThread = useCallback(
+        (direction: -1 | 1) => {
+            const next = visible[activePosition + direction];
+            if (next) onSelectThread(next.id);
+        },
+        [visible, activePosition, onSelectThread],
+    );
+    if (!activeThread && screenshotOpen) setScreenshotOpen(false);
+
     // J/K with no thread open: start at the first (J) or last (K) comment in the current list.
     useEffect(() => {
         if (activeThread) return;
@@ -275,19 +290,27 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
             className="absolute inset-y-0 left-0 z-40 flex w-full min-w-0 flex-col overflow-hidden border-r border-[#e7e5e2] bg-[#fafaf9] sm:static sm:w-[300px] sm:shrink-0"
         >
             {activeThread ? (
-                <ThreadDetail
-                    key={activeThread.id}
-                    thread={activeThread}
-                    position={visible.findIndex((thread) => thread.id === activeThread.id)}
-                    total={visible.length}
-                    onBack={() => onSelectThread(null)}
-                    onStep={(direction) => {
-                        const index = visible.findIndex((thread) => thread.id === activeThread.id);
-                        const next = visible[index + direction];
-                        if (next) onSelectThread(next.id);
-                    }}
-                    {...props}
-                />
+                <>
+                    <ThreadDetail
+                        key={activeThread.id}
+                        thread={activeThread}
+                        position={activePosition}
+                        total={visible.length}
+                        onBack={() => onSelectThread(null)}
+                        onStep={stepThread}
+                        onOpenScreenshot={() => setScreenshotOpen(true)}
+                        {...props}
+                    />
+                    <ScreenshotViewer
+                        open={screenshotOpen}
+                        onOpenChange={setScreenshotOpen}
+                        src={activeThread.hasScreenshot ? screenshotUrl(activeThread, props.guestToken) : null}
+                        alt={screenshotAlt(activeThread)}
+                        position={activePosition}
+                        total={visible.length}
+                        onStep={stepThread}
+                    />
+                </>
             ) : (
                 <>
                     <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-2 py-1.5">
@@ -809,6 +832,7 @@ function ThreadDetail({
     total,
     onBack,
     onStep,
+    onOpenScreenshot,
     isGuest,
     guestToken,
     assignees,
@@ -821,6 +845,7 @@ function ThreadDetail({
     total: number;
     onBack: () => void;
     onStep: (direction: -1 | 1) => void;
+    onOpenScreenshot: () => void;
 }) {
     const requireGuestName = useRequireGuestName();
     const isTeamThread = thread.visibility === 'team';
@@ -855,6 +880,8 @@ function ThreadDetail({
         function onKey(event: KeyboardEvent) {
             const target = event.target as HTMLElement | null;
             if (isTypingTarget(target) || event.metaKey || event.ctrlKey || event.altKey) return;
+            // Keys pressed in a dialog (the screenshot viewer, confirmations) belong to it: Escape closes only the dialog.
+            if (target?.closest('[role="dialog"], [role="alertdialog"]')) return;
             if (event.key === 'Escape') onBack();
             if (event.key === 'j') onStep(1);
             if (event.key === 'k') onStep(-1);
@@ -907,6 +934,7 @@ function ThreadDetail({
                 <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[13px]" onClick={onBack}>
                     <ChevronLeft className="size-4" /> Back
                 </Button>
+                <CopyCommentLinkButton thread={thread} canvasId={rest.canvasId} isGuest={isGuest} siteUrl={rest.siteUrl ?? null} />
                 {position >= 0 && (
                     <div className="flex items-center gap-1 text-[13px] text-[#6b6661]">
                         <Button
@@ -1014,40 +1042,47 @@ function ThreadDetail({
                         <p className="text-[12px] text-red-600">{statusForm.errors.status ?? triageForm.errors.assigned_to_user_id}</p>
                     )}
 
-                    <div className="min-w-0 rounded-md border border-[#ebe9e6] bg-[#fafaf9] p-2.5 text-[12px] text-[#6b6661]">
-                        <div className="mb-1 flex items-center justify-between gap-2">
-                            <span className="font-medium text-[#242424]">Comment left on</span>
-                            {!isGuest && <CopyAsPromptButton thread={thread} siteUrl={rest.siteUrl ?? null} />}
-                        </div>
-                        <div className="truncate" title={thread.anchor.route.path ?? undefined}>
-                            {/^\/page\/\d+$/.test(thread.anchor.route.path ?? '')
-                                ? `Page ${thread.anchor.route.path!.slice(6)}`
-                                : (thread.anchor.route.path ?? '').startsWith('/image/')
-                                  ? (thread.anchor.route.title ?? 'Image')
-                                  : (thread.anchor.route.path ?? 'Unknown page')}
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5">
-                            <DeviceIcon className="size-3.5" aria-hidden="true" />
-                            {[client?.browser, client?.os].filter(Boolean).join(' · ') || deviceLabel(thread)}
-                            <span className="text-[#a8a29e]">·</span>
-                            {thread.anchor.viewport.width}×{thread.anchor.viewport.height}
-                        </div>
+                    <div className="flex min-w-0 gap-2.5 rounded-md border border-[#ebe9e6] bg-[#fafaf9] p-2.5 text-[12px] text-[#6b6661]">
                         {thread.hasScreenshot && (
-                            <a
-                                href={screenshotUrl(thread.id, guestToken)}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="mt-2 block overflow-hidden rounded border border-[#e2e0dd] bg-white focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
-                                aria-label="Open screenshot of where this comment was left"
+                            <button
+                                type="button"
+                                onClick={onOpenScreenshot}
+                                className="group relative block aspect-video w-[104px] shrink-0 cursor-zoom-in self-start overflow-hidden rounded border border-[#e2e0dd] bg-white hover:border-teal-500 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+                                aria-label="View screenshot of where this comment was left"
                             >
                                 <img
-                                    src={screenshotUrl(thread.id, guestToken)}
-                                    alt={`Screenshot of ${thread.anchor.route.path ?? 'the page'} around comment #${thread.number ?? ''}`}
+                                    src={screenshotUrl(thread, guestToken)}
+                                    alt={screenshotAlt(thread)}
                                     loading="lazy"
-                                    className="block aspect-[3/2] w-full object-cover"
+                                    className="block size-full object-cover object-top"
                                 />
-                            </a>
+                                <span className="absolute inset-0 hidden items-center justify-center bg-black/25 text-white group-hover:flex group-focus-visible:flex">
+                                    <Maximize2 className="size-4" aria-hidden="true" />
+                                </span>
+                            </button>
                         )}
+                        <div className="min-w-0 flex-1">
+                            <div className="mb-0.5 flex items-center justify-between gap-2">
+                                <span className="font-medium text-[#242424]">Comment left on</span>
+                                {!isGuest && <CopyAsPromptButton thread={thread} siteUrl={rest.siteUrl ?? null} />}
+                            </div>
+                            <div className="truncate" title={thread.anchor.route.path ?? undefined}>
+                                {/^\/page\/\d+$/.test(thread.anchor.route.path ?? '')
+                                    ? `Page ${thread.anchor.route.path!.slice(6)}`
+                                    : (thread.anchor.route.path ?? '').startsWith('/image/')
+                                      ? (thread.anchor.route.title ?? 'Image')
+                                      : (thread.anchor.route.path ?? 'Unknown page')}
+                            </div>
+                            {(client?.browser || client?.os) && (
+                                <div className="truncate">{[client?.browser, client?.os].filter(Boolean).join(' · ')}</div>
+                            )}
+                            <div className="flex items-center gap-1.5">
+                                <DeviceIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                                {deviceLabel(thread)}
+                                <span className="text-[#a8a29e]">·</span>
+                                {thread.anchor.viewport.width}×{thread.anchor.viewport.height}
+                            </div>
+                        </div>
                     </div>
 
                     {!isGuest && (
@@ -1201,10 +1236,16 @@ function shortDate(iso: string | null) {
     return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function screenshotUrl(threadId: string, guestToken: string | null) {
-    return guestToken
-        ? route('guest.canvases.threads.screenshot', { token: guestToken, thread: threadId })
-        : route('review.comment-threads.screenshot', threadId);
+function screenshotAlt(thread: ReviewThread) {
+    return `Screenshot of ${thread.anchor.route.path ?? 'the page'} around comment #${thread.number ?? ''}`;
+}
+
+function screenshotUrl(thread: ReviewThread, guestToken: string | null) {
+    const url = guestToken
+        ? route('guest.canvases.threads.screenshot', { token: guestToken, thread: thread.id })
+        : route('review.comment-threads.screenshot', thread.id);
+
+    return thread.screenshotVersion ? `${url}?v=${thread.screenshotVersion}` : url;
 }
 
 /** Markdown summary of a thread for pasting into an AI coding agent (reviewer text quoted as data). */
@@ -1239,6 +1280,79 @@ export function threadAsPrompt(thread: ReviewThread, siteUrl: string | null): st
             comment.body.split('\n').forEach((line) => lines.push(`> ${line}`));
         });
     return lines.join('\n');
+}
+
+/**
+ * Copies a link that opens this comment: the canvas short link + /comment/{id} for people who manage
+ * sharing, otherwise this page's own address with ?thread=. Website comments also keep their page.
+ */
+function CopyCommentLinkButton({
+    thread,
+    canvasId,
+    isGuest,
+    siteUrl,
+}: {
+    thread: ReviewThread;
+    canvasId: string;
+    isGuest: boolean;
+    siteUrl: string | null;
+}) {
+    const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
+    const path = thread.anchor.route.path ?? '';
+    const pageHash = siteUrl && path.startsWith('/') && !path.startsWith('//') ? `#${path}` : '';
+
+    async function linkFor(): Promise<string> {
+        const own = new URL(window.location.href);
+        own.searchParams.set('thread', thread.id);
+        // Guests on a short link get the same tidy /l/{code}/comment/{id} form as the team.
+        const fallback = /^\/l\/[0-9A-Za-z]{10}$/.test(own.pathname)
+            ? `${own.origin}${own.pathname}/comment/${thread.id}${pageHash}`
+            : `${own.origin}${own.pathname}${own.search}${pageHash}`;
+        if (isGuest) return fallback;
+        try {
+            const response = await fetch(route('canvases.share-links.current', canvasId), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+                },
+            });
+            const body = (await response.json().catch(() => ({}))) as { url?: string };
+            if (response.ok && body.url) return `${body.url}/comment/${thread.id}${pageHash}`;
+        } catch {
+            // Fall back to this page's address below.
+        }
+        return fallback;
+    }
+
+    async function copy() {
+        setState('copying');
+        try {
+            await navigator.clipboard.writeText(await linkFor());
+            setState('copied');
+        } catch {
+            setState('failed');
+        }
+        window.setTimeout(() => setState('idle'), 2000);
+    }
+
+    return (
+        <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mr-1 ml-auto h-7 gap-1 px-2 text-[13px] text-[#6b6661]"
+            onClick={() => void copy()}
+            disabled={state === 'copying'}
+            aria-label="Copy link to this comment"
+            title="Copy link to this comment"
+        >
+            {state === 'copied' ? <Check className="size-4 text-teal-600" /> : <Link2 className="size-4" />}
+            <span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : ''}</span>
+        </Button>
+    );
 }
 
 function CopyAsPromptButton({ thread, siteUrl }: { thread: ReviewThread; siteUrl: string | null }) {

@@ -166,3 +166,28 @@ test('guests see screenshots of public threads on their canvas only', function (
     $this->get("/guest/c/shot-guest/threads/{$team->public_id}/screenshot")->assertNotFound();
     $this->get("/guest/c/other-shot/threads/{$public->public_id}/screenshot")->assertNotFound();
 });
+
+test('recapturing queues one new screenshot per captured comment and replaces the old one', function () {
+    [, , $canvas, $member] = createCommentableCanvas();
+    [$thread, $job] = commentWithScreenshotJob($this, $member, $canvas);
+    $job->forceFill(['status' => RenderJob::STATUS_RUNNING])->save();
+    uploadScreenshot($this, $job)->assertOk();
+    $job->forceFill(['status' => RenderJob::STATUS_SUCCEEDED])->save();
+    $oldPath = $thread->fresh()->screenshotAsset->path;
+
+    $this->artisan('canvascue:recapture-comment-screenshots', ['canvas' => $canvas->public_id])->assertSuccessful();
+    // Running it again while the job is still waiting does not queue a duplicate.
+    $this->artisan('canvascue:recapture-comment-screenshots', ['canvas' => $canvas->public_id])->assertSuccessful();
+
+    $retake = RenderJob::query()->where('comment_thread_id', $thread->id)->where('status', RenderJob::STATUS_QUEUED)->sole();
+    $retake->forceFill(['status' => RenderJob::STATUS_RUNNING])->save();
+    uploadScreenshot($this, $retake)->assertOk();
+
+    expect($thread->fresh()->screenshotAsset->path)->not->toBe($oldPath);
+    Storage::disk('local')->assertMissing($oldPath);
+});
+
+test('recapturing needs a canvas or --all', function () {
+    $this->artisan('canvascue:recapture-comment-screenshots')->assertExitCode(2);
+    $this->artisan('canvascue:recapture-comment-screenshots', ['canvas' => '01NOTACANVAS'])->assertFailed();
+});

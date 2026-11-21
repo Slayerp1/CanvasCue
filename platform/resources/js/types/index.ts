@@ -330,6 +330,7 @@ export interface ReviewThread {
     number?: number | null;
     updatedAt?: string | null;
     hasScreenshot?: boolean;
+    screenshotVersion?: string | null;
     replyCount: number;
     /** True when someone else commented after the viewer last opened this thread (members only). */
     unread?: boolean;

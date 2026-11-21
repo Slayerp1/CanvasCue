@@ -149,7 +149,7 @@ async function isBlank(context: BrowserContext, shot: Buffer): Promise<boolean> 
 
 /**
  * Scrolls the comment's document point into the middle of the viewport, draws a pin marker
- * there, and captures a clip around it for the sidebar's "Comment left on" card.
+ * there, and captures the whole viewport, as the reviewer saw it, for "Comment left on".
  */
 async function commentScreenshot(page: Page, job: RenderJob): Promise<Buffer> {
   const point = {

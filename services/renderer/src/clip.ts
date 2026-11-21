@@ -7,13 +7,14 @@ export interface Box {
 
 /**
  * Where to scroll so a document point sits mid-viewport, and the screenshot clip (in viewport
- * coordinates) centred on it. The clip is kept inside the viewport and never exceeds it.
+ * coordinates) around it. By default the clip is the whole viewport, so the screenshot shows what
+ * the reviewer saw; a smaller clip is centred on the point and kept inside the viewport.
  */
 export function commentScreenshotFrame(
   point: { x: number; y: number },
   viewport: { width: number; height: number },
   documentSize: { width: number; height: number },
-  clipSize = { width: 720, height: 480 },
+  clipSize: { width: number; height: number } = viewport,
 ): { scroll: { x: number; y: number }; clip: Box; marker: { x: number; y: number } } {
   const maxScrollX = Math.max(0, documentSize.width - viewport.width);
   const maxScrollY = Math.max(0, documentSize.height - viewport.height);

@@ -230,6 +230,11 @@ class BuildReviewSurfaceState
             'createdAt' => $thread->created_at?->toISOString(),
             'updatedAt' => $thread->updated_at?->toISOString(),
             'hasScreenshot' => $thread->screenshot_asset_id !== null,
+            // Changes whenever a new screenshot replaces the old one, so browsers don't show a cached copy.
+            // Derived, so the internal asset id is never exposed.
+            'screenshotVersion' => $thread->screenshot_asset_id === null
+                ? null
+                : substr(hash_hmac('sha256', 'comment-screenshot|'.$thread->screenshot_asset_id, (string) config('app.key')), 0, 12),
             'replyCount' => max(0, $comments->count() - 1),
             // Who is @mentioned in this thread (public ids). Members only: guests get no team directory.
             'mentionedUserIds' => $audience->isGuest()

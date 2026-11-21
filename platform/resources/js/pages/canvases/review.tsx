@@ -281,10 +281,25 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
     }, [assetSource, bridgeState.status, bridgeState.path]);
     // Inertia rewrites the address without the fragment after every form submit (comment, reply, name),
     // which would make a reload open the site's home page; put the page back once the visit settles.
+    // "?thread=" names the open comment, so the address can be copied or reloaded onto it (like the
+    // page hash above); the server only honours it for comments this viewer may see.
+    const shownThreadId = useRef<string | null>(null);
+    useEffect(() => {
+        shownThreadId.current = activeThreadId;
+        restoreThreadParam(activeThreadId);
+    }, [activeThreadId]);
+    // Changing the "#/page" fires popstate, and Inertia then puts back the address of its last visit
+    // (which may name a comment that has since been closed); re-apply the open comment afterwards.
+    useEffect(() => {
+        const reapply = () => window.setTimeout(() => restoreThreadParam(shownThreadId.current), 0);
+        window.addEventListener('popstate', reapply);
+        return () => window.removeEventListener('popstate', reapply);
+    }, []);
     useEffect(
         () =>
             router.on('finish', () => {
                 window.setTimeout(() => {
+                    restoreThreadParam(shownThreadId.current);
                     if (shownPagePath.current) restorePageHash(shownPagePath.current);
                 }, 0);
             }),
@@ -2027,11 +2042,20 @@ function restorePageHash(path: string) {
     }
 }
 
+function restoreThreadParam(threadId: string | null) {
+    const url = new URL(window.location.href);
+    if ((url.searchParams.get('thread') ?? null) === threadId) return;
+    if (threadId) url.searchParams.set('thread', threadId);
+    else url.searchParams.delete('thread');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
 /** The site path in a "#/page/path" fragment, or null when it is missing or could leave the site's origin. */
 function pagePathFromHash(hash: string): string | null {
     if (!hash.startsWith('#/')) return null;
     const path = hash.slice(1);
     // "//host" would be protocol-relative; backslashes and control characters are never valid here.
+    // eslint-disable-next-line no-control-regex -- rejecting control characters is the point
     if (path.startsWith('//') || path.includes('\\') || path.length > 2048 || /[\u0000-\u001f\u007f]/.test(path)) return null;
     try {
         decodeURI(path);

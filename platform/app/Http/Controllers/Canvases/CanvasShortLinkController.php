@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Inertia\Response as InertiaResponse;
 
 /**
- * One short link for everyone (/l/{code}#/page/path). Signed-in people who may open the canvas get the
+ * One short link for everyone (/l/{code}#/page/path, or /l/{code}/comment/{thread} for one comment). Signed-in people who may open the canvas get the
  * team review screen; anyone else gets the guest view when the canvas is shared with "Anyone with the
  * link", or is asked to sign in. The page path after "#" never reaches the server: browsers keep it
  * across these redirects and the review page opens the site on that page.
@@ -32,7 +32,13 @@ class CanvasShortLinkController extends Controller
 
         $user = $request->user();
         if ($user !== null && $user->can('view', $canvas)) {
-            return redirect()->route('canvases.review', $canvas->public_id);
+            // Keep "?thread=" so a comment link opens that comment; the review page checks it.
+            $thread = $request->query('thread');
+
+            return redirect()->route('canvases.review', array_filter([
+                'canvas' => $canvas->public_id,
+                'thread' => is_string($thread) && self::isThreadId($thread) ? $thread : null,
+            ]));
         }
 
         if ($canvas->guest_access_mode === Canvas::GUEST_ACCESS_LINK && ! $canvas->is_private) {
@@ -43,5 +49,21 @@ class CanvasShortLinkController extends Controller
         abort_if($user !== null, 403, 'You do not have access to this canvas.');
 
         return redirect()->guest(route('login'));
+    }
+
+    /**
+     * /l/{code}/comment/{thread}: the short link opened on one comment. The thread is only a hint;
+     * the review page shows it only when this viewer may see it, so nothing leaks here.
+     */
+    public function comment(string $code, string $thread): RedirectResponse
+    {
+        abort_unless(self::isThreadId($thread), 404);
+
+        return redirect()->route('canvases.short-link', ['code' => $code, 'thread' => $thread]);
+    }
+
+    private static function isThreadId(string $value): bool
+    {
+        return preg_match('/^[0-9A-HJKMNP-TV-Z]{26}$/', $value) === 1;
     }
 }

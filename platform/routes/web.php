@@ -251,6 +251,10 @@ Route::middleware(['web'])->group(function () {
     Route::get('l/{code}', CanvasShortLinkController::class)
         ->middleware('throttle:60,1')
         ->name('canvases.short-link');
+    // A link to one comment: /l/{code}/comment/{thread}#/page/path opens the review on that comment.
+    Route::get('l/{code}/comment/{thread}', [CanvasShortLinkController::class, 'comment'])
+        ->middleware('throttle:60,1')
+        ->name('canvases.short-link.comment');
     Route::get('unsubscribe/c/{canvas:public_id}/{recipient}', [CanvasUnsubscribeController::class, 'show'])
         ->middleware(['signed', 'throttle:30,1'])
         ->name('canvases.unsubscribe');
