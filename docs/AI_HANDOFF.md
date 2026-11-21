@@ -6,6 +6,18 @@
 
 ## Outcome
 
+**2026-11-21: Staging deploy prepared (not yet deployed).**
+- `.github/workflows/deploy.yml` now targets staging:
+  - Triggers: push to `main`, or a manual run with any `ref`.
+  - Runs `ci.yml` first (CI gained `workflow_call`), fails early when `SSH_HOST`/`SSH_USER`/`SSH_KEY`/`STAGING_URL` are missing, and keeps one deploy at a time.
+  - On the server: maintenance mode only around migrations, cache rebuild, queue and Reverb restart, renderer build and restart (passwordless `supervisorctl`), then an `/up` health check.
+- **Runbook:** `docs/DEPLOYMENT_STAGING.md` covers server requirements, wildcard DNS/TLS for `CANVASCUE_PROXY_DOMAIN`, supervisor and cron, the staging `.env`, GitHub settings, release checks, rollback, and release notes for PR #1.
+- **Blockers (need the user):**
+  - The repo has **no Actions secrets**; every deploy run in August failed.
+  - The staging host, domain and proxy domain aren't known yet.
+  - PR #1 (50 commits) isn't merged into `main`.
+- **Checks:** migrate, rollback and migrate on a scratch SQLite database passed. `route:cache`, `event:cache`, `view:cache` and `config:cache` all succeed. Renderer `tsc` passes and vitest passes (14).
+
 **2026-11-20: Client sharing fixed (found by repeating a Pastel client review on CanvasCue).**
 - **Copy link** in the Share dialog used to copy the team URL even with "Anyone with the link", which sent clients to the login page. It now calls `POST canvases/{canvas}/share-links/current` (`canvases.share-links.current`, members who can update the canvas, `throttle:30,1`). That returns `{url}` for `/guest/c/{token}`, or 422 `share_link_unavailable` when access isn't "Anyone with the link". Other modes still copy the team URL. The dialog explains who can open the link.
 - **Share-link tokens** are now `HMAC-SHA256(APP_KEY, 'canvas-share-link|'.public_id)`, base64url (`GenerateCanvasShareLink::tokenFor`). Only the SHA-256 hash is stored, so the same link can be copied again. `current()` reuses the newest active link that has more than a day left, or creates one. Older random-token links still work but can't be shown again. Rotating APP_KEY invalidates links.
