@@ -36,6 +36,8 @@ function commentWithScreenshotJob($test, $user, Canvas $canvas, string $visibili
     ])->assertSessionHasNoErrors();
 
     $thread = CommentThread::query()->latest('id')->firstOrFail();
+    // The review page opens the new comment from this.
+    expect(session('created_thread_id'))->toBe($thread->public_id);
 
     return [$thread, RenderJob::query()->where('comment_thread_id', $thread->id)->sole()];
 }

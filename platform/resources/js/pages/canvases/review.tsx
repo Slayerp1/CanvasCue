@@ -930,10 +930,16 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
 
         commentThreadForm.post(storeThreadUrl, {
             preserveScroll: true,
-            onSuccess: () => {
+            // Keep the review as it is: without this Inertia rebuilds the page, which sends the site back
+            // to its home page and closes the sidebar.
+            preserveState: true,
+            onSuccess: (page) => {
                 setDraftAnchor(null);
-                setActiveThreadId(null);
                 commentThreadForm.reset();
+                // Open the new comment in the sidebar, like Pastel.
+                const createdThreadId = (page.props.flash as { createdThreadId?: string | null } | undefined)?.createdThreadId ?? null;
+                if (createdThreadId) setCommentsOpen(true);
+                setActiveThreadId(createdThreadId);
             },
         });
     }

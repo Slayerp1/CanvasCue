@@ -141,7 +141,10 @@ test('a guest must give a name before commenting, and comments carry that name',
 
     $this->post('/guest/c/'.$code.'/threads', $thread)->assertRedirect();
 
-    expect(CommentThread::query()->sole()->guestIdentity->display_name)->toBe('Srujan');
+    $created = CommentThread::query()->sole();
+    expect($created->guestIdentity->display_name)->toBe('Srujan');
+    // The review page opens the new comment from this.
+    $this->assertSame($created->public_id, session('created_thread_id'));
 });
 
 test('an invited guest is recorded on their visit but still asked for a name', function () {

@@ -57,6 +57,7 @@ class HandleInertiaRequests extends Middleware
                     'success' => $request->session()->get('success'),
                     'error' => $request->session()->get('error'),
                     'info' => $request->session()->get('info'),
+                    'createdThreadId' => $request->session()->get('created_thread_id'),
                 ],
             ]);
         }
@@ -77,6 +78,7 @@ class HandleInertiaRequests extends Middleware
                     'success' => $request->session()->get('success'),
                     'error' => $request->session()->get('error'),
                     'info' => $request->session()->get('info'),
+                    'createdThreadId' => $request->session()->get('created_thread_id'),
                 ],
             ]);
         }
@@ -106,6 +108,7 @@ class HandleInertiaRequests extends Middleware
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
                 'info' => $request->session()->get('info'),
+                'createdThreadId' => $request->session()->get('created_thread_id'),
             ],
         ]);
     }

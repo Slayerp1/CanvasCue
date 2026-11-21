@@ -1062,10 +1062,7 @@ function ThreadDetail({
                             </button>
                         )}
                         <div className="min-w-0 flex-1">
-                            <div className="mb-0.5 flex items-center justify-between gap-2">
-                                <span className="font-medium text-[#242424]">Comment left on</span>
-                                {!isGuest && <CopyAsPromptButton thread={thread} siteUrl={rest.siteUrl ?? null} />}
-                            </div>
+                            <div className="mb-0.5 truncate font-medium text-[#242424]">Comment left on</div>
                             <div className="truncate" title={thread.anchor.route.path ?? undefined}>
                                 {/^\/page\/\d+$/.test(thread.anchor.route.path ?? '')
                                     ? `Page ${thread.anchor.route.path!.slice(6)}`
@@ -1076,12 +1073,17 @@ function ThreadDetail({
                             {(client?.browser || client?.os) && (
                                 <div className="truncate">{[client?.browser, client?.os].filter(Boolean).join(' · ')}</div>
                             )}
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1.5 whitespace-nowrap">
                                 <DeviceIcon className="size-3.5 shrink-0" aria-hidden="true" />
                                 {deviceLabel(thread)}
                                 <span className="text-[#a8a29e]">·</span>
                                 {thread.anchor.viewport.width}×{thread.anchor.viewport.height}
                             </div>
+                            {!isGuest && (
+                                <div className="mt-1">
+                                    <CopyAsPromptButton thread={thread} siteUrl={rest.siteUrl ?? null} />
+                                </div>
+                            )}
                         </div>
                     </div>
 

@@ -190,7 +190,7 @@ class GuestAccessController extends Controller
             ? $canvas->versions()->where('public_id', $versionId)->firstOrFail()
             : $canvas->versions()->orderByDesc('version_number')->first();
 
-        $createCommentThread->handle(
+        $thread = $createCommentThread->handle(
             canvas: $canvas,
             author: $identity,
             anchor: $request->validated('anchor'),
@@ -201,7 +201,8 @@ class GuestAccessController extends Controller
             attachments: array_values($request->file('attachments', [])),
         );
 
-        return back()->with('status', 'comment-thread-created');
+        // The review page opens the new comment in the sidebar, like Pastel.
+        return back()->with('status', 'comment-thread-created')->with('created_thread_id', $thread->public_id);
     }
 
     public function storeReply(
