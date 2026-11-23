@@ -133,6 +133,31 @@ class RendererJobApiTest extends TestCase
         $this->assertEquals(RenderJob::STATUS_SUCCEEDED, $job->fresh()->status);
     }
 
+    public function test_page_title_replaces_the_default_domain_name_but_not_a_chosen_name(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $named = Canvas::factory()->create(['workspace_id' => $workspace->id, 'source_url' => 'https://example.com/home', 'title' => 'example.com']);
+        $chosen = Canvas::factory()->create(['workspace_id' => $workspace->id, 'source_url' => 'https://example.com/home', 'title' => 'Client homepage']);
+
+        foreach ([$named, $chosen] as $canvas) {
+            $job = RenderJob::create([
+                'workspace_id' => $workspace->id,
+                'canvas_id' => $canvas->id,
+                'type' => 'thumbnail',
+                'target_url' => 'https://example.com/home',
+                'status' => RenderJob::STATUS_RUNNING,
+            ]);
+            $this->postJson("/api/internal/renderer/jobs/{$job->public_id}/success", [
+                'final_url' => 'https://example.com/home',
+                'title' => 'Home - Example',
+                'timing_ms' => 100,
+            ], ['X-Renderer-Token' => 'secret-test-token'])->assertOk();
+        }
+
+        $this->assertSame('Home - Example', $named->fresh()->title);
+        $this->assertSame('Client homepage', $chosen->fresh()->title);
+    }
+
     public function test_marks_job_as_failed(): void
     {
         $user = User::factory()->create();

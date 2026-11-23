@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Canvas;
+use App\Models\CommentThread;
 use App\Models\Project;
+use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -16,7 +18,8 @@ class DashboardController extends Controller
     {
         $workspace = $this->currentWorkspace($request);
         $canvasFilter = $this->canvasFilter($request);
-        $refine = $this->refineFilters($request);
+        // Archive has no type/date filters (like Pastel), so old ones in the URL must not hide anything.
+        $refine = $canvasFilter === 'archived' ? ['type' => 'all', 'created' => 'any'] : $this->refineFilters($request);
 
         return Inertia::render('dashboard', [
             'projects' => fn () => $workspace ? $this->projects($workspace, $canvasFilter, $refine) : [],
@@ -96,12 +99,13 @@ class DashboardController extends Controller
     private function projects(Workspace $workspace, string $canvasFilter, array $refine): array
     {
         $user = request()->user();
+        $unread = $this->unreadByCanvas($user);
 
         return $workspace->projects()
             ->withCount(['canvases' => fn ($query) => $query->visibleTo($user)])
             // Full rows: the type, privacy and owner columns feed the card and the permission checks.
             ->with(['canvases' => fn ($query) => $this->applyRefineFilters($this->applyCanvasFilter($query->visibleTo($user), $canvasFilter), $refine)
-                ->withCount('versions')
+                ->withCount($this->cardCountQueries())
                 ->with(['thumbnailAsset', 'latestThumbnailJob', 'invitations', 'creator:id,public_id,name'])
                 ->latest(),
                 // Project members are users already (project_members pivot).
@@ -130,7 +134,7 @@ class DashboardController extends Controller
                 'archivedAt' => $project->archived_at?->toISOString(),
                 'createdAt' => $project->created_at?->toISOString(),
                 'canvasCount' => $project->canvases_count,
-                'canvases' => $project->canvases->map(function (Canvas $canvas) use ($user, $project): array {
+                'canvases' => $project->canvases->map(function (Canvas $canvas) use ($user, $project, $unread): array {
                     $viewers = [];
 
                     return [
@@ -144,6 +148,7 @@ class DashboardController extends Controller
                         'extensionOnly' => $canvas->isExtensionOnly(),
                         'status' => $canvas->status,
                         'versionsCount' => $canvas->versions_count ?? 1,
+                        ...$this->cardCounts($canvas, $unread),
                         'archivedAt' => $canvas->archived_at?->toISOString(),
                         'createdAt' => $canvas->created_at?->toISOString(),
                         'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
@@ -181,6 +186,7 @@ class DashboardController extends Controller
     private function unassignedCanvases(Workspace $workspace, string $canvasFilter, array $refine): array
     {
         $user = request()->user();
+        $unread = $this->unreadByCanvas($user);
 
         return $workspace->canvases()
             ->visibleTo($user)
@@ -188,12 +194,12 @@ class DashboardController extends Controller
             ->when($canvasFilter === 'archived', fn ($q) => $q->whereNotNull('archived_at'))
             ->when($canvasFilter === 'active', fn ($q) => $q->whereNull('archived_at'))
             ->tap(fn ($q) => $this->applyRefineFilters($q, $refine))
-            ->withCount(['versions', 'commentThreads'])
+            ->withCount($this->cardCountQueries())
             ->with(['thumbnailAsset', 'latestThumbnailJob', 'invitations', 'creator:id,public_id,name'])
             ->latest()
             ->limit(10)
             ->get()
-            ->map(function (Canvas $canvas) use ($user): array {
+            ->map(function (Canvas $canvas) use ($user, $unread): array {
                 $viewers = [];
 
                 return [
@@ -207,6 +213,7 @@ class DashboardController extends Controller
                     'extensionOnly' => $canvas->isExtensionOnly(),
                     'status' => $canvas->status,
                     'versionsCount' => $canvas->versions_count ?? 1,
+                    ...$this->cardCounts($canvas, $unread),
                     'archivedAt' => $canvas->archived_at?->toISOString(),
                     'createdAt' => $canvas->created_at?->toISOString(),
                     'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,
@@ -221,5 +228,66 @@ class DashboardController extends Controller
                     'viewers' => $viewers,
                 ];
             })->all();
+    }
+
+    /**
+     * Counted in the same query as the canvases: versions, comments, and comments per status (the card
+     * tooltip). Comment threads use the model's default scope, so archived threads are left out.
+     *
+     * @return array<int|string, mixed>
+     */
+    private function cardCountQueries(): array
+    {
+        $byStatus = fn (string $status) => fn ($query) => $query->where('status', $status);
+
+        return [
+            'versions',
+            'commentThreads',
+            'commentThreads as open_threads_count' => $byStatus(CommentThread::STATUS_OPEN),
+            'commentThreads as in_progress_threads_count' => $byStatus(CommentThread::STATUS_IN_PROGRESS),
+            'commentThreads as in_review_threads_count' => $byStatus(CommentThread::STATUS_IN_REVIEW),
+            'commentThreads as resolved_threads_count' => $byStatus(CommentThread::STATUS_RESOLVED),
+        ];
+    }
+
+    /**
+     * Comments, their statuses and the viewer's unread activity on one card, like Pastel's
+     * "104 comments · 141 notifications".
+     *
+     * @param  array<string, int>  $unread
+     * @return array<string, mixed>
+     */
+    private function cardCounts(Canvas $canvas, array $unread): array
+    {
+        return [
+            'commentsCount' => (int) $canvas->comment_threads_count,
+            'statuses' => [
+                'active' => (int) $canvas->open_threads_count,
+                'inProgress' => (int) $canvas->in_progress_threads_count,
+                'inReview' => (int) $canvas->in_review_threads_count,
+                'resolved' => (int) $canvas->resolved_threads_count,
+            ],
+            'unreadCount' => $unread[$canvas->public_id] ?? 0,
+        ];
+    }
+
+    /**
+     * The viewer's unread activity notifications, counted per canvas public id. Only the viewer's own
+     * notifications are read, so nothing about other people's activity state leaks.
+     *
+     * @return array<string, int>
+     */
+    private function unreadByCanvas(?User $user): array
+    {
+        if ($user === null) {
+            return [];
+        }
+
+        return $user->unreadNotifications()
+            ->get(['data'])
+            ->map(fn ($notification) => $notification->data['canvas_public_id'] ?? null)
+            ->filter(fn ($canvasId) => is_string($canvasId))
+            ->countBy()
+            ->all();
     }
 }

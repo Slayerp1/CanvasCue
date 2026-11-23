@@ -51,11 +51,14 @@ export function WebhooksSection({
     workspaceName,
     items,
     events,
+    hideHeading = false,
 }: {
     workspaceId: string;
     workspaceName: string;
     items: WebhookItem[];
     events: Record<string, string>;
+    /** The Integrations page shows the title and description in its left column instead. */
+    hideHeading?: boolean;
 }) {
     const [url, setUrl] = useState('');
     const [selected, setSelected] = useState<string[]>(['comment.created', 'comment.status_changed']);
@@ -115,10 +118,12 @@ export function WebhooksSection({
             <h3 id="webhooks-heading" className="sr-only">
                 Webhooks
             </h3>
-            <HeadingSmall
-                title="Webhooks"
-                description={`Send ${workspaceName} events (new comments, replies, status changes, approvals) to your own tools, Zapier, Make or Slack workflows.`}
-            />
+            {!hideHeading && (
+                <HeadingSmall
+                    title="Webhooks"
+                    description={`Send ${workspaceName} events (new comments, replies, status changes, approvals) to your own tools, Zapier, Make or Slack workflows.`}
+                />
+            )}
 
             <form onSubmit={create} className="grid gap-3 rounded-lg border p-4">
                 <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
@@ -133,7 +138,7 @@ export function WebhooksSection({
                 </label>
                 <fieldset className="grid gap-1.5">
                     <legend className="mb-1 text-[13px] font-medium text-[#242424]">Events</legend>
-                    <div className="grid gap-1.5 sm:grid-cols-2">
+                    <div className="grid gap-1.5 2xl:grid-cols-2">
                         {Object.entries(events).map(([value, label]) => (
                             <label key={value} className="flex items-center gap-2 text-[13px] text-[#3f3b37]">
                                 <input

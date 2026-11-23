@@ -6,6 +6,19 @@
 
 ## Outcome
 
+**2026-11-23: Sidebar, Archive and Integrations closer to Pastel.**
+- Sidebar: "New activity (16)" with a pink bell instead of a teal pill; the placeholder "Local alpha / Phase 9+" bar is removed; the account button's chevron points up while its menu is open.
+- Archive (`dashboard?canvas_filter=archived`): no type/date filters and no New canvas button; the server ignores type/date filters there; empty state "Nothing archived".
+- Card meta row: 14px icons centred on the line, evenly spaced separators.
+- Integrations (`settings/integrations.tsx`): two-column rows (title left, contents right). AI agents list with Connect; Claude offers Claude.ai, Claude Desktop and Claude Code. Connect dialog has CLI (Recommended) and MCP tabs, a "With personal access token" switch that adds a one-click token, an info note and Help (MCP README). Claude.ai explains it needs an internet-hosted MCP server and offers Desktop/Code. "New personal token" opens Pastel's form (Name, Access, Used for, Expires in; Create token / Cancel). Webhooks, Quick create and Browser extension are rows too. Layout checked at 1000, 820 and 390px (Quick create used to overflow).
+- Not built (user chose UI only): hosted HTTP MCP endpoint, `canvascue login` CLI sign-in, export integrations (Jira, Asana, ClickUp, Monday, Trello, Zapier).
+
+**2026-11-23: Dashboard cards like Pastel's ("Home - Cyient DLM · Sep 18 · Website · 104 · 141").**
+- Comment counts were always 0: `dashboard.tsx` hardcoded `commentsCount: 0`, and project canvases sent no count. `DashboardController` now counts threads and threads per status in the same query (`cardCountQueries`) and sends `commentsCount`, `statuses` (card tooltip) and `unreadCount` (the viewer's own unread notifications for that canvas, from `data.canvas_public_id`). The card shows the unread count with a pink bell, like Pastel.
+- Titles: website canvases were created with the domain as title, and the renderer's page title only replaced a title equal to the full URL. `MarkRenderJobSucceeded` now also replaces the domain; migration `2026_11_23_100000_use_page_titles_for_default_canvas_titles` backfills existing default titles from the latest successful thumbnail (down() is a no-op). Names people typed are kept.
+- Tests: dashboard counts/unread (other users' notifications excluded) and the title rule. Not checked in the browser (needs the user's sign-in).
+- Fixed the long-standing parallel-only failures: `RefreshPublicIframeCompatibilityTest` called `createVisibleCanvas()`, which was defined inside `CanvasShowTest.php` and missing in workers that never loaded that file. The helper now lives in `tests/Pest.php`. `php artisan test --parallel`: 612 passed, 0 failed.
+
 **2026-11-21: Full-window comment screenshots, like Pastel.**
 - The renderer now captures the whole viewport the comment was left in (`commentScreenshotFrame` defaults its clip to the viewport) instead of a 720×480 crop around the pin. Screenshots taken before this stay cropped.
 - Clicking the screenshot in a thread opens `components/review/screenshot-viewer.tsx`, a Radix dialog that fills the window. Back closes it; the arrows and ←/→ step through the sidebar's comments without closing it; "Open image" still opens the raw file.

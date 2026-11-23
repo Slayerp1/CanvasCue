@@ -6,6 +6,8 @@ export interface MockCanvas {
     createdAt: string;
     archivedAt: string | null;
     commentsCount: number;
+    /** The viewer's unread activity on this canvas (the bell on the card). */
+    unreadCount?: number;
     changeRequestsCount?: number;
     approvalCount?: number;
     thumbnailUrl?: string;

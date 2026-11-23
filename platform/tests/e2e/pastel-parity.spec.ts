@@ -446,9 +446,21 @@ test.describe('Settings and integrations', () => {
 
     test('integrations: AI agents and access tokens', async ({ page }) => {
         await page.goto('/settings/integrations');
-        for (const agent of ['Claude Code', 'Cursor', 'ChatGPT / Codex', 'Other agent'])
-            await expect(page.getByRole('radio', { name: agent })).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Create access token' })).toBeVisible();
+        for (const agent of ['Claude', 'ChatGPT / Codex', 'Cursor', 'Other agent'])
+            await expect(page.getByRole('button', { name: `Connect ${agent}`, exact: true })).toBeVisible();
+        // Claude offers its two apps; each opens a setup dialog with its own config.
+        await page.getByRole('button', { name: 'Connect Claude', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Claude Desktop' }).click();
+        await expect(page.getByRole('dialog', { name: 'Connect Claude Desktop' })).toBeVisible();
+        await page.getByRole('tab', { name: /MCP/ }).click();
+        await expect(page.getByTestId('agent-config')).toContainText('mcpServers');
+        // Like Pastel: CLI (recommended) and MCP tabs, and a switch that adds a one-click token.
+        await expect(page.getByRole('tab', { name: /CLI/ })).toBeVisible();
+        await expect(page.getByRole('switch', { name: 'With personal access token' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'New personal token' }).click();
+        await expect(page.getByRole('dialog', { name: 'Create personal access token' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Create token' })).toBeVisible();
     });
 
     test('integrations: outgoing webhooks (HTTPS only, signed)', async ({ page }) => {

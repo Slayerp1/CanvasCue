@@ -528,27 +528,15 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                 </div>
             )}
 
-            {/* Bottom: Alpha progress + user identity */}
+            {/* Bottom: user identity */}
             <div className={`mt-auto pt-4 pb-5 ${isSidebarOpen ? 'px-5' : 'flex flex-col items-center px-2'}`}>
-                {isSidebarOpen && (
-                    <div className="mb-4">
-                        <div className="flex items-center justify-between text-xs text-[#6f6964]">
-                            <span>Local alpha</span>
-                            <span className="text-xs font-medium text-[#0F766E]">Phase 9+</span>
-                        </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#dedbd8]">
-                            <div className="h-full w-[80%] rounded-full bg-[#0F766E]" />
-                        </div>
-                    </div>
-                )}
-
                 {auth.user ? (
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                             <button
                                 type="button"
                                 aria-label="Open user menu"
-                                className={`flex w-full items-center gap-3 border-t border-[#dedbd8] pt-4 text-left focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center border-t-0 pt-0' : ''}`}
+                                className={`group flex w-full items-center gap-3 rounded-lg text-left transition-colors focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none ${!isSidebarOpen ? 'justify-center' : 'hover:bg-gray-150 -mx-2 w-[calc(100%+1rem)] px-2 py-2 data-[state=open]:bg-gray-200'}`}
                             >
                                 <Avatar className={`size-9 overflow-hidden rounded-full ${!auth.user.avatar && avatarColor(auth.user.name)}`}>
                                     <AvatarImage src={auth.user.avatar} alt={auth.user.name} />
@@ -562,7 +550,11 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                                             <div className="truncate text-[14px] leading-snug font-medium text-[#111]">{auth.user.name}</div>
                                             <div className="truncate text-[12px] leading-snug text-[#6f6964]">{auth.user.email}</div>
                                         </div>
-                                        <ChevronDown className="size-4 shrink-0 text-[#6f6964]" />
+                                        {/* Points up while the menu is open, like Pastel. */}
+                                        <ChevronDown
+                                            aria-hidden="true"
+                                            className="size-4 shrink-0 text-[#6f6964] transition-transform duration-150 group-data-[state=open]:rotate-180"
+                                        />
                                     </>
                                 )}
                             </button>
@@ -764,22 +756,23 @@ function SidebarNavItem({
     return (
         <Link
             href={href}
-            aria-label={label}
+            aria-label={badge > 0 ? `${label}, ${badge} unread` : label}
             className={`hover:bg-gray-150 relative flex w-full cursor-pointer items-center rounded border-none px-3.5 py-2 text-left text-sm font-medium break-words transition duration-100 ease-in-out hover:text-gray-800 hover:no-underline focus:bg-gray-200 focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:ring-offset-1 active:bg-gray-200 ${
                 active ? 'bg-gray-200 font-semibold text-gray-800' : 'text-gray-700'
             }`}
             title={!isSidebarOpen ? label : undefined}
         >
-            <Icon className={`mr-3 size-[18px] shrink-0 ${active ? 'text-gray-800' : 'text-gray-500'}`} />
-            {isSidebarOpen && <span>{label}</span>}
-            {isSidebarOpen && badge > 0 && (
-                <span className="ml-auto rounded-full bg-[#0F766E] px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>
+            {/* Like Pastel: unread activity turns the icon pink and shows the count after the label, "New activity (141)". */}
+            <Icon className={`mr-3 size-[18px] shrink-0 ${badge > 0 ? 'text-[#e11d74]' : active ? 'text-gray-800' : 'text-gray-500'}`} />
+            {isSidebarOpen && (
+                <span className="flex min-w-0 items-baseline">
+                    <span>{label}</span>
+                    {badge > 0 && <span className="ml-1 font-normal whitespace-nowrap text-gray-500">({badge})</span>}
+                </span>
             )}
             {!isSidebarOpen && badge > 0 && (
-                <span className="absolute top-2 right-2 flex size-2">
-                    <span className="absolute inline-flex size-full animate-ping rounded-full bg-[#0F766E] opacity-60" />
-                    <span className="relative inline-flex size-2 rounded-full bg-[#0F766E]" />
-                    <span className="sr-only">{badge} unread</span>
+                <span className="absolute top-2 right-2 flex size-2" aria-hidden="true">
+                    <span className="relative inline-flex size-2 rounded-full bg-[#e11d74]" />
                 </span>
             )}
         </Link>

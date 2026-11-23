@@ -14,6 +14,7 @@ import { canvasDomain, isAssetCanvasType } from '@/lib/canvas-type';
 import {
     Archive,
     ArchiveRestore,
+    Bell,
     Check,
     Copy,
     ExternalLink,
@@ -448,13 +449,17 @@ export function CanvasCard({
                         </h3>
                     </div>
                     <div className="flex items-center text-left">
-                        <div className="flex items-center text-sm text-[#6f6964]">
+                        <div className="flex items-center text-sm leading-5 whitespace-nowrap text-[#6f6964]">
                             <span>{date}</span>
-                            &nbsp;·&nbsp;
+                            <span className="mx-1.5" aria-hidden="true">
+                                ·
+                            </span>
                             {({ image: 'Image', pdf: 'PDF', email: 'Email', site: 'Uploaded site' } as Record<string, string>)[
                                 canvas.canvasType ?? ''
                             ] ?? 'Website'}
-                            &nbsp;·&nbsp;
+                            <span className="mx-1.5" aria-hidden="true">
+                                ·
+                            </span>
                             <TooltipProvider>
                                 <Tooltip>
                                     <TooltipTrigger asChild>
@@ -464,7 +469,7 @@ export function CanvasCard({
                                             tabIndex={0}
                                             aria-label={`${canvas.commentsCount} comments`}
                                         >
-                                            <MessageSquare className="-mt-0.5 mr-0.5 size-3" strokeWidth={2} />
+                                            <MessageSquare className="mr-1 size-3.5 shrink-0" strokeWidth={2} />
                                             {canvas.commentsCount}
                                         </span>
                                     </TooltipTrigger>
@@ -505,6 +510,21 @@ export function CanvasCard({
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
+                            {(canvas.unreadCount ?? 0) > 0 && (
+                                <>
+                                    <span className="mx-1.5" aria-hidden="true">
+                                        ·
+                                    </span>
+                                    <span
+                                        className="flex items-center font-medium text-[#e11d74]"
+                                        title={`${canvas.unreadCount} unread ${canvas.unreadCount === 1 ? 'update' : 'updates'} for you`}
+                                    >
+                                        <Bell className="mr-1 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                        {canvas.unreadCount}
+                                        <span className="sr-only"> unread updates</span>
+                                    </span>
+                                </>
+                            )}
                             {isArchived && (
                                 <span className="ml-2 inline-flex items-center rounded-sm bg-[#f2f2f2] px-1.5 py-0.5 text-[11px] font-medium text-[#6f6964]">
                                     Archived
