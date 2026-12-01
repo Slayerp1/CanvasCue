@@ -347,6 +347,9 @@ if (app()->environment('local', 'testing')) {
     });
 
     Route::post('/_testing/setup-realtime-canvas', function (Request $request) {
+        // "live-bridge" points the frame at the page carrying the real injected bridge (live pin tests).
+        $targetPath = $request->input('target') === 'live-bridge' ? '/live-bridge-target' : '/bridge-target';
+        $targetUrl = 'http://127.0.0.1:8787'.$targetPath.'?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765';
         $owner = User::factory()->create(['name' => 'Realtime E2E Owner']);
         $reviewer = User::factory()->create(['name' => 'Realtime E2E Reviewer']);
         $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
@@ -381,15 +384,15 @@ if (app()->environment('local', 'testing')) {
             'guest_access_mode' => Canvas::GUEST_ACCESS_INVITED,
             'guest_commenting_enabled' => true,
             'password_hash' => Hash::make($guestPassword),
-            'source_url' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
-            'normalized_url' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
+            'source_url' => $targetUrl,
+            'normalized_url' => $targetUrl,
             'settings' => [
                 'review_surface' => [
                     'iframe' => [
                         'state' => 'candidate',
                         'canAttempt' => true,
-                        'src' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
-                        'checkedUrl' => 'http://127.0.0.1:8787/bridge-target?canvascue_parent_origin=http%3A%2F%2F127.0.0.1%3A8765',
+                        'src' => $targetUrl,
+                        'checkedUrl' => $targetUrl,
                         'reason' => 'realtime_e2e_setup',
                         'safeMessage' => 'Deterministic fixture compatibility is enabled for this realtime test canvas.',
                         'sandbox' => ['allow-scripts', 'allow-forms', 'allow-same-origin'],

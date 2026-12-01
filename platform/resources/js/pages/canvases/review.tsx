@@ -7,8 +7,9 @@ import { GuestNameGate, useRequireGuestName } from '@/components/review/guest-na
 import { KeyboardShortcutsDialog } from '@/components/review/keyboard-shortcuts';
 import { ManageVersionsDialog } from '@/components/review/manage-versions-dialog';
 import { NewVersionDialog } from '@/components/review/new-version-dialog';
+import { DRAFT_ANCHOR_ID, PinPositionStore, ReviewPinLayer, useLiveFollower, type AnchorPosition } from '@/components/review/pin-layer';
 import { DEFAULT_PHONE, deviceForWidth, DeviceRuler, ResizeHandle, ResponsiveToolbar } from '@/components/review/responsive-preview';
-import { isTypingTarget, ReviewSidebar, STATUS_META, statusFilterDefault } from '@/components/review/review-sidebar';
+import { isTypingTarget, ReviewSidebar, statusFilterDefault } from '@/components/review/review-sidebar';
 import {
     appendMention,
     AttachmentPicker,
@@ -88,10 +89,10 @@ type BridgePayload = {
     point?: { x: number; y: number };
     selection?: ReviewAnchorSelection;
     positions?: unknown;
+    full?: unknown;
+    key?: unknown;
 };
-type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click' | 'target:anchors';
-/** Live on-screen pin positions reported by the target bridge (frame viewport pixels). */
-type AnchorPosition = { x: number | null; y: number | null; resolved: boolean };
+type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click' | 'target:anchors' | 'target:key';
 
 export default function CanvasReviewPage(props: CanvasReviewProps) {
     return (
@@ -180,10 +181,12 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
     const [suggestText, setSuggestText] = useState<string | null>(null);
     const editableText = (draftAnchor?.selection as { editableText?: string | null } | undefined)?.editableText ?? null;
     const suggestionReady = suggestText !== null && editableText !== null && suggestText.trim() !== '' && suggestText.trim() !== editableText;
-    const [anchorPositions, setAnchorPositions] = useState<Record<string, AnchorPosition>>({});
+    // Live pin positions from the bridge live outside React state: scrolling the page must not
+    // re-render the review page (see pin-layer.tsx).
+    const [pinStore] = useState(() => new PinPositionStore());
     // True once the frame's bridge has reported live pin positions; older bridges never do.
     const [liveAnchorsSupported, setLiveAnchorsSupported] = useState(false);
-    const [previewPinId, setPreviewPinId] = useState<string | null>(null);
+    const liveAnchorsSupportedRef = useRef(false);
     const [statusFilter, setStatusFilter] = useState<ReviewThreadStatus[]>(statusFilterDefault);
     const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
     // Live copies of server state: realtime events update these instantly, and every server response
@@ -340,6 +343,9 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
         });
         setMode(mode === 'browse' ? 'comment' : 'browse');
     }
+    // Read by the bridge message handler for Alt+C pressed inside the frame.
+    const toggleReviewModeRef = useRef(toggleReviewMode);
+    toggleReviewModeRef.current = toggleReviewMode;
 
     // Selecting a comment shows the page at the width it was left at (phone, tablet or desktop),
     // so the pin lands on the layout the reviewer actually saw. Only when the selection changes.
@@ -618,15 +624,30 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
             }
 
             if (parsed.type === 'target:anchors') {
-                const next = parseAnchorPositions(parsed.positions);
-                setLiveAnchorsSupported(true);
-                setAnchorPositions((current) => (sameAnchorPositions(current, next) ? current : next));
-                setBridgeState((current) => ({ ...current, viewport: parsed.viewport, scroll: parsed.scroll }));
+                // Hot path (up to once per frame while the page moves): no React state here.
+                pinStore.update(parseAnchorPositions(parsed.positions), parsed.full, parsed.viewport);
+                if (!liveAnchorsSupportedRef.current) {
+                    liveAnchorsSupportedRef.current = true;
+                    setLiveAnchorsSupported(true);
+                }
+                return;
+            }
+
+            if (parsed.type === 'target:key') {
+                // Review shortcuts pressed while the page in the frame has keyboard focus.
+                if (parsed.key === 'toggle-mode') toggleReviewModeRef.current();
+                if (parsed.key === 'escape') setDraftAnchor(null);
                 return;
             }
 
             if (parsed.type === 'target:scroll' && parsed.appliedWheel) {
                 pendingWheelDelta.current = { x: 0, y: 0 };
+            }
+
+            // Live bridges report positions on their own; scroll state is only needed by older bridges,
+            // so a forwarded wheel on a live page costs no re-render.
+            if (parsed.type === 'target:scroll' && liveAnchorsSupportedRef.current) {
+                return;
             }
 
             if (parsed.type === 'target:ready' && iframe.contentWindow) {
@@ -659,7 +680,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                 // The fixture retries target:ready while the parent listener
                 // attaches. Do not let those retries overwrite newer scroll,
                 // viewport, or click state.
-                if (parsed.type === 'target:click' || parsed.type === 'target:anchors') {
+                if (parsed.type === 'target:click' || parsed.type === 'target:anchors' || parsed.type === 'target:key') {
                     return current;
                 }
 
@@ -682,7 +703,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
         window.addEventListener('message', handleMessage);
 
         return () => window.removeEventListener('message', handleMessage);
-    }, [frameSrc, mode, canRenderTargetFrame, frameUsesProxy, proxyMessageOrigin, proxyTargetOrigin]);
+    }, [frameSrc, mode, canRenderTargetFrame, frameUsesProxy, proxyMessageOrigin, proxyTargetOrigin, pinStore]);
 
     // Pins on the current page, sent to the bridge so it can report their live on-screen positions.
     const pageAnchors = useMemo(
@@ -710,21 +731,53 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
     }, [pageAnchors, bridgeState.status, frameSrc, frameUsesProxy, proxyTargetOrigin]);
 
     useEffect(() => {
-        setAnchorPositions({});
-    }, [frameSrc, bridgeState.path]);
+        pinStore.clear();
+    }, [pinStore, frameSrc, bridgeState.path]);
 
     useEffect(() => {
+        liveAnchorsSupportedRef.current = false;
         setLiveAnchorsSupported(false);
     }, [frameSrc]);
 
+    // The draft follows its element while the reviewer writes (the bridge tracks it like a pin).
+    useEffect(() => {
+        const selection = draftAnchor?.selection;
+        let draft: { selector: string; offset: { x: number; y: number } | null; document: { x: number; y: number } | null } | null = null;
+        if (draftAnchor && !assetSource) {
+            const scroll = draftAnchor.scroll ?? { x: 0, y: 0 };
+            draft = {
+                selector: selection?.selector ?? '',
+                offset: selection?.offset ?? null,
+                document: selection?.document ?? {
+                    x: draftAnchor.normalized.x * draftAnchor.viewport.width + scroll.x,
+                    y: draftAnchor.normalized.y * draftAnchor.viewport.height + scroll.y,
+                },
+            };
+        }
+        postToTargetFrame('draft:set', { draft });
+        // postToTargetFrame reads the current frame on purpose; re-send only for a new draft or frame.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [draftAnchor, bridgeState.status, frameSrc, assetSource]);
+
     // Opening a comment focuses it in the page: navigate to its page if needed, then scroll to and
-    // spotlight its element. Closing the comment clears the spotlight.
+    // spotlight its element. Closing the comment clears the spotlight. Only an intent change (another
+    // comment, its page loading, a new frame) focuses again; realtime updates to the open comment must
+    // never scroll the reviewer back to it.
+    const liveThreadsRef = useRef(liveThreads);
+    liveThreadsRef.current = liveThreads;
+    const activeThreadKnown = activeThreadId === null || liveThreads.some((thread) => thread.id === activeThreadId);
+    const lastFocusKey = useRef<string | null>(null);
     useEffect(() => {
         const iframe = targetFrameRef.current;
-        if (bridgeState.status !== 'connected' || !iframe?.contentWindow) return;
+        if (bridgeState.status !== 'connected' || !iframe?.contentWindow) {
+            lastFocusKey.current = null;
+            return;
+        }
         const targetOrigin = frameUsesProxy ? proxyTargetOrigin : expectedBridgeOrigin(frameSrc);
         if (!targetOrigin) return;
-        const thread = activeThreadId ? liveThreads.find((candidate) => candidate.id === activeThreadId) : null;
+        const thread = activeThreadId ? liveThreadsRef.current.find((candidate) => candidate.id === activeThreadId) : null;
+        // A comment opened from a realtime event may not be in the list yet; focus once it arrives.
+        if (activeThreadId && !thread) return;
         const threadPath = thread?.anchor.route.path ?? null;
 
         if (thread && threadPath && !isThreadOnPage(threadPath, bridgeState.path) && proxyPreferred && proxyOrigin) {
@@ -732,21 +785,23 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
             return;
         }
 
+        const key = `${activeThreadId ?? ''}|${bridgeState.path ?? ''}|${frameSrc ?? ''}`;
+        if (key === lastFocusKey.current) return;
+        lastFocusKey.current = key;
         iframe.contentWindow.postMessage(
             { channel: 'canvascue.parent', version: 1, type: 'anchor:focus', payload: { id: thread ? thread.id : null } },
             targetOrigin,
         );
     }, [
         activeThreadId,
+        activeThreadKnown,
         bridgeState.status,
         bridgeState.path,
-        pageAnchors,
         frameSrc,
         frameUsesProxy,
         proxyTargetOrigin,
         proxyPreferred,
         proxyOrigin,
-        liveThreads,
     ]);
 
     // Sync mode with iframe
@@ -910,42 +965,178 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
         postToTargetFrame('suggest:clear');
     }
 
-    function submitCommentThread(event: React.FormEvent<HTMLFormElement>) {
+    // Stable handlers for the memoised pin layer and sidebar, so typing in the composer re-renders neither.
+    const openThreadFromPin = useCallback((threadId: string) => {
+        setCommentsOpen(true);
+        setActiveThreadId(threadId);
+        setDraftAnchor(null);
+    }, []);
+    const forwardWheelRef = useRef(forwardTargetWheel);
+    forwardWheelRef.current = forwardTargetWheel;
+    const stableForwardWheel = useCallback((event: React.WheelEvent<HTMLDivElement>) => forwardWheelRef.current(event), []);
+    const selectThreadFromSidebar = useCallback((threadId: string | null) => {
+        setActiveThreadId(threadId);
+        setDraftAnchor(null);
+    }, []);
+    const closeSidebar = useCallback(() => {
+        setCommentsOpen(false);
+        setActiveThreadId(null);
+    }, []);
+
+    // The draft pin and composer stay on their element while the reviewer scrolls (live bridges only).
+    const commentOverlayRef = useRef<HTMLDivElement | null>(null);
+    const draftWrapperRef = useRef<HTMLDivElement | null>(null);
+    useLiveFollower(
+        pinStore,
+        DRAFT_ANCHOR_ID,
+        draftWrapperRef,
+        commentOverlayRef,
+        draftAnchor !== null && draftFramePoint === null && !assetSource && liveAnchorsSupported && bridgeState.status === 'connected',
+    );
+
+    // Saving a comment is optimistic: the pin appears at once, one request creates the thread, and the
+    // server's thread replaces the placeholder. A failure puts the draft back with the errors.
+    const [submittingThread, setSubmittingThread] = useState(false);
+    const restoreSuggestionRef = useRef<string | null>(null);
+    async function submitCommentThread(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        commentThreadForm.transform((data) => ({
-            ...data,
-            suggestion: suggestionReady ? { original: editableText, suggested: suggestText!.trim() } : undefined,
-        }));
+        if (submittingThread) return;
 
         if (!draftAnchor) {
             commentThreadForm.setError('anchor', 'Create a draft anchor before saving a comment.');
             return;
         }
 
-        commentThreadForm.setData('anchor', draftAnchorToFormPayload(draftAnchor));
+        const anchor = draftAnchor;
+        const formData = commentThreadForm.data;
+        const suggestion = suggestionReady ? { original: editableText, suggested: suggestText!.trim() } : null;
+        const suggestTextSnapshot = suggestText;
         const storeThreadUrl =
             isGuest && guestToken
                 ? route('guest.canvases.comment-threads.store', { token: guestToken })
                 : route('canvases.review.comment-threads.store', canvas.id);
 
-        commentThreadForm.post(storeThreadUrl, {
-            preserveScroll: true,
-            // Keep the review as it is: without this Inertia rebuilds the page, which sends the site back
-            // to its home page and closes the sidebar.
-            preserveState: true,
-            onSuccess: (page) => {
-                setDraftAnchor(null);
-                commentThreadForm.reset();
-                // Open the new comment in the sidebar, like Pastel.
-                const createdThreadId = (page.props.flash as { createdThreadId?: string | null } | undefined)?.createdThreadId ?? null;
-                if (createdThreadId) setCommentsOpen(true);
-                setActiveThreadId(createdThreadId);
+        const placeholderId = `pending-${Date.now()}`;
+        const now = new Date().toISOString();
+        const body = formData.body.trim();
+        const placeholder: ReviewThread = {
+            id: placeholderId,
+            number: null,
+            replyCount: 0,
+            unread: false,
+            title: formData.title || null,
+            status: 'open',
+            visibility: formData.visibility,
+            priority: 'normal',
+            labels: [],
+            createdAt: now,
+            updatedAt: now,
+            creator: { name: auth.user?.name ?? canvas.review.guest?.name ?? 'You' },
+            assignee: null,
+            anchor: {
+                ...anchor,
+                element: anchor.selection?.selector
+                    ? { selector: anchor.selection.selector, offset: anchor.selection.offset ?? { x: 0.5, y: 0.5 } }
+                    : null,
+                document: anchor.selection?.document ?? null,
             },
-        });
+            firstComment: {
+                body: body || suggestion?.suggested || '',
+                authorName: auth.user?.name ?? canvas.review.guest?.name ?? 'You',
+                createdAt: now,
+                isDeleted: false,
+            },
+            comments: [],
+        };
+
+        commentThreadForm.clearErrors();
+        setSubmittingThread(true);
+        setLiveThreads((current) => [placeholder, ...current]);
+        setDraftAnchor(null);
+        commentThreadForm.reset();
+
+        const restoreDraft = (errors: Record<string, string>) => {
+            setLiveThreads((current) => current.filter((thread) => thread.id !== placeholderId));
+            setDraftAnchor(anchor);
+            commentThreadForm.setData(formData);
+            // Re-applied by the draft effect below, which otherwise clears suggestions for a new draft.
+            restoreSuggestionRef.current = suggestTextSnapshot;
+            commentThreadForm.setError(errors as Record<keyof CommentThreadForm, string>);
+        };
+
+        try {
+            const socketId = typeof window !== 'undefined' ? window.Echo?.socketId() : undefined;
+            const response = await fetch(storeThreadUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                    // The server leaves this tab's socket out of the "created" broadcast: it already has the thread.
+                    ...(socketId ? { 'X-Socket-ID': socketId } : {}),
+                },
+                body: toFormData({
+                    body: formData.body,
+                    title: formData.title,
+                    canvas_version_id: formData.canvas_version_id,
+                    visibility: formData.visibility,
+                    attachments: formData.attachments,
+                    anchor: draftAnchorToFormPayload(anchor),
+                    ...(suggestion ? { suggestion } : {}),
+                }),
+            });
+
+            if (response.status === 422) {
+                const data = (await response.json().catch(() => ({}))) as { errors?: Record<string, string[] | string> };
+                const errors = Object.fromEntries(
+                    Object.entries(data.errors ?? {}).map(([key, value]) => [key, Array.isArray(value) ? String(value[0] ?? '') : String(value)]),
+                );
+                restoreDraft(Object.keys(errors).length > 0 ? errors : { body: 'Check the comment and try again.' });
+                return;
+            }
+            if (!response.ok) {
+                restoreDraft({
+                    body:
+                        response.status === 419
+                            ? 'Your session expired. Reload the page, then send the comment again.'
+                            : response.status === 403
+                              ? 'You can no longer comment on this canvas.'
+                              : 'The comment could not be saved. Try again.',
+                });
+                return;
+            }
+
+            const data = (await response.json()) as { thread?: unknown };
+            const created = isThreadPayload(data.thread) ? data.thread : null;
+            setLiveThreads((current) => {
+                const withoutPlaceholder = current.filter((thread) => thread.id !== placeholderId);
+                return created ? upsertThread(withoutPlaceholder, created) : withoutPlaceholder;
+            });
+            if (created) {
+                // Open the new comment in the sidebar, like Pastel.
+                setCommentsOpen(true);
+                setActiveThreadId(created.id);
+            } else {
+                router.reload({ only: ['canvas'] });
+            }
+        } catch {
+            restoreDraft({ body: 'The comment could not be sent. Check your connection and try again.' });
+        } finally {
+            setSubmittingThread(false);
+        }
     }
 
-    // A new or closed draft ends any text suggestion and restores the page.
+    // A new or closed draft ends any text suggestion and restores the page (unless a failed send
+    // just put the reviewer's own draft back).
     useEffect(() => {
+        const restored = restoreSuggestionRef.current;
+        restoreSuggestionRef.current = null;
+        if (restored !== null && draftAnchor) {
+            setSuggestText(restored);
+            previewSuggestion(restored);
+            return;
+        }
         setSuggestText(null);
         clearSuggestionPreview();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1001,14 +1192,8 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                         onStatusFilterChange={setStatusFilter}
                         currentPath={bridgeState.path}
                         activeThreadId={activeThreadId}
-                        onSelectThread={(threadId) => {
-                            setActiveThreadId(threadId);
-                            setDraftAnchor(null);
-                        }}
-                        onClose={() => {
-                            setCommentsOpen(false);
-                            setActiveThreadId(null);
-                        }}
+                        onSelectThread={selectThreadFromSidebar}
+                        onClose={closeSidebar}
                         isGuest={isGuest}
                         guestToken={isGuest ? guestToken : null}
                         assignees={canvas.review.assignees}
@@ -1252,99 +1437,28 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                                         </div>
                                     )}
 
-                                    {/* Thread Pins */}
+                                    {/* Thread pins: positions are written by the pin layer, not by re-rendering this page. */}
                                     {canRenderTargetFrame && (
-                                        <div
-                                            className="pointer-events-none absolute inset-0 z-20"
-                                            style={{ cursor: mode === 'comment' ? COMMENT_CURSOR : 'auto' }}
-                                        >
-                                            {liveThreads.map((thread) => {
-                                                if (!statusFilter.includes(thread.status) && activeThreadId !== thread.id) return null;
-                                                const placement = livePinStyle(
-                                                    thread,
-                                                    anchorPositions[thread.id],
-                                                    bridgeState,
-                                                    viewport,
-                                                    liveAnchorsSupported,
-                                                );
-                                                if (!placement) return null;
-                                                const { style, edge } = placement;
-                                                const isActive = activeThreadId === thread.id || canvas.review.highlightedThreadId === thread.id;
-                                                const meta = STATUS_META[thread.status];
-                                                return (
-                                                    <div
-                                                        key={thread.id}
-                                                        className="pointer-events-auto absolute"
-                                                        onWheel={forwardTargetWheel}
-                                                        onMouseEnter={() => setPreviewPinId(thread.id)}
-                                                        onMouseLeave={() => setPreviewPinId((current) => (current === thread.id ? null : current))}
-                                                        style={style}
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            aria-label={`View thread ${thread.number ?? ''}${thread.visibility === 'team' ? ' (team only)' : ''}${edge ? `, ${EDGE_LABEL[edge]}` : ''}`.trim()}
-                                                            data-edge={edge ?? undefined}
-                                                            aria-pressed={isActive}
-                                                            aria-describedby={previewPinId === thread.id ? `pin-preview-${thread.id}` : undefined}
-                                                            onFocus={() => setPreviewPinId(thread.id)}
-                                                            onBlur={() => setPreviewPinId((current) => (current === thread.id ? null : current))}
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setCommentsOpen(true);
-                                                                setActiveThreadId(thread.id);
-                                                                setDraftAnchor(null);
-                                                            }}
-                                                            className={`absolute flex size-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-[11px] font-semibold text-white shadow-md transition-transform hover:scale-110 focus-visible:outline-none ${
-                                                                isActive
-                                                                    ? `z-10 scale-110 ring-4 ${thread.visibility === 'team' ? 'ring-[#facc15]' : 'ring-white'}`
-                                                                    : thread.visibility === 'team'
-                                                                      ? 'ring-2 ring-[#facc15]'
-                                                                      : 'ring-2 ring-white/90'
-                                                            } ${thread.status === 'resolved' && !isActive ? 'opacity-75' : ''} ${edge ? 'opacity-85' : ''}`}
-                                                            style={{ backgroundColor: meta.color }}
-                                                        >
-                                                            {thread.number ?? '•'}
-                                                        </button>
-                                                        {edge && (
-                                                            <span
-                                                                aria-hidden="true"
-                                                                className={`pointer-events-none absolute text-[10px] leading-none ${EDGE_ARROW_POSITION[edge]}`}
-                                                                style={{ color: meta.color }}
-                                                            >
-                                                                {EDGE_ARROW[edge]}
-                                                            </span>
-                                                        )}
-                                                        {/* Hover/focus preview, rendered only for the pin in question */}
-                                                        {previewPinId === thread.id && !isActive && (
-                                                            <div
-                                                                role="tooltip"
-                                                                id={`pin-preview-${thread.id}`}
-                                                                className="pointer-events-none absolute top-4 left-4 z-20 w-60 rounded-lg border border-[#e7e5e2] bg-white p-2.5 text-left shadow-lg"
-                                                            >
-                                                                <div className="flex items-center gap-1.5 text-[12px]">
-                                                                    <span className="font-semibold text-[#242424]">{thread.creator.name}</span>
-                                                                    <span className="text-[#8a847e]">
-                                                                        {thread.createdAt
-                                                                            ? new Date(thread.createdAt).toLocaleDateString(undefined, {
-                                                                                  month: 'short',
-                                                                                  day: 'numeric',
-                                                                              })
-                                                                            : ''}
-                                                                    </span>
-                                                                </div>
-                                                                <p className="mt-1 line-clamp-3 text-[12px] leading-snug text-[#3f3b37]">
-                                                                    {thread.firstComment?.body || thread.title || ''}
-                                                                </p>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                );
-                                            })}
-                                        </div>
+                                        <ReviewPinLayer
+                                            threads={liveThreads}
+                                            statusFilter={statusFilter}
+                                            activeThreadId={activeThreadId}
+                                            highlightedThreadId={canvas.review.highlightedThreadId ?? null}
+                                            currentPath={bridgeState.path}
+                                            connected={bridgeState.status === 'connected'}
+                                            liveSupported={liveAnchorsSupported}
+                                            legacyScroll={bridgeState.scroll}
+                                            legacyViewport={bridgeState.viewport ?? viewport}
+                                            store={pinStore}
+                                            onOpenThread={openThreadFromPin}
+                                            onWheel={stableForwardWheel}
+                                            cursor={mode === 'comment' ? COMMENT_CURSOR : 'auto'}
+                                        />
                                     )}
 
                                     {mode === 'comment' && (
                                         <div
+                                            ref={commentOverlayRef}
                                             data-testid="comment-overlay"
                                             className="absolute inset-0 z-10"
                                             onClick={captureDraftAnchor}
@@ -1359,6 +1473,8 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                                             </div>
                                             {draftAnchor && (
                                                 <div
+                                                    ref={draftWrapperRef}
+                                                    data-testid="draft-pin"
                                                     className="pointer-events-auto absolute z-40"
                                                     style={{
                                                         left: `${(draftFramePoint ?? draftAnchor.normalized).x * 100}%`,
@@ -1487,9 +1603,9 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                                                                             type="submit"
                                                                             size="sm"
                                                                             className="h-7 rounded-lg bg-[#0F766E] px-3 text-xs font-medium text-white transition-all hover:bg-[#115E59]"
-                                                                            disabled={commentThreadForm.processing}
+                                                                            disabled={submittingThread}
                                                                         >
-                                                                            {commentThreadForm.processing ? (
+                                                                            {submittingThread ? (
                                                                                 <LoaderCircle className="mr-1 size-3 animate-spin" />
                                                                             ) : (
                                                                                 <Send className="mr-1 size-3" />
@@ -1847,89 +1963,6 @@ function parseAnchorPositions(value: unknown): Record<string, AnchorPosition> {
     return result;
 }
 
-function sameAnchorPositions(a: Record<string, AnchorPosition>, b: Record<string, AnchorPosition>) {
-    const keys = Object.keys(b);
-    if (keys.length !== Object.keys(a).length) return false;
-    return keys.every(
-        (key) =>
-            a[key] &&
-            Math.round(a[key].x ?? -1) === Math.round(b[key].x ?? -1) &&
-            Math.round(a[key].y ?? -1) === Math.round(b[key].y ?? -1) &&
-            a[key].resolved === b[key].resolved,
-    );
-}
-
-/**
- * Where to draw a pin. With a connected bridge the page reports each pin's live position, so pins
- * follow their element through scrolling, resizing and layout shifts; pins on other pages or
- * scrolled out of view are hidden. Without a bridge, fall back to the stored point and current scroll.
- */
-type PinEdge = 'top' | 'bottom' | 'left' | 'right';
-
-function livePinStyle(
-    thread: ReviewThread,
-    live: AnchorPosition | undefined,
-    bridge: ReviewTargetBridgeState,
-    fallbackViewport: { width: number; height: number },
-    liveSupported: boolean,
-): { style: React.CSSProperties; edge: PinEdge | null } | null {
-    const viewport = bridge.viewport ?? fallbackViewport;
-
-    if (bridge.status === 'connected') {
-        if (!isThreadOnPage(thread.anchor.route.path, bridge.path)) return null;
-        // Bridges that never report live positions (older scripts) fall back to the stored point.
-        if (!liveSupported) return { style: pinPosition(thread, bridge.scroll, viewport), edge: null };
-        if (!live || live.x === null || live.y === null) return null;
-        const outside = live.x < -12 || live.y < -12 || live.x > viewport.width + 12 || live.y > viewport.height + 12;
-        if (outside) {
-            // Scrolled out of view: keep the pin on the nearest frame edge, with an arrow toward it.
-            const edge: PinEdge = live.y < 0 ? 'top' : live.y > viewport.height ? 'bottom' : live.x < 0 ? 'left' : 'right';
-            // Leave room on the edge side for the arrow (it sits between the pin and the edge).
-            const insetX = edge === 'left' || edge === 'right' ? 36 : 18;
-            const insetY = edge === 'top' || edge === 'bottom' ? 34 : 18;
-            const x = Math.min(Math.max(live.x, insetX), viewport.width - insetX);
-            const y = Math.min(Math.max(live.y, insetY), viewport.height - insetY);
-            return {
-                style: { left: `${(x / Math.max(1, viewport.width)) * 100}%`, top: `${(y / Math.max(1, viewport.height)) * 100}%` },
-                edge,
-            };
-        }
-        return {
-            style: {
-                left: `${(live.x / Math.max(1, viewport.width)) * 100}%`,
-                top: `${(live.y / Math.max(1, viewport.height)) * 100}%`,
-            },
-            edge: null,
-        };
-    }
-
-    return { style: pinPosition(thread, bridge.scroll, viewport), edge: null };
-}
-
-const EDGE_LABEL: Record<PinEdge, string> = {
-    top: 'above the visible area',
-    bottom: 'below the visible area',
-    left: 'to the left',
-    right: 'to the right',
-};
-const EDGE_ARROW: Record<PinEdge, string> = { top: '▲', bottom: '▼', left: '◀', right: '▶' };
-const EDGE_ARROW_POSITION: Record<PinEdge, string> = {
-    top: 'left-1/2 -top-[22px] -translate-x-1/2',
-    bottom: 'left-1/2 top-[10px] -translate-x-1/2',
-    left: '-left-[24px] top-1/2 -translate-y-1/2',
-    right: 'left-[12px] top-1/2 -translate-y-1/2',
-};
-
-function pinPosition(thread: ReviewThread, scroll: { x: number; y: number } | null, viewport: { width: number; height: number }) {
-    const anchorScroll = thread.anchor.scroll ?? { x: 0, y: 0 };
-    const currentScroll = scroll ?? { x: 0, y: 0 };
-
-    return {
-        left: `${thread.anchor.normalized.x * 100 - ((currentScroll.x - anchorScroll.x) / Math.max(1, viewport.width)) * 100}%`,
-        top: `${thread.anchor.normalized.y * 100 - ((currentScroll.y - anchorScroll.y) / Math.max(1, viewport.height)) * 100}%`,
-    };
-}
-
 function initialBridgeState(src: string | null): ReviewTargetBridgeState {
     if (!src || !expectedBridgeOrigin(src)) {
         return {
@@ -2004,12 +2037,20 @@ function parseBridgeMessage(data: BridgeMessage) {
         selection: payload.selection,
         point: isPoint(payload.point) ? payload.point : null,
         positions: payload.positions,
+        // Older bridges always sent every position; only "full: false" means "just these moved".
+        full: payload.full !== false,
+        key: typeof payload.key === 'string' ? payload.key : null,
     };
 }
 
 function isBridgeEventType(value: unknown): value is BridgeEventType {
     return (
-        value === 'target:ready' || value === 'target:viewport' || value === 'target:scroll' || value === 'target:click' || value === 'target:anchors'
+        value === 'target:ready' ||
+        value === 'target:viewport' ||
+        value === 'target:scroll' ||
+        value === 'target:click' ||
+        value === 'target:anchors' ||
+        value === 'target:key'
     );
 }
 
@@ -2136,6 +2177,25 @@ function describeClient(): { browser: string | null; os: string | null; device: 
     const width = typeof window === 'undefined' ? 1280 : window.innerWidth;
     const device = /Mobi|iPhone/.test(ua) || width < 600 ? 'mobile' : /iPad|Tablet/.test(ua) || width < 1024 ? 'tablet' : 'desktop';
     return { browser: browser?.trim() ?? null, os, device };
+}
+
+/** Multipart body in Laravel's bracket notation (as Inertia sends forms): files, nested objects, arrays. */
+function toFormData(source: Record<string, unknown>, form: FormData = new FormData(), parentKey: string | null = null): FormData {
+    for (const [name, value] of Object.entries(source)) {
+        const key = parentKey ? `${parentKey}[${name}]` : name;
+        appendFormValue(form, key, value);
+    }
+    return form;
+}
+
+function appendFormValue(form: FormData, key: string, value: unknown) {
+    if (value === undefined) return;
+    if (value === null) form.append(key, '');
+    else if (value instanceof Blob) form.append(key, value);
+    else if (Array.isArray(value)) value.forEach((item, index) => appendFormValue(form, `${key}[${index}]`, item));
+    else if (typeof value === 'boolean') form.append(key, value ? '1' : '0');
+    else if (typeof value === 'object') toFormData(value as Record<string, unknown>, form, key);
+    else form.append(key, String(value));
 }
 
 function draftAnchorToFormPayload(anchor: ReviewDraftAnchor): FormDataConvertible {

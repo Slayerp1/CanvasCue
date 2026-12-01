@@ -9,6 +9,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const fixtureRoot = join(__dirname, '..');
 const pagesRoot = join(fixtureRoot, 'pages');
 
+const bridgeScriptSource = join(fixtureRoot, '..', '..', 'platform', 'app', 'Domain', 'Canvases', 'Services', 'TargetBridgeScript.php');
+
+/** The <script> CanvasCue injects into proxied pages, read from its PHP source on every request. */
+async function targetBridgeScript() {
+    const php = await readFile(bridgeScriptSource, 'utf8');
+    const match = php.match(/<<<'HTML'\n([\s\S]*?)\nHTML;/);
+    if (!match) throw new Error('TargetBridgeScript heredoc not found');
+    return match[1];
+}
+
 const host = process.env.HOST ?? '127.0.0.1';
 const requestedPort = Number(process.env.PORT ?? '8787');
 
@@ -31,6 +41,16 @@ const routes = {
     },
     '/bridge-target': {
         file: 'bridge-target.html',
+        headers: {},
+    },
+    // The real injected bridge (TargetBridgeScript.php) on a long page, for live-pin tests.
+    '/live-bridge-target': {
+        file: 'live-bridge-target.html',
+        headers: {},
+        injectBridge: true,
+    },
+    '/live-bridge-shell': {
+        file: 'live-bridge-shell.html',
         headers: {},
     },
     '/x-frame-deny': {
@@ -105,7 +125,12 @@ function createFixtureServer() {
             await new Promise((resolve) => setTimeout(resolve, route.delayMs));
         }
 
-        const body = await readFile(join(pagesRoot, route.file), 'utf8');
+        let body = await readFile(join(pagesRoot, route.file), 'utf8');
+        if (route.injectBridge) {
+            const script = await targetBridgeScript();
+            // A function replacer: the script contains "$&", which a string replacement would expand.
+            body = body.replace('<!-- canvascue-bridge -->', () => script);
+        }
 
         response.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',

@@ -150,7 +150,11 @@ class CreateCommentThread
             ->threadPayload($thread->load(['canvas', 'guestIdentity', 'comments.guestIdentity']), null);
 
         try {
-            CommentThreadCreated::dispatch($thread, $payload);
+            // The author's own review page already shows the thread from the create response; when it
+            // sends its socket id (X-Socket-ID), skip that socket so it does not refetch and reload.
+            $event = new CommentThreadCreated($thread, $payload);
+            $event->dontBroadcastToCurrentUser();
+            event($event);
         } catch (BroadcastException $exception) {
             // Realtime is an enhancement; a missing local Reverb/Pusher server
             // must not prevent the committed comment from being returned.

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Live Bridge Target Fixture</title>
+        <!-- canvascue-bridge -->
+        <style>
+            body {
+                margin: 0;
+                font-family: system-ui, sans-serif;
+            }
+            section {
+                padding: 48px;
+                border-bottom: 1px solid #ddd;
+            }
+            .tall {
+                height: 900px;
+            }
+            #slider {
+                width: 220px;
+                height: 80px;
+                background: #e0f2f1;
+            }
+            #menu-button {
+                padding: 8px 16px;
+            }
+        </style>
+    </head>
+    <body>
+        <section>
+            <h1 id="hero-title">Live Bridge Target Fixture</h1>
+            <p id="intro">A long page whose elements move by scrolling, by transforms and by re-rendering.</p>
+            <button id="menu-button" type="button">Open menu</button>
+            <div id="slider">Slide</div>
+        </section>
+        <section class="tall"><p id="middle">Middle of the page</p></section>
+        <section class="tall"><p id="deep">Deep in the page</p></section>
+        <script>
+            // Site behaviour that comment mode must keep away from the reviewer's clicks.
+            window.__site = { mousedown: 0, click: 0 };
+            document.getElementById('menu-button').addEventListener('mousedown', () => window.__site.mousedown++);
+            document.getElementById('menu-button').addEventListener('click', () => window.__site.click++);
+        </script>
+    </body>
+</html>

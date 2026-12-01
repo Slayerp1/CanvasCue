@@ -55,7 +55,7 @@ import {
     Tablet,
     X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 
 /** Status presentation shared by sidebar chips, cards and pins. */
 export const STATUS_META: Record<ReviewThreadStatus, { label: string; color: string }> = {
@@ -131,7 +131,13 @@ async function postJson(url: string): Promise<boolean> {
     }
 }
 
-export function ReviewSidebar(props: ReviewSidebarProps) {
+/**
+ * Memoised: the review page re-renders while the reviewer types a comment, and re-rendering every
+ * thread card on each keystroke is wasted work. Callers pass stable callbacks.
+ */
+export const ReviewSidebar = memo(ReviewSidebarPanel);
+
+function ReviewSidebarPanel(props: ReviewSidebarProps) {
     const { threads, statusFilter, onStatusFilterChange, currentPath, activeThreadId, onSelectThread, onClose } = props;
     const [search, setSearch] = useState('');
     const [sort, setSort] = useState<SortMode>('page');

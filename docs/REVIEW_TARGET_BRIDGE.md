@@ -34,6 +34,23 @@ The parent must reject messages when:
 | `target:viewport` | Target frame viewport changed. |
 | `target:scroll` | Target frame scroll position changed. |
 
+## Injected bridge protocol (proxied pages, `TargetBridgeScript.php`)
+
+The script CanvasCue injects into proxied pages speaks the same channel and version, with these additions
+(2026-12-01, see `docs/research/PASTEL_COMMENTING_PERFORMANCE_ANALYSIS.md`):
+
+| Direction | Type | Purpose |
+| --- | --- | --- |
+| frame → shell | `target:anchors` | `positions: [{id, x, y, resolved}]` in frame-viewport pixels. `full: true` replaces every position; `full: false` lists only pins that moved since the last message. Posted from one `requestAnimationFrame` loop over cached elements, at most once per frame and never when nothing moved. |
+| frame → shell | `target:click` | Comment-mode click: point plus element anchor (selector, offset, document point, text). Only trusted (user) clicks; the page's own pointer handlers never see comment-mode input. |
+| frame → shell | `target:key` | `key: 'toggle-mode'` (Alt+C) or `'escape'`, pressed while the framed page has focus. |
+| frame → shell | `target:viewport` | Also sent after in-page (SPA) navigation and in reply to `mode:change`. The frame no longer posts `target:scroll` for ordinary scrolling (only after `scroll:by`). |
+| shell → frame | `anchors:set` | The current page's pins (`id`, `selector`, `offset`, `document`). Answered at once with a full `target:anchors`. |
+| shell → frame | `draft:set` | The comment being written (`draft: {selector, offset, document}` or `null`); tracked as pin id `__draft` so the composer follows its element. |
+| shell → frame | `anchor:focus`, `mode:change`, `scroll:by`, `suggest:preview`, `suggest:clear`, `bridge:init` | Unchanged. |
+
+The review shell keeps positions outside React state (`PinPositionStore` in `components/review/pin-layer.tsx`) and writes pin moves as `translate3d` transforms, so scrolling the reviewed page does not re-render the review page.
+
 ## Phase 3 payload
 
 ```json

@@ -460,7 +460,8 @@ HTML;
         StoreCommentThreadRequest $request,
         Canvas $canvas,
         CreateCommentThread $createCommentThread,
-    ): RedirectResponse {
+        BuildReviewSurfaceState $buildReviewSurfaceState,
+    ): RedirectResponse|JsonResponse {
         $versionId = $request->input('canvas_version_id');
         $version = $versionId
             ? $canvas->versions()->where('public_id', $versionId)->first()
@@ -478,8 +479,32 @@ HTML;
             attachments: array_values($request->file('attachments', [])),
         );
 
+        // The review page posts with fetch and swaps its optimistic pin for this payload, so a new
+        // comment costs one request instead of a redirect plus a full review-page rebuild.
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            return response()->json([
+                'thread' => $buildReviewSurfaceState->threadPayload(
+                    $this->loadThreadForPayload($thread),
+                    $request->user(),
+                    ReviewAudience::Team,
+                    unread: false,
+                ),
+            ], 201)->header('Cache-Control', 'no-store');
+        }
+
         // The review page opens the new comment in the sidebar, like Pastel.
         return back()->with('status', 'comment-thread-created')->with('created_thread_id', $thread->public_id);
+    }
+
+    private function loadThreadForPayload(CommentThread $thread): CommentThread
+    {
+        return $thread->load([
+            'canvas:id,public_id,workspace_id,project_id',
+            'creator:id,name',
+            'guestIdentity:id,display_name',
+            'assignee:id,public_id,name',
+            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions', 'attachments.asset']),
+        ]);
     }
 
     /**
@@ -490,13 +515,7 @@ HTML;
     {
         Gate::authorize('view', $commentThread);
 
-        $commentThread->load([
-            'canvas:id,public_id,workspace_id,project_id',
-            'creator:id,name',
-            'guestIdentity:id,display_name',
-            'assignee:id,public_id,name',
-            'comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'mentions.mentionedUser:id,public_id', 'reactions', 'attachments.asset']),
-        ]);
+        $this->loadThreadForPayload($commentThread);
 
         $lastRead = CommentThreadRead::query()
             ->where('user_id', $request->user()->id)

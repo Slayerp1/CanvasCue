@@ -993,6 +993,22 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Next recommended issue
 
+Commenting smoothness (2026-12-01, implemented): all five steps from `docs/research/PASTEL_COMMENTING_PERFORMANCE_ANALYSIS.md` are in place (see its §4):
+- an imperative pin layer (`components/review/pin-layer.tsx`);
+- a per-frame diffed bridge (`TargetBridgeScript.php`; protocol in `docs/REVIEW_TARGET_BRIDGE.md`);
+- comment-mode input capture;
+- an optimistic one-request save (JSON 201 + `X-Socket-ID` / `dontBroadcastToCurrentUser`);
+- focus only on intent.
+
+Tests:
+- `tests/Feature/Comments/InstantCommentThreadCreateTest.php`;
+- `tests/e2e/target-bridge-live.spec.ts`, which needs only the fixture server;
+- `tests/e2e/review-live-pins.spec.ts`, which needs an app server: `CANVASCUE_APP_URL=http://127.0.0.1:8001` or the realtime E2E configuration.
+
+The fixture server serves `/live-bridge-target` (real bridge) and `/live-bridge-shell`. Not run:
+- `laravel-review.spec.ts` and `pastel-parity.spec.ts`: they hard-code port 8000, which is another project here;
+- `test:e2e:realtime`: port 8080 is held by the dev Reverb.
+
 Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A, B and C are done; next is D (dashboard bulk actions, filters, archived-canvas triage, per-canvas client emails). Batches E3 and F need user decisions or ADRs.
 
 Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.

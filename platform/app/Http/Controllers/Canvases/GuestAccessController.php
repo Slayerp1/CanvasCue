@@ -182,7 +182,8 @@ class GuestAccessController extends Controller
         string $token,
         GuestReviewAccess $guestAccess,
         CreateCommentThread $createCommentThread,
-    ): RedirectResponse {
+        BuildReviewSurfaceState $buildReviewSurfaceState,
+    ): RedirectResponse|JsonResponse {
         $canvas = $guestAccess->resolveCanvasOrFail($token);
         $identity = $guestAccess->assertCanComment($request, $canvas);
         $versionId = $request->validated('canvas_version_id');
@@ -200,6 +201,16 @@ class GuestAccessController extends Controller
             version: $version,
             attachments: array_values($request->file('attachments', [])),
         );
+
+        // fetch() from the review page: return the guest-audience thread so the optimistic pin is
+        // replaced without rebuilding the whole page. Guest payloads never include team-only content.
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            $thread->load(['comments' => fn ($query) => $query->oldest()->with(['author:id,name', 'guestIdentity:id,display_name', 'reactions', 'attachments.asset'])]);
+
+            return response()->json([
+                'thread' => $buildReviewSurfaceState->threadPayload($thread, $identity, ReviewAudience::Guest),
+            ], 201)->header('Cache-Control', 'no-store');
+        }
 
         // The review page opens the new comment in the sidebar, like Pastel.
         return back()->with('status', 'comment-thread-created')->with('created_thread_id', $thread->public_id);

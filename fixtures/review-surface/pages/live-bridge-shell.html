@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>Live Bridge Review Shell</title>
+    </head>
+    <body style="margin: 0">
+        <!--
+            A stand-in review shell for the injected bridge tests. Open it as http://localhost:8787/live-bridge-shell
+            so the framed target (http://127.0.0.1:8787) is a different origin, as in production.
+        -->
+        <iframe id="frame" src="http://127.0.0.1:8787/live-bridge-target" style="border: 0; width: 1000px; height: 600px"></iframe>
+        <script>
+            const targetOrigin = 'http://127.0.0.1:8787';
+            window.__messages = [];
+            window.addEventListener('message', (event) => {
+                if (event.origin !== targetOrigin || !event.data || event.data.channel !== 'canvascue.target-bridge') return;
+                window.__messages.push({ type: event.data.type, at: performance.now(), payload: event.data.payload });
+            });
+            window.__send = (type, payload) =>
+                document.getElementById('frame').contentWindow.postMessage({ channel: 'canvascue.parent', version: 1, type, payload }, targetOrigin);
+        </script>
+    </body>
+</html>
