@@ -59,6 +59,25 @@ async function echoReady(page: Page, canvasId: string) {
 const commits = (page: Page) => page.evaluate(() => (window as unknown as { __commits: number }).__commits);
 const boxOf = async (page: Page, testId: string) => (await page.getByTestId(testId).first().boundingBox())!;
 
+/** The element's box once it has stopped moving (same position on consecutive checks 150 ms apart). */
+async function settledBox(page: Page, testId: string) {
+    const locator = page.getByTestId(testId).first();
+    let previous = await locator.boundingBox();
+    await expect
+        .poll(
+            async () => {
+                await page.waitForTimeout(150);
+                const current = await locator.boundingBox();
+                const still = !!current && !!previous && Math.abs(current.x - previous.x) < 0.5 && Math.abs(current.y - previous.y) < 0.5;
+                previous = current;
+                return still;
+            },
+            { timeout: 5_000 },
+        )
+        .toBe(true);
+    return previous!;
+}
+
 test.describe('Review page with the live bridge', () => {
     test.skip(
         process.env.CANVASCUE_RUN_REALTIME_E2E !== '1' && !process.env.CANVASCUE_APP_URL,
@@ -112,7 +131,8 @@ test.describe('Review page with the live bridge', () => {
         // 4. Scrolling the page moves the pin frame by frame, with no React commit and no long task.
         await page.getByRole('button', { name: 'Toggle browse and comment mode' }).click();
         const pin = page.getByTestId('review-pin').first();
-        const pinBefore = (await pin.boundingBox())!;
+        // Opening the new comment scrolls the page to it; measure once that scroll has settled.
+        const pinBefore = await settledBox(page, 'review-pin');
         await page.evaluate(() => {
             const w = window as unknown as { __longTasks: number; __pinMoves: number };
             w.__longTasks = 0;

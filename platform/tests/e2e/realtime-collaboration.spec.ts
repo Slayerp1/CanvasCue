@@ -210,6 +210,13 @@ test.describe('Realtime collaboration', () => {
             await expect(guestPage.getByRole('button', { name: /^Version / })).toHaveCount(0);
 
             await guestPage.getByRole('button', { name: 'Toggle browse and comment mode' }).click();
+            // A guest names themselves before their first comment.
+            const nameDialog = guestPage.getByRole('dialog', { name: "Who's leaving feedback?" });
+            await expect(nameDialog).toBeVisible();
+            await nameDialog.getByLabel('Your name').fill('Realtime E2E Guest');
+            await nameDialog.getByRole('button', { name: 'Continue' }).click();
+            await expect(nameDialog).toHaveCount(0);
+            await expect(guestPage.getByTestId('comment-overlay')).toBeVisible();
             const targetFrame = guestPage.frameLocator('[data-testid="fixture-frame"]');
             await expect(targetFrame.getByTestId('scroll-button')).toBeVisible();
             await targetFrame.getByRole('heading', { name: 'Bridge Target Fixture' }).click();
@@ -224,10 +231,9 @@ test.describe('Realtime collaboration', () => {
             await session.ownerPage.getByRole('button', { name: '1 comment' }).click();
             await expect(session.ownerPage.getByText(commentBody, { exact: true })).toBeVisible();
 
-            // Guests open the comment in the sidebar: they can reply, but status and assignee are read-only.
-            await guestPage.getByRole('button', { name: '1 comment' }).click();
+            // Posting opens the new comment in the guest's sidebar: they can reply, but status and assignee are read-only.
             const guestSidebar = guestPage.getByRole('complementary', { name: 'Comments' });
-            await guestSidebar.getByText(commentBody, { exact: true }).first().click();
+            await expect(guestSidebar.getByText(commentBody, { exact: true }).first()).toBeVisible();
             await expect(guestSidebar.getByRole('button', { name: 'Reply' })).toBeVisible();
             await expect(guestSidebar.getByRole('combobox')).toHaveCount(0);
             await expect(guestSidebar.getByRole('textbox', { name: 'Add label' })).toHaveCount(0);
