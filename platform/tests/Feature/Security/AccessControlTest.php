@@ -13,7 +13,10 @@ use App\Models\CommentThread;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\WorkspaceMember;
+use App\Notifications\CanvasReviewReopenedNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -149,4 +152,34 @@ test('a revoked guest does not get a working link back through reminders or the 
     expect($nudge->fresh()->cancelled_at)->not->toBeNull();
     Mail::assertNothingSent();
     $this->get('/guest/c/invite-token')->assertNotFound();
+});
+
+test('a name shaped like a link stays plain text in notification emails', function () {
+    [, , $canvas, , $owner] = createCommentableCanvas();
+    $attacker = User::factory()->create(['name' => '[Reset your password](https://evil.example/login)']);
+
+    $html = (string) (new CanvasReviewReopenedNotification($canvas, $canvas->versions()->firstOrFail(), $attacker))
+        ->toMail($owner)
+        ->render();
+
+    expect($html)->not->toContain('href="https://evil.example/login"')
+        ->and($html)->toContain('Reset your password');
+});
+
+test('changing the password signs out other devices and old remember-me cookies', function () {
+    config(['session.driver' => 'database']);
+    $user = User::factory()->create(['password' => Hash::make('old-password-123'), 'remember_token' => 'old-remember-token']);
+    DB::table('sessions')->insert([
+        'id' => 'other-device-session', 'user_id' => $user->id, 'ip_address' => '203.0.113.9', 'user_agent' => 'Phone',
+        'payload' => base64_encode('x'), 'last_activity' => now()->getTimestamp(),
+    ]);
+
+    $this->actingAs($user)->put(route('password.update'), [
+        'current_password' => 'old-password-123',
+        'password' => 'New-password-456!',
+        'password_confirmation' => 'New-password-456!',
+    ])->assertSessionHasNoErrors();
+
+    expect(DB::table('sessions')->where('id', 'other-device-session')->exists())->toBeFalse()
+        ->and($user->fresh()->remember_token)->not->toBe('old-remember-token');
 });

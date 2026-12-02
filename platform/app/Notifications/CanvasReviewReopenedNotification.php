@@ -7,6 +7,7 @@ use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
 use App\Models\Canvas;
 use App\Models\CanvasVersion;
 use App\Models\User;
+use App\Support\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -42,8 +43,8 @@ class CanvasReviewReopenedNotification extends Notification implements ShouldBro
     {
         return (new MailMessage)
             ->subject('Canvas review reopened')
-            ->greeting('Hello '.$notifiable->name.',')
-            ->line($this->actor->name.' reopened the canvas review.')
+            ->greeting('Hello '.MailText::plain($notifiable->name).',')
+            ->line(MailText::plain($this->actor->name).' reopened the canvas review.')
             ->action('Open canvas review', route('canvases.review', $this->canvas->public_id));
     }
 

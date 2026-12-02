@@ -38,7 +38,7 @@ class ExportCanvasToCsv
         foreach ($threads as $thread) {
             $latestComment = $thread->comments->last();
 
-            fputcsv($handle, [
+            fputcsv($handle, array_map([self::class, 'cell'], [
                 $thread->public_id,
                 $thread->status,
                 $thread->priority ?? 'normal',
@@ -48,7 +48,7 @@ class ExportCanvasToCsv
                 $latestComment ? $latestComment->body : '',
                 url("/canvases/{$canvas->public_id}/review?thread={$thread->public_id}"),
                 $thread->created_at->toIso8601String(),
-            ]);
+            ]));
         }
 
         rewind($handle);
@@ -56,5 +56,17 @@ class ExportCanvasToCsv
         fclose($handle);
 
         return $csvContent;
+    }
+
+    /**
+     * Spreadsheet formula injection: a cell starting with = + - @ (or a tab or carriage return) runs as a
+     * formula when the export is opened in Excel or Sheets. Comment text and names come from reviewers,
+     * including guests, so such cells are prefixed with an apostrophe to make them plain text.
+     */
+    public static function cell(mixed $value): string
+    {
+        $value = (string) ($value ?? '');
+
+        return preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
     }
 }

@@ -7,6 +7,7 @@ use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
 use App\Models\CommentThread;
 use App\Models\GuestIdentity;
 use App\Models\User;
+use App\Support\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -50,8 +51,8 @@ class CommentThreadActivityNotification extends Notification implements ShouldBr
 
         return (new MailMessage)
             ->subject($this->labelFor($this->eventType))
-            ->greeting('Hello '.$notifiable->name.',')
-            ->line($actorName.' added activity to a canvas comment thread.')
+            ->greeting('Hello '.MailText::plain($notifiable->name).',')
+            ->line(MailText::plain($actorName).' added activity to a canvas comment thread.')
             ->action('Open comment thread', route('canvases.review', [
                 'canvas' => $this->thread->canvas->public_id,
                 'thread' => $this->thread->public_id,
