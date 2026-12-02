@@ -1,52 +1,120 @@
 name: deploy
 
+# Deploys CanvasCue to the staging server over SSH. See docs/DEPLOYMENT_STAGING.md for the one-time
+# server setup, the GitHub secrets and variables this needs, and how to roll back.
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to deploy to staging
+        required: true
+        default: main
+
+# One deploy at a time; a newer push waits for the running deploy instead of interrupting a migration.
+concurrency:
+  group: deploy-staging
+  cancel-in-progress: false
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: checks
     runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    env:
+      DEPLOY_REF: ${{ github.event.inputs.ref || github.sha }}
 
     steps:
-      - name: Deploy to Production
+      - name: Check deploy settings
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          missing=""
+          [ -n "$SSH_HOST" ] || missing="$missing SSH_HOST"
+          [ -n "$SSH_USER" ] || missing="$missing SSH_USER"
+          [ -n "$SSH_KEY" ] || missing="$missing SSH_KEY"
+          [ -n "$STAGING_URL" ] || missing="$missing STAGING_URL(variable)"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing staging settings:$missing. See docs/DEPLOYMENT_STAGING.md, section 'GitHub settings'."
+            exit 1
+          fi
+
+      - name: Deploy to staging
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT || '22' }}
+          envs: DEPLOY_REF
+          command_timeout: 30m
           script: |
-            # Exit immediately if a command exits with a non-zero status
-            set -e
+            set -euo pipefail
+            APP_DIR="${{ vars.DEPLOY_PATH || '/var/www/canvascue' }}"
+            cd "$APP_DIR"
 
-            # Navigate to the application directory
-            # Note: Update this to the actual path on your server
-            cd /var/www/canvascue
-
-            # Pull the latest changes from the main branch
-            git fetch origin main
-            git reset --hard origin/main
+            echo "Deploying $DEPLOY_REF"
+            git fetch --prune origin
+            # A branch name deploys its latest pushed commit; a SHA or tag deploys exactly that.
+            if git rev-parse --verify --quiet "origin/$DEPLOY_REF" >/dev/null; then
+              TARGET="origin/$DEPLOY_REF"
+            else
+              TARGET="$DEPLOY_REF"
+            fi
+            PREVIOUS="$(git rev-parse HEAD)"
+            echo "$PREVIOUS" > .last-deployed-commit
+            git reset --hard "$TARGET"
+            echo "Now at $(git rev-parse --short HEAD) (was $(git rev-parse --short "$PREVIOUS"))"
 
             cd platform
-
-            # Install PHP dependencies
             composer install --no-interaction --prefer-dist --optimize-autoloader --no-dev
-
-            # Install Node dependencies and build assets
             npm ci
             npm run build
 
-            # Run database migrations
+            # Maintenance mode only around migrations; always bring the site back up.
+            php artisan down --retry=15 || true
+            trap 'php artisan up' EXIT
             php artisan migrate --force
+            php artisan up
+            trap - EXIT
 
-            # Clear and rebuild caches
+            php artisan storage:link || true
             php artisan optimize:clear
             php artisan config:cache
             php artisan event:cache
             php artisan route:cache
             php artisan view:cache
 
-            # Restart queues gracefully
+            # Long-running processes pick up the new code.
             php artisan queue:restart
+            php artisan reverb:restart || echo "::warning::Reverb restart signal failed; restart canvascue-reverb by hand."
+
+            cd ../services/renderer
+            npm ci
+            npm run build
+            sudo -n /usr/bin/supervisorctl restart canvascue-renderer \
+              || echo "::warning::Could not restart the renderer; run: sudo supervisorctl restart canvascue-renderer"
+
+      - name: Health check
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 10 "$STAGING_URL/up" >/dev/null; then
+              echo "Staging is up: $STAGING_URL"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$STAGING_URL/up did not respond after the deploy. Roll back with the steps in docs/DEPLOYMENT_STAGING.md."
+          exit 1

@@ -1,6 +1,7 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuShortcut, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -9,17 +10,25 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { type MockCanvas } from '@/data/mock-canvases';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
+import { canvasDomain, isAssetCanvasType } from '@/lib/canvas-type';
 import {
     Archive,
     ArchiveRestore,
+    Bell,
     Check,
     Copy,
     ExternalLink,
+    FileCode2,
+    FileText,
     FolderInput,
+    Globe,
     LoaderCircle,
+    Mail,
     MessageSquare,
     Monitor,
     MoreHorizontal,
+    Puzzle,
+    RefreshCw,
     Settings,
     Share,
     Trash2,
@@ -38,9 +47,26 @@ export interface CanvasCardProps {
     onArchive?: (canvas: MockCanvas) => void;
     onUnarchive?: (canvas: MockCanvas) => void;
     onDelete?: (canvas: MockCanvas) => void;
+    /** Bulk selection on the dashboard: shows a checkbox on the card when provided. */
+    selected?: boolean;
+    selectionActive?: boolean;
+    onSelectChange?: (canvas: MockCanvas, selected: boolean) => void;
 }
 
-export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, onMove, onArchive, onUnarchive, onDelete }: CanvasCardProps) {
+export function CanvasCard({
+    canvas,
+    onOpen,
+    onCopyLink,
+    onShare,
+    onSettings,
+    onMove,
+    onArchive,
+    onUnarchive,
+    onDelete,
+    selected = false,
+    selectionActive = false,
+    onSelectChange,
+}: CanvasCardProps) {
     const [isCopied, setIsCopied] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -57,6 +83,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
     const [initialSourceUrl, setInitialSourceUrl] = useState(canvas.normalizedUrl || canvas.source_url || '');
     const [initialOwnerId, setInitialOwnerId] = useState('');
     const [initialNotificationPreference, setInitialNotificationPreference] = useState('all');
+    const [clientEmailsEnabled, setClientEmailsEnabled] = useState(true);
+    const [initialClientEmailsEnabled, setInitialClientEmailsEnabled] = useState(true);
 
     // locally displayed state to prevent page reloads from unmounting the dialog
     const [displayedTitle, setDisplayedTitle] = useState(canvas.title);
@@ -108,6 +136,8 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     setNotificationPreference(data.notification_preference || 'all');
                     setInitialOwnerId(data.owner_id || '');
                     setInitialNotificationPreference(data.notification_preference || 'all');
+                    setClientEmailsEnabled(data.client_emails_enabled !== false);
+                    setInitialClientEmailsEnabled(data.client_emails_enabled !== false);
                     setInitialTitle(canvas.title);
                     setInitialSourceUrl(canvas.normalizedUrl || canvas.source_url || '');
                 })
@@ -134,6 +164,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     source_url: sourceUrl,
                     owner_id: ownerId,
                     notification_preference: notificationPreference,
+                    client_emails_enabled: clientEmailsEnabled,
                 }),
             });
 
@@ -143,12 +174,9 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                 setInitialSourceUrl(sourceUrl);
                 setInitialOwnerId(ownerId);
                 setInitialNotificationPreference(notificationPreference);
+                setInitialClientEmailsEnabled(clientEmailsEnabled);
                 setDisplayedTitle(title);
-                try {
-                    setDisplayedDomain(new URL(sourceUrl).hostname);
-                } catch {
-                    setDisplayedDomain(sourceUrl);
-                }
+                setDisplayedDomain(canvasDomain({ normalizedUrl: sourceUrl, canvasType: canvas.canvasType }));
                 setSuccessMsg('Canvas settings saved successfully!');
                 setTimeout(() => {
                     setIsSaving(false);
@@ -166,18 +194,50 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
         }
     };
 
-    const previewUrl =
-        canvas.thumbnailUrl ||
-        (canvas.normalizedUrl
-            ? `https://api.microlink.io?url=${encodeURIComponent(canvas.normalizedUrl)}&screenshot=true&embed=screenshot.url`
-            : null);
+    const [refreshState, setRefreshState] = useState<'idle' | 'busy'>('idle');
+    const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
+    const refreshThumbnail = async () => {
+        setRefreshState('busy');
+        try {
+            const response = await fetch(route('canvases.thumbnail.refresh', canvas.id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                },
+            });
+            const data = await response.json().catch(() => ({}));
+            setRefreshMessage(data.message ?? (response.ok ? 'Refreshing…' : 'The preview could not be refreshed.'));
+        } catch {
+            setRefreshMessage('The preview could not be refreshed.');
+        } finally {
+            setRefreshState('idle');
+        }
+    };
+
+    // Only CanvasCue's own thumbnails: canvas addresses are never sent to third-party screenshot services.
+    const previewUrl = canvas.thumbnailUrl || null;
 
     return (
         <article className="flex h-full w-full flex-col justify-between pb-4">
             <div className="draggable-card-wrapper can-drag flex flex-1 flex-col" draggable="true">
                 <div
-                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#2563ff] focus-within:ring-offset-2 ${isDropdownOpen ? 'ring-2 ring-[#2563ff] ring-offset-2' : ''}`}
+                    className={`canvas-image group relative h-52 w-full max-w-full overflow-hidden rounded-lg bg-[#f4f4f4] focus-within:ring-2 focus-within:ring-[#0F766E] focus-within:ring-offset-2 ${isDropdownOpen || selected ? 'ring-2 ring-[#0F766E] ring-offset-2' : ''}`}
                 >
+                    {onSelectChange && (
+                        <div
+                            className={`absolute top-3 left-3 z-30 transition-opacity ${selectionActive || selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100'}`}
+                        >
+                            <Checkbox
+                                checked={selected}
+                                onCheckedChange={(value) => onSelectChange(canvas, value === true)}
+                                aria-label={`Select ${canvas.title}`}
+                                data-testid="canvas-select"
+                                className="border-gray-400 bg-white shadow-sm data-[state=checked]:border-[#0F766E] data-[state=checked]:bg-[#0F766E] data-[state=checked]:text-white"
+                            />
+                        </div>
+                    )}
                     {/* Inner Image Frame */}
                     <div className="absolute top-1/2 left-1/2 flex h-[calc(100%-20px)] w-[calc(100%-20px)] -translate-x-[50%] -translate-y-[50%] items-center justify-center rounded bg-white object-cover shadow-sm">
                         {previewUrl ? (
@@ -194,10 +254,41 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     className={`absolute top-1/2 left-1/2 block h-full w-full -translate-x-[50%] -translate-y-[50%] cursor-pointer rounded object-cover transition-opacity duration-300 ${isImageLoaded ? 'opacity-100' : 'opacity-0'}`}
                                 />
                             </>
+                        ) : canvas.extensionOnly ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <Puzzle className="mb-1 size-7 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="text-[12px] font-medium text-slate-600 select-none">Reviewed with the browser extension</span>
+                                <span className="text-[11px] text-slate-500 select-none">{canvasDomain(canvas)}</span>
+                            </div>
+                        ) : canvas.canvasType === 'site' ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <FileCode2 className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">Uploaded site</span>
+                            </div>
+                        ) : canvas.canvasType === 'email' ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <Mail className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">Email</span>
+                            </div>
+                        ) : canvas.canvasType === 'pdf' ? (
+                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-slate-500">
+                                <FileText className="mb-2 size-8 text-[#0F766E]" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="text-[12px] font-medium text-slate-500 select-none">PDF document</span>
+                            </div>
                         ) : (
-                            <div className="flex h-full w-full flex-col items-center justify-center rounded bg-slate-50 text-sm text-slate-500">
-                                <LoaderCircle className="mb-2 size-6 animate-spin text-slate-400" strokeWidth={2.5} />
-                                <span className="text-[12px] font-medium text-slate-400 select-none">Generating preview...</span>
+                            <div className="flex h-full w-full flex-col items-center justify-center gap-1 rounded bg-slate-50 px-4 text-center text-slate-500">
+                                <Globe className="mb-1 size-7 text-slate-400" strokeWidth={1.5} aria-hidden="true" />
+                                <span className="max-w-full truncate text-[12px] font-medium text-slate-600 select-none">{canvasDomain(canvas)}</span>
+                                <span
+                                    className="text-[11px] text-slate-500 select-none"
+                                    title={
+                                        canvas.previewFailed
+                                            ? 'The site blocked the automatic screenshot or showed a blank page. You can still open and review it.'
+                                            : undefined
+                                    }
+                                >
+                                    {canvas.previewFailed ? 'Preview unavailable' : 'Preview on its way'}
+                                </span>
                             </div>
                         )}
                     </div>
@@ -205,7 +296,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <span className="absolute right-4 bottom-4 z-20 flex flex-col">
-                                    <span className="mb-1.5 flex size-6 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-blue-500">
+                                    <span className="mb-1.5 flex size-6 items-center justify-center overflow-hidden rounded-full border border-emerald-500 bg-emerald-50 text-teal-500 focus-within:ring-2 focus-within:ring-teal-500">
                                         <UserRoundCheck size={15} strokeWidth={2} />
                                     </span>
                                 </span>
@@ -349,7 +440,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         <h3 className="text-left text-sm font-medium text-gray-800">
                             <button
                                 type="button"
-                                className="hover:bg-gray-150 focus:bg-gray-150 active:bg-gray-150 max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out focus:outline-none focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                                className="hover:bg-gray-150 focus:bg-gray-150 active:bg-gray-150 max-w-[240px] truncate rounded-sm py-1 transition-colors duration-100 ease-in-out focus:outline-none focus-visible:ring-teal-600 focus-visible:ring-offset-2"
                                 onClick={() => onOpen?.(canvas)}
                                 title={displayedTitle}
                             >
@@ -358,19 +449,27 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                         </h3>
                     </div>
                     <div className="flex items-center text-left">
-                        <div className="flex items-center text-sm text-[#8c8782]">
+                        <div className="flex items-center text-sm leading-5 whitespace-nowrap text-[#6f6964]">
                             <span>{date}</span>
-                            &nbsp;·&nbsp;Website&nbsp;·&nbsp;
+                            <span className="mx-1.5" aria-hidden="true">
+                                ·
+                            </span>
+                            {({ image: 'Image', pdf: 'PDF', email: 'Email', site: 'Uploaded site' } as Record<string, string>)[
+                                canvas.canvasType ?? ''
+                            ] ?? 'Website'}
+                            <span className="mx-1.5" aria-hidden="true">
+                                ·
+                            </span>
                             <TooltipProvider>
                                 <Tooltip>
                                     <TooltipTrigger asChild>
                                         <span
-                                            className="flex cursor-help items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2"
+                                            className="flex cursor-help items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
                                             role="img"
                                             tabIndex={0}
                                             aria-label={`${canvas.commentsCount} comments`}
                                         >
-                                            <MessageSquare className="-mt-0.5 mr-0.5 size-3" strokeWidth={2} />
+                                            <MessageSquare className="mr-1 size-3.5 shrink-0" strokeWidth={2} />
                                             {canvas.commentsCount}
                                         </span>
                                     </TooltipTrigger>
@@ -389,7 +488,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         </div>
                                         <div className="flex items-center justify-between py-0.5">
                                             <span className="flex items-center gap-2">
-                                                <span className="size-2.5 rounded-full bg-blue-500" />
+                                                <span className="size-2.5 rounded-full bg-[#2563ff]" />
                                                 Active
                                             </span>
                                             <span className="text-gray-500">{canvas.statuses?.active ?? 0}</span>
@@ -411,6 +510,21 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     </TooltipContent>
                                 </Tooltip>
                             </TooltipProvider>
+                            {(canvas.unreadCount ?? 0) > 0 && (
+                                <>
+                                    <span className="mx-1.5" aria-hidden="true">
+                                        ·
+                                    </span>
+                                    <span
+                                        className="flex items-center font-medium text-[#e11d74]"
+                                        title={`${canvas.unreadCount} unread ${canvas.unreadCount === 1 ? 'update' : 'updates'} for you`}
+                                    >
+                                        <Bell className="mr-1 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                                        {canvas.unreadCount}
+                                        <span className="sr-only"> unread updates</span>
+                                    </span>
+                                </>
+                            )}
                             {isArchived && (
                                 <span className="ml-2 inline-flex items-center rounded-sm bg-[#f2f2f2] px-1.5 py-0.5 text-[11px] font-medium text-[#6f6964]">
                                     Archived
@@ -437,7 +551,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                     <div className="max-h-[calc(100dvh-80px)] overflow-y-auto p-6">
                         {isLoadingDetails ? (
                             <div className="flex h-48 items-center justify-center">
-                                <LoaderCircle className="size-6 animate-spin text-[#2563ff]" />
+                                <LoaderCircle className="size-6 animate-spin text-[#0F766E]" />
                             </div>
                         ) : (
                             <Tabs defaultValue="edit" className="mt-0">
@@ -455,9 +569,33 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
 
                                 {/* Edit Canvas Tab */}
                                 <TabsContent value="edit" className="min-h-[320px] space-y-4 pt-4 text-left">
-                                    {previewUrl && (
+                                    {(previewUrl || canvas.canvasType !== 'image') && (
                                         <div className="relative mb-5 h-[140px] overflow-hidden rounded-lg border border-gray-300 bg-gray-50">
-                                            <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
+                                            {previewUrl ? (
+                                                <img src={previewUrl} alt="Canvas preview" className="h-full w-full object-cover" />
+                                            ) : (
+                                                <div className="grid h-full place-items-center text-[12px] text-slate-500">No preview yet</div>
+                                            )}
+                                            {canvas.canvasType !== 'image' && !canvas.extensionOnly && canvas.canUpdate !== false && (
+                                                <button
+                                                    type="button"
+                                                    onClick={refreshThumbnail}
+                                                    disabled={refreshState === 'busy'}
+                                                    aria-label="Refresh preview"
+                                                    title="Refresh preview"
+                                                    className="absolute top-2 right-2 grid size-8 place-items-center rounded-md border border-gray-200 bg-white/90 text-gray-700 shadow-sm hover:bg-white disabled:opacity-50"
+                                                >
+                                                    <RefreshCw className={`size-4 ${refreshState === 'busy' ? 'animate-spin' : ''}`} />
+                                                </button>
+                                            )}
+                                            {refreshMessage && (
+                                                <p
+                                                    role="status"
+                                                    className="absolute inset-x-2 bottom-2 rounded bg-white/90 px-2 py-1 text-[11px] text-gray-700"
+                                                >
+                                                    {refreshMessage}
+                                                </p>
+                                            )}
                                         </div>
                                     )}
                                     <div className="space-y-4">
@@ -466,10 +604,10 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             <Input
                                                 value={title}
                                                 onChange={(e) => setTitle(e.target.value)}
-                                                className="h-10 text-sm focus-visible:ring-[#2563ff]"
+                                                className="h-10 text-sm focus-visible:ring-[#0F766E]"
                                             />
                                         </div>
-                                        <div>
+                                        <div hidden={isAssetCanvasType(canvas.canvasType) || canvas.canvasType === 'site'}>
                                             <Label className="mb-1.5 block text-left text-sm font-medium text-gray-900">Canvas website URL</Label>
                                             <Input
                                                 value={sourceUrl}
@@ -544,7 +682,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     <button
                                                         type="button"
                                                         onClick={() => setOwnerId(member.id)}
-                                                        className="text-[12px] font-semibold text-[#2563ff] hover:underline"
+                                                        className="text-[12px] font-semibold text-[#0F766E] hover:underline"
                                                     >
                                                         Make owner
                                                     </button>
@@ -555,7 +693,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                         {members.length <= 1 && (
                                             <p className="mt-6 rounded-lg bg-gray-50 py-4 text-center text-sm text-gray-500">
                                                 You do not have anyone on your team.{' '}
-                                                <a href="/settings/account" className="font-semibold text-[#2563ff] hover:underline">
+                                                <a href="/settings/account" className="font-semibold text-[#0F766E] hover:underline">
                                                     Invite people to join.
                                                 </a>
                                             </p>
@@ -572,7 +710,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                     {/* Mock Notification Illustration Card */}
                                     <div className="flex max-w-sm items-center justify-between gap-4 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
                                         <div className="flex items-center gap-3">
-                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#2563ff] text-xs font-bold text-white">
+                                            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#0F766E] text-xs font-bold text-white">
                                                 1
                                             </div>
                                             <div className="space-y-1.5">
@@ -604,7 +742,7 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     value="all"
                                                     checked={notificationPreference === 'all'}
                                                     onChange={() => setNotificationPreference('all')}
-                                                    className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
+                                                    className="size-4 border-gray-300 text-[#0F766E] focus:ring-[#0F766E]"
                                                 />
                                                 <span className="text-sm text-gray-700">All activity and comments</span>
                                             </label>
@@ -615,11 +753,29 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                                     value="replies"
                                                     checked={notificationPreference === 'replies'}
                                                     onChange={() => setNotificationPreference('replies')}
-                                                    className="size-4 border-gray-300 text-[#2563ff] focus:ring-[#2563ff]"
+                                                    className="size-4 border-gray-300 text-[#0F766E] focus:ring-[#0F766E]"
                                                 />
                                                 <span className="text-sm text-gray-700">Only replies or activity on my comments</span>
                                             </label>
                                         </div>
+                                    </div>
+
+                                    <div className="space-y-2 border-t border-gray-100 pt-4">
+                                        <Label className="text-sm font-medium text-gray-700">Clients</Label>
+                                        <label className="flex cursor-pointer items-start gap-3">
+                                            <Checkbox
+                                                checked={clientEmailsEnabled}
+                                                onCheckedChange={(value) => setClientEmailsEnabled(value === true)}
+                                                data-testid="client-emails-toggle"
+                                                className="mt-0.5 size-4 border-gray-300 data-[state=checked]:border-[#0F766E] data-[state=checked]:bg-[#0F766E] data-[state=checked]:text-white"
+                                            />
+                                            <span>
+                                                <span className="block text-sm text-gray-700">Email clients about this canvas</span>
+                                                <span className="block text-[12px] text-gray-500">
+                                                    Reminders and nudges to people outside your team. Each email has an unsubscribe link.
+                                                </span>
+                                            </span>
+                                        </label>
                                     </div>
                                 </TabsContent>
 
@@ -636,9 +792,10 @@ export function CanvasCard({ canvas, onOpen, onCopyLink, onShare, onSettings, on
                                             (title === initialTitle &&
                                                 sourceUrl === initialSourceUrl &&
                                                 ownerId === initialOwnerId &&
-                                                notificationPreference === initialNotificationPreference)
+                                                notificationPreference === initialNotificationPreference &&
+                                                clientEmailsEnabled === initialClientEmailsEnabled)
                                         }
-                                        className="h-9 bg-[#2563ff] px-4 text-sm text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
+                                        className="h-9 bg-[#0F766E] px-4 text-sm text-white transition-colors hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400"
                                     >
                                         {isSaving ? 'Saving...' : 'Save changes'}
                                     </Button>

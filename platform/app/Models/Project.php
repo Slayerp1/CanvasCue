@@ -24,6 +24,7 @@ class Project extends Model
     public const VISIBILITY_PUBLIC = 'public';
 
     protected $fillable = [
+        'parent_project_id',
         'public_id',
         'workspace_id',
         'created_by_user_id',
@@ -94,5 +95,34 @@ class Project extends Model
     public function commentThreads(): HasMany
     {
         return $this->hasMany(CommentThread::class);
+    }
+
+    /** Deepest allowed nesting: a top-level project is level 1. */
+    public const MAX_DEPTH = 3;
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_project_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_project_id');
+    }
+
+    /** Nesting level of this project (1 = top level). Bounded walk, so bad data can't loop forever. */
+    public function depth(): int
+    {
+        $depth = 1;
+        $current = $this;
+        while ($current->parent_project_id !== null && $depth <= self::MAX_DEPTH + 1) {
+            $current = $current->parent()->withTrashed()->first();
+            if ($current === null) {
+                break;
+            }
+            $depth++;
+        }
+
+        return $depth;
     }
 }

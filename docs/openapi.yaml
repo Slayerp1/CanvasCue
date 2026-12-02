@@ -111,6 +111,206 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /extension/session:
+    get:
+      summary: Browser extension - who is connected
+      description: Accepts only browser-extension connection codes (Sanctum tokens named browser-extension with the extension ability).
+      security: [{ExtensionToken: []}]
+      responses:
+        '200':
+          description: Connected user
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user: {type: object, properties: {name: {type: string}}}
+                  workspaces: {type: array, items: {type: object, properties: {id: {type: string}, name: {type: string}}}}
+        '401': {description: Missing, expired or revoked code}
+        '403': {description: 'Token is not an extension connection (error: extension_token_required)'}
+  /extension/canvases:
+    post:
+      summary: Browser extension - create a canvas for the current site
+      description: >
+        Stores only the site root (scheme, host, port). Sites that pass URL safety become normal website canvases;
+        other http(s) sites (intranet, private addresses) become extension-only canvases that the server never fetches.
+      security: [{ExtensionToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url, workspace]
+              properties:
+                url: {type: string, maxLength: 2048}
+                workspace: {type: string, description: Workspace public id from /extension/session}
+                title: {type: string, maxLength: 160}
+      responses:
+        '201': {description: 'Canvas created (includes extensionOnly)'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+    get:
+      summary: Browser extension - website canvases for a page
+      description: Website canvases the reviewer can view whose normalized URL has the same scheme, host and port as `url`.
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: url, in: query, required: true, schema: {type: string, maxLength: 2048}}
+      responses:
+        '200':
+          description: Matching canvases
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  canvases:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string}
+                        title: {type: string}
+                        url: {type: string}
+                        workspace: {type: string}
+                        project: {type: [string, 'null']}
+                        reviewUrl: {type: string}
+                        canComment: {type: boolean}
+  /extension/threads/{thread_id}/replies:
+    post:
+      summary: Browser extension - reply to a thread
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [body], properties: {body: {type: string}, visibility: {type: string, enum: [public, team]}}}
+      responses:
+        '201': {description: Updated thread}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /extension/threads/{thread_id}/status:
+    patch:
+      summary: Browser extension - change thread status
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {type: string, enum: [open, in_progress, in_review, resolved]}}}
+      responses:
+        '200': {description: Updated thread}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /extension/canvases/{canvas_id}/threads:
+    get:
+      summary: Browser extension - threads on a canvas
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: canvas_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: 'Threads (same shape as the review page)'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Not a website canvas}
+    post:
+      summary: Browser extension - pin a new comment
+      security: [{ExtensionToken: []}]
+      parameters:
+        - {name: canvas_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, anchor]
+              properties:
+                body: {type: string}
+                visibility: {type: string, enum: [public, team]}
+                anchor: {type: object, description: 'Anchor v2: normalized, viewport, route, scroll, selection {selector, offset, document}, client'}
+      responses:
+        '201': {description: Thread created}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /canvases:
+    get:
+      summary: Agent API - canvases you can access
+      description: Personal access token with comments:read (ADR-008). Optional search on title or URL.
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: search, in: query, schema: {type: string, maxLength: 120}}
+      responses:
+        '200': {description: 'canvases[] with id, title, type, url, workspace, project, unresolvedComments, reviewUrl'}
+        '403': {description: 'personal_token_required or insufficient_scope'}
+  /canvases/{canvas_id}/comments:
+    get:
+      summary: Agent API - comments on a canvas (latest version)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: canvas_id, in: path, required: true, schema: {type: string}}
+        - {name: status, in: query, schema: {type: string, enum: [unresolved, all, open, in_progress, in_review, resolved], default: unresolved}}
+        - {name: page, in: query, schema: {type: string}}
+      responses:
+        '200': {description: 'comments[]: id, number, status, page {path,url,title}, element {selector,text,offset}, position, client, author, assignee, labels, suggestion, comments[], screenshotUrl, reviewUrl'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /comments/{comment_id}:
+    get:
+      summary: Agent API - one comment thread
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Comment thread}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {description: Not found or deleted}
+  /comments/{comment_id}/screenshot:
+    get:
+      summary: Agent API - screenshot of where the comment was left (JPEG)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: image/jpeg}
+        '404': {description: No screenshot}
+  /comments/{comment_id}/replies:
+    post:
+      summary: Agent API - reply (comments:write)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [body], properties: {body: {type: string}, visibility: {type: string, enum: [public, team]}}}
+      responses:
+        '201': {description: Updated comment thread}
+        '403': {description: 'insufficient_scope, or not allowed'}
+  /comments/{comment_id}/status:
+    patch:
+      summary: Agent API - change status (comments:write; normal transition rules)
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: comment_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [status], properties: {status: {type: string, enum: [open, in_progress, in_review, resolved]}}}
+      responses:
+        '200': {description: Updated comment thread}
+        '422': {$ref: '#/components/responses/ValidationError'}
+  /attachments/{attachment_id}:
+    get:
+      summary: Agent API - download a comment attachment
+      security: [{PersonalToken: []}]
+      parameters:
+        - {name: attachment_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: File}
 components:
   parameters:
     ProjectId:
@@ -132,7 +332,7 @@ components:
       properties:
         id: {type: string, description: Public ULID}
         title: {type: string}
-        type: {type: string, enum: [website]}
+        type: {type: string, enum: [website, image, pdf]}
         status: {type: string, enum: [draft, active, review_finished]}
         source_url: {type: string}
         normalized_url: {type: string}
@@ -164,6 +364,8 @@ components:
               examples:
                 - 01J00000000000000000000000
   securitySchemes:
+    PersonalToken: {type: http, scheme: bearer, description: 'Personal access token from Settings -> Integrations (scopes comments:read, comments:write)'}
+    ExtensionToken: {type: http, scheme: bearer, description: 'Browser-extension connection code from Settings -> Browser extension'}
     SessionCookie:
       type: apiKey
       in: cookie

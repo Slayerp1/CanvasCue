@@ -119,7 +119,7 @@ const CommandItem = React.forwardRef<
   <CommandPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default gap-2 select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected='true']:bg-[#f3f2f0] data-[selected='true']:text-[#111] focus-visible:bg-[#f3f2f0] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#2563ff] data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-gray-500",
+      "relative flex cursor-default gap-2 select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected='true']:bg-[#f3f2f0] data-[selected='true']:text-[#111] focus-visible:bg-[#f3f2f0] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0F766E] data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-gray-500",
       className
     )}
     {...props}

@@ -28,6 +28,15 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    // Google sign-in (OAuth 2.0 + PKCE, implemented without extra packages). Enabled when both are set.
+    'google' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect' => env('GOOGLE_REDIRECT_URI'), // default: APP_URL/auth/google/callback
+        'allowed_domains' => env('GOOGLE_ALLOWED_DOMAINS'), // optional, comma-separated, e.g. "acme.com"
+        'allow_registration' => env('GOOGLE_ALLOW_REGISTRATION', true),
+    ],
+
     'renderer' => [
         'token' => env('RENDERER_API_TOKEN'),
     ],

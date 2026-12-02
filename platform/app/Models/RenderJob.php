@@ -16,6 +16,8 @@ class RenderJob extends Model
 
     public const TYPE_THUMBNAIL = 'thumbnail';
 
+    public const TYPE_COMMENT_SCREENSHOT = 'comment_screenshot';
+
     public const STATUS_QUEUED = 'queued';
 
     public const STATUS_RUNNING = 'running';
@@ -30,6 +32,7 @@ class RenderJob extends Model
         'public_id',
         'workspace_id',
         'canvas_id',
+        'comment_thread_id',
         'type',
         'status',
         'target_url',
@@ -97,5 +100,10 @@ class RenderJob extends Model
         return $query
             ->where('status', self::STATUS_QUEUED)
             ->where('available_at', '<=', now());
+    }
+
+    public function commentThread(): BelongsTo
+    {
+        return $this->belongsTo(CommentThread::class);
     }
 }

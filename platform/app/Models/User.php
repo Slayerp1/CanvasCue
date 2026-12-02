@@ -9,11 +9,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
+use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable;
 
     /**
      * The attributes that are mass assignable.
@@ -39,6 +40,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'google_sub',
     ];
 
     /**
@@ -53,6 +55,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'google_sign_in_enabled' => 'boolean',
             'notification_preferences' => 'array',
+            'notification_digest_sent_at' => 'datetime',
         ];
     }
 

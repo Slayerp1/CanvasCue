@@ -1,4 +1,5 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
+import { CanvasBulkBar } from '@/components/canvas-bulk-bar';
 import { CanvasCard } from '@/components/canvas-card';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { EmptyState } from '@/components/empty-state';
@@ -6,10 +7,20 @@ import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { SkeletonCardGrid } from '@/components/skeleton-card';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { canvasDomain } from '@/lib/canvas-type';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    Archive,
     ArchiveRestore,
+    CalendarDays,
     ChevronDown,
     Folder,
     Globe,
@@ -19,16 +30,29 @@ import {
     MoreHorizontal,
     Plus,
     Settings,
+    Shapes,
     Trash2,
-    Video,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+
+const TYPE_LABELS: Record<string, string> = {
+    all: 'All types',
+    website: 'Websites',
+    image: 'Images',
+    pdf: 'PDFs',
+    email: 'Emails',
+    site: 'Uploaded sites',
+};
+const CREATED_LABELS: Record<string, string> = { any: 'Created any time', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days' };
 
 export default function Dashboard() {
     const {
         projects = [],
         unassignedCanvases = [],
         canvasFilter = 'active',
+        canvasTypeFilter = 'all',
+        createdFilter = 'any',
+        currentWorkspace = null,
     } = usePage<{
         projects: Array<{
             id: string;
@@ -41,27 +65,45 @@ export default function Dashboard() {
                 id: string;
                 title: string;
                 normalizedUrl: string;
+                canvasType?: string;
+                extensionOnly?: boolean;
                 thumbnailUrl?: string;
                 status: string;
                 archivedAt: string | null;
                 createdAt: string | null;
                 canArchive: boolean;
                 canRestore: boolean;
+                canDelete?: boolean;
+                createdBy?: string | null;
+                commentsCount?: number;
+                unreadCount?: number;
+                statuses?: { resolved: number; active: number; inProgress: number; inReview: number };
             }>;
         }>;
         unassignedCanvases: Array<{
             id: string;
             title: string;
             normalizedUrl: string;
+            canvasType?: string;
+            extensionOnly?: boolean;
             thumbnailUrl?: string;
             status: string;
             archivedAt: string | null;
             createdAt: string | null;
             canArchive: boolean;
             canRestore: boolean;
+            canDelete?: boolean;
+            createdBy?: string | null;
+            commentsCount?: number;
+            unreadCount?: number;
+            statuses?: { resolved: number; active: number; inProgress: number; inReview: number };
         }>;
         canvasFilter?: string;
+        canvasTypeFilter?: string;
+        createdFilter?: string;
+        currentWorkspace?: { id: string } | null;
     }>().props;
+    const isArchiveView = canvasFilter === 'archived';
     const displayProjects = useMemo(() => {
         return projects.filter((p) => p.archivedAt === null).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     }, [projects]);
@@ -76,8 +118,8 @@ export default function Dashboard() {
                     projectColor: project.color,
                     source_url: canvas.normalizedUrl,
                     thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                    domain: new URL(canvas.normalizedUrl).hostname,
-                    commentsCount: 0,
+                    domain: canvasDomain(canvas),
+                    commentsCount: canvas.commentsCount ?? 0,
                     createdAt: canvas.createdAt ?? '',
                 })),
             ),
@@ -88,19 +130,48 @@ export default function Dashboard() {
                 projectColor: undefined,
                 source_url: canvas.normalizedUrl,
                 thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                domain: new URL(canvas.normalizedUrl).hostname,
-                commentsCount: 0,
+                domain: canvasDomain(canvas),
+                commentsCount: canvas.commentsCount ?? 0,
                 createdAt: canvas.createdAt ?? '',
             })),
         ],
         [displayProjects, unassignedCanvases],
     );
+    // Only canvases currently on screen.
+    const selectableIds = useMemo(() => allCanvases.map((canvas) => canvas.id), [allCanvases]);
     const [isCanvasesExpanded, setIsCanvasesExpanded] = useState(true);
     const [isUnassignedCanvasesExpanded, setIsUnassignedCanvasesExpanded] = useState(true);
     const [isProjectsExpanded, setIsProjectsExpanded] = useState(true);
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+    const [newCanvasKind, setNewCanvasKind] = useState<'website' | 'file'>('website');
 
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [isBulkMoveOpen, setIsBulkMoveOpen] = useState(false);
+    const [bulkMessage, setBulkMessage] = useState('');
+    const toggleSelected = (id: string, value: boolean) =>
+        setSelectedIds((current) => (value ? (current.includes(id) ? current : [...current, id]) : current.filter((item) => item !== id)));
+
+    // Selection belongs to the list on screen: switching Home/Archive or a filter clears it.
+    useEffect(() => setSelectedIds([]), [canvasFilter, canvasTypeFilter, createdFilter]);
+
+    const finishBulk = (message: string) => {
+        setSelectedIds([]);
+        setBulkMessage(message);
+        router.reload({ only: ['projects', 'unassignedCanvases', 'projectCount', 'canvasCount'] });
+        window.setTimeout(() => setBulkMessage(''), 5000);
+    };
+
+    const applyFilters = (next: { canvas_type?: string; created?: string }) => {
+        const query: Record<string, string> = {};
+        if (canvasFilter !== 'active') query.canvas_filter = canvasFilter;
+        const type = next.canvas_type ?? canvasTypeFilter;
+        const created = next.created ?? createdFilter;
+        if (type !== 'all') query.canvas_type = type;
+        if (created !== 'any') query.created = created;
+        router.get(route('dashboard'), query, { preserveState: true, preserveScroll: true, replace: true });
+    };
+    const filtersActive = canvasTypeFilter !== 'all' || createdFilter !== 'any';
     const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
     const [projectToDelete, setProjectToDelete] = useState<any | null>(null);
 
@@ -108,16 +179,24 @@ export default function Dashboard() {
         .filter((p) => p.archivedAt !== null)
         .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
-    // Smart auto-refresh polling for pending thumbnails
+    // Refresh while new canvases wait for their preview: only canvases created in the last 10 minutes,
+    // every 4 s, at most 45 times per page view (about 3 minutes). Old canvases without a preview
+    // (renderer down, site blocks screenshots) no longer keep the dashboard polling forever.
+    const thumbnailPolls = useRef(0);
     useEffect(() => {
-        const hasPendingThumbnails = allCanvases.some((canvas) => !canvas.thumbnailUrl);
-        if (!hasPendingThumbnails) return;
+        const recentlyCreated = (canvas: { createdAt?: string | null }) =>
+            Boolean(canvas.createdAt) && Date.now() - new Date(canvas.createdAt as string).getTime() < 10 * 60_000;
+        const waiting = allCanvases.some(
+            (canvas) => !canvas.thumbnailUrl && !(canvas as { previewFailed?: boolean }).previewFailed && recentlyCreated(canvas),
+        );
+        if (!waiting || thumbnailPolls.current >= 45) return;
 
-        const interval = setInterval(() => {
+        const timer = setTimeout(() => {
+            thumbnailPolls.current += 1;
             router.reload({ only: ['projects', 'unassignedCanvases'] });
-        }, 2000);
+        }, 4000);
 
-        return () => clearInterval(interval);
+        return () => clearTimeout(timer);
     }, [allCanvases]);
 
     // Inertia navigation loading state
@@ -145,57 +224,141 @@ export default function Dashboard() {
                 {/* Page header */}
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <h1 className="text-grey text-base font-medium tracking-tight">{canvasFilter === 'archived' ? 'Archive' : 'Home'}</h1>
-                    <div className="flex items-center gap-4">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <button
-                                    type="button"
-                                    id="new-canvas-btn"
-                                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2563ff] px-4 py-2.5 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2 sm:w-auto"
-                                >
-                                    <Plus className="size-4" strokeWidth={2.5} />
-                                    New canvas
-                                </button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-[180px] p-2" sideOffset={8}>
-                                <DropdownMenuItem
-                                    onClick={() => setIsNewCanvasOpen(true)}
-                                    className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
-                                >
-                                    <Globe className="size-4 text-[#8c8782]" />
-                                    Website
-                                </DropdownMenuItem>
-                                <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
-                                    <ImageIcon className="size-4 text-[#8c8782]" />
-                                    PDF / Images
-                                </DropdownMenuItem>
-                                <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
-                                    <Mail className="size-4 text-[#8c8782]" />
-                                    Email
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    disabled
-                                    className="flex items-center justify-between gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <Video className="size-4 text-[#8c8782]" />
-                                        Videos
-                                    </div>
-                                    <span className="rounded-full bg-[#f93c65] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white uppercase">
-                                        New
-                                    </span>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
+                    {/* Archive has no New canvas button, like Pastel. */}
+                    {!isArchiveView && (
+                        <div className="flex items-center gap-4">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <button
+                                        type="button"
+                                        id="new-canvas-btn"
+                                        className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F766E] px-4 py-2.5 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 sm:w-auto"
+                                    >
+                                        <Plus className="size-4" strokeWidth={2.5} />
+                                        New canvas
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-[180px] p-2" sideOffset={8}>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setNewCanvasKind('website');
+                                            setIsNewCanvasOpen(true);
+                                        }}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
+                                        <Globe className="size-4 text-[#6f6964]" />
+                                        Website
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setNewCanvasKind('file');
+                                            setIsNewCanvasOpen(true);
+                                        }}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
+                                        <ImageIcon className="size-4 text-[#6f6964]" />
+                                        PDF / Images
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setNewCanvasKind('file');
+                                            setIsNewCanvasOpen(true);
+                                        }}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
+                                        <Mail className="size-4 text-[#6f6964]" />
+                                        Email (.eml)
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    )}
                 </div>
+
+                {/* Filters: canvas type and creation date (server-side, kept in the URL). Archive has none, like Pastel. */}
+                {(!isArchiveView || selectedIds.length > 0 || bulkMessage) && (
+                    <div className="mt-6 flex flex-wrap items-center gap-2" data-testid="dashboard-filters">
+                        {!isArchiveView && (
+                            <>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button
+                                            type="button"
+                                            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${canvasTypeFilter !== 'all' ? 'border-[#0F766E] bg-teal-50 text-teal-800' : 'border-gray-200 text-[#4b4642] hover:bg-gray-100'}`}
+                                        >
+                                            <Shapes className="size-3.5" />
+                                            {TYPE_LABELS[canvasTypeFilter] ?? 'All types'}
+                                            <ChevronDown className="size-3.5 opacity-60" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start" className="w-[180px] p-1">
+                                        <DropdownMenuRadioGroup
+                                            value={canvasTypeFilter}
+                                            onValueChange={(value) => applyFilters({ canvas_type: value })}
+                                        >
+                                            {Object.entries(TYPE_LABELS).map(([value, label]) => (
+                                                <DropdownMenuRadioItem key={value} value={value} className="cursor-pointer text-[14px]">
+                                                    {label}
+                                                </DropdownMenuRadioItem>
+                                            ))}
+                                        </DropdownMenuRadioGroup>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <button
+                                            type="button"
+                                            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] ${createdFilter !== 'any' ? 'border-[#0F766E] bg-teal-50 text-teal-800' : 'border-gray-200 text-[#4b4642] hover:bg-gray-100'}`}
+                                        >
+                                            <CalendarDays className="size-3.5" />
+                                            {CREATED_LABELS[createdFilter] ?? 'Created any time'}
+                                            <ChevronDown className="size-3.5 opacity-60" />
+                                        </button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="start" className="w-[200px] p-1">
+                                        <DropdownMenuRadioGroup value={createdFilter} onValueChange={(value) => applyFilters({ created: value })}>
+                                            {Object.entries(CREATED_LABELS).map(([value, label]) => (
+                                                <DropdownMenuRadioItem key={value} value={value} className="cursor-pointer text-[14px]">
+                                                    {label}
+                                                </DropdownMenuRadioItem>
+                                            ))}
+                                        </DropdownMenuRadioGroup>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                                {filtersActive && (
+                                    <button
+                                        type="button"
+                                        onClick={() => applyFilters({ canvas_type: 'all', created: 'any' })}
+                                        className="h-8 rounded-md px-2 text-[13px] font-medium text-[#6f6964] hover:bg-gray-100 hover:text-[#111]"
+                                    >
+                                        Clear filters
+                                    </button>
+                                )}
+                            </>
+                        )}
+                        {selectedIds.length > 0 && (
+                            <button
+                                type="button"
+                                onClick={() => setSelectedIds(selectableIds)}
+                                className="ml-auto h-8 rounded-md px-2 text-[13px] font-medium text-[#0F766E] hover:bg-teal-50"
+                            >
+                                Select all ({selectableIds.length})
+                            </button>
+                        )}
+                        {bulkMessage && (
+                            <p role="status" className="w-full text-[13px] text-emerald-700" data-testid="bulk-message">
+                                {bulkMessage}
+                            </p>
+                        )}
+                    </div>
+                )}
 
                 {/* Archived Projects Section (Only visible in Archive view and when there are archived projects) */}
                 {canvasFilter === 'archived' && archivedProjects.length > 0 && (
                     <section className="mt-12" aria-label="Archived Projects">
                         <button
                             onClick={() => setIsProjectsExpanded(!isProjectsExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                             aria-expanded={isProjectsExpanded}
                         >
                             <ChevronDown
@@ -215,7 +378,7 @@ export default function Dashboard() {
                                                     <DropdownMenuTrigger asChild>
                                                         <button
                                                             type="button"
-                                                            className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-1 data-[state=open]:flex"
+                                                            className="hidden h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors outline-none group-hover:flex hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-1 data-[state=open]:flex"
                                                         >
                                                             <MoreHorizontal className="size-4" />
                                                             <span className="sr-only">More options</span>
@@ -253,7 +416,7 @@ export default function Dashboard() {
                                         >
                                             <Folder className="mr-2.5 size-4 text-gray-500" strokeWidth={2} />
                                             <span className="truncate text-[14px] font-medium text-[#111]">{project.name}</span>
-                                            <span className="ml-1 flex-shrink-0 text-[14px] text-[#8c8782]">({project.canvasCount || 0})</span>
+                                            <span className="ml-1 flex-shrink-0 text-[14px] text-[#6f6964]">({project.canvasCount || 0})</span>
                                             <div className="ml-1.5 inline-flex h-4 min-w-[18px] shrink-0 items-center justify-center rounded-full bg-gray-100 px-1.5 text-xs font-bold text-gray-500">
                                                 Archived
                                             </div>
@@ -270,7 +433,7 @@ export default function Dashboard() {
                     <section className="mt-12" aria-label="Canvases">
                         <button
                             onClick={() => setIsUnassignedCanvasesExpanded(!isUnassignedCanvasesExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                             aria-expanded={isUnassignedCanvasesExpanded}
                         >
                             <ChevronDown
@@ -300,19 +463,22 @@ export default function Dashboard() {
                                                     projectColor: undefined,
                                                     source_url: canvas.normalizedUrl,
                                                     thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                                    domain: new URL(canvas.normalizedUrl).hostname,
-                                                    commentsCount: 0,
+                                                    domain: canvasDomain(canvas),
+                                                    commentsCount: canvas.commentsCount ?? 0,
                                                     createdAt: canvas.createdAt ?? '',
                                                 };
                                                 return (
                                                     <CanvasCard
                                                         key={canvas.id}
                                                         canvas={augmentedCanvas as any}
-                                                        onOpen={(c) => router.visit(route('canvases.review', c.id))}
+                                                        onOpen={(c) => window.open(route('canvases.review', c.id), '_blank')}
                                                         onMove={(c) => setSelectedCanvasForMove(c)}
                                                         onArchive={(c) => router.post(route('canvases.archive', c.id))}
                                                         onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
                                                         onDelete={(c) => router.delete(route('canvases.destroy', c.id))}
+                                                        selected={selectedIds.includes(canvas.id)}
+                                                        selectionActive={selectedIds.length > 0}
+                                                        onSelectChange={(c, value) => toggleSelected(c.id, value)}
                                                     />
                                                 );
                                             })}
@@ -325,18 +491,18 @@ export default function Dashboard() {
                 )}
 
                 {/* Canvas section (Projects) */}
-                {canvasFilter !== 'archived' && displayProjects.filter((p) => p.canvases.length > 0).length > 0 && (
+                {displayProjects.filter((p) => p.canvases.length > 0).length > 0 && (
                     <section className="mt-12" aria-label="Recent projects">
                         <button
                             onClick={() => setIsCanvasesExpanded(!isCanvasesExpanded)}
-                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]"
+                            className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
                             aria-expanded={isCanvasesExpanded}
                         >
                             <ChevronDown
                                 className="size-3.5 transition-transform group-hover:text-[#111]"
                                 style={{ transform: isCanvasesExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                             />
-                            RECENT PROJECTS
+                            {canvasFilter === 'archived' ? 'ARCHIVED IN PROJECTS' : 'RECENT PROJECTS'}
                         </button>
 
                         {isCanvasesExpanded && (
@@ -349,9 +515,9 @@ export default function Dashboard() {
                                                 href={route('projects.show', project.id)}
                                                 className="mb-4 flex w-fit items-center gap-2 text-sm font-medium text-black hover:underline"
                                             >
-                                                <Folder className="size-4 text-[#8c8782]" strokeWidth={2} />
+                                                <Folder className="size-4 text-[#6f6964]" strokeWidth={2} />
                                                 {project.name}{' '}
-                                                <span className="font-normal text-[#8c8782] no-underline hover:no-underline">
+                                                <span className="font-normal text-[#6f6964] no-underline hover:no-underline">
                                                     ({project.canvases.length} {project.canvases.length === 1 ? 'canvas' : 'canvases'})
                                                 </span>
                                             </Link>
@@ -370,19 +536,22 @@ export default function Dashboard() {
                                                         projectColor: project.color,
                                                         source_url: canvas.normalizedUrl,
                                                         thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                                        domain: new URL(canvas.normalizedUrl).hostname,
-                                                        commentsCount: 0,
+                                                        domain: canvasDomain(canvas),
+                                                        commentsCount: canvas.commentsCount ?? 0,
                                                         createdAt: canvas.createdAt ?? '',
                                                     };
                                                     return (
                                                         <CanvasCard
                                                             key={canvas.id}
                                                             canvas={augmentedCanvas as any}
-                                                            onOpen={(c) => router.visit(route('canvases.review', c.id))}
+                                                            onOpen={(c) => window.open(route('canvases.review', c.id), '_blank')}
                                                             onMove={(c) => setSelectedCanvasForMove(c)}
                                                             onArchive={(c) => router.post(route('canvases.archive', c.id))}
                                                             onUnarchive={(c) => router.post(route('canvases.restore', c.id))}
                                                             onDelete={(c) => router.delete(route('canvases.destroy', c.id))}
+                                                            selected={selectedIds.includes(canvas.id)}
+                                                            selectionActive={selectedIds.length > 0}
+                                                            onSelectChange={(c, value) => toggleSelected(c.id, value)}
                                                         />
                                                     );
                                                 })}
@@ -397,16 +566,27 @@ export default function Dashboard() {
                 {/* Empty State if absolutely no canvases */}
                 {allCanvases.length === 0 && (
                     <section className="mt-12" aria-label="Canvases">
-                        <button className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#8c8782] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff]">
+                        <button className="group flex items-center gap-2 rounded text-[12px] font-bold tracking-[0.08em] text-[#6f6964] uppercase transition-colors hover:text-[#111] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]">
                             <ChevronDown className="size-3.5 transition-transform group-hover:text-[#111]" style={{ transform: 'rotate(0deg)' }} />
                             CANVASES (0)
                         </button>
-                        <EmptyState
-                            icon={Globe}
-                            title="No canvases yet"
-                            description="Create a website canvas from any safe public URL to start gathering feedback."
-                            action={{ label: 'New canvas', onClick: () => setIsNewCanvasOpen(true), icon: Plus }}
-                        />
+                        {filtersActive ? (
+                            <EmptyState
+                                icon={Shapes}
+                                title="No canvases match these filters"
+                                description="Try another type or date range."
+                                action={{ label: 'Clear filters', onClick: () => applyFilters({ canvas_type: 'all', created: 'any' }) }}
+                            />
+                        ) : isArchiveView ? (
+                            <EmptyState icon={Archive} title="Nothing archived" description="Canvases and projects you archive appear here." />
+                        ) : (
+                            <EmptyState
+                                icon={Globe}
+                                title="No canvases yet"
+                                description="Create a website canvas from any safe public URL to start gathering feedback."
+                                action={{ label: 'New canvas', onClick: () => setIsNewCanvasOpen(true), icon: Plus }}
+                            />
+                        )}
                     </section>
                 )}
             </div>
@@ -414,7 +594,7 @@ export default function Dashboard() {
             {/* Floating Support Button */}
             <button
                 type="button"
-                className="fixed right-6 bottom-6 flex size-12 items-center justify-center rounded-full bg-[#111] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:ring-offset-2"
+                className="fixed right-6 bottom-6 flex size-12 items-center justify-center rounded-full bg-[#111] text-white shadow-lg transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2"
                 aria-label="Support & Help"
                 title="Help"
             >
@@ -422,7 +602,25 @@ export default function Dashboard() {
             </button>
 
             {/* New Canvas Modal */}
-            <NewCanvasDialog open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projects={projects} />
+            <NewCanvasDialog open={isNewCanvasOpen} initialKind={newCanvasKind} onClose={() => setIsNewCanvasOpen(false)} projects={projects} />
+
+            {currentWorkspace && (
+                <CanvasBulkBar
+                    workspaceId={currentWorkspace.id}
+                    selectedIds={selectedIds}
+                    archivedView={canvasFilter === 'archived'}
+                    onMove={() => setIsBulkMoveOpen(true)}
+                    onClear={() => setSelectedIds([])}
+                    onDone={finishBulk}
+                />
+            )}
+            <MoveCanvasDialog
+                open={isBulkMoveOpen}
+                canvas={null}
+                canvasIds={isBulkMoveOpen ? selectedIds : []}
+                onClose={() => setIsBulkMoveOpen(false)}
+                onBulkDone={finishBulk}
+            />
 
             {/* Move Canvas Modal */}
             <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />

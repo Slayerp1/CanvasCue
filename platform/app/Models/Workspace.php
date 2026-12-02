@@ -103,6 +103,12 @@ class Workspace extends Model
         return $this->hasMany(Activity::class);
     }
 
+    /** @return HasMany<ProductAnalyticsEvent, Workspace> */
+    public function productAnalyticsEvents(): HasMany
+    {
+        return $this->hasMany(ProductAnalyticsEvent::class);
+    }
+
     public function hasMember(User $user): bool
     {
         return $this->members()
@@ -115,5 +121,16 @@ class Workspace extends Model
         return $this->members()
             ->where('user_id', $user->id)
             ->value('role');
+    }
+
+    /** Whether clients and guests may download original image/PDF canvas files (Settings → Account). */
+    public function guestAssetDownloadsEnabled(): bool
+    {
+        return filter_var(data_get($this->settings, 'asset_downloads_enabled', true), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    public function webhooks(): HasMany
+    {
+        return $this->hasMany(Webhook::class);
     }
 }

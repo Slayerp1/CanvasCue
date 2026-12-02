@@ -83,7 +83,7 @@
     --card-foreground: hsl(0, 0%, 3.9%);
     --popover: hsl(0, 0%, 100%);
     --popover-foreground: hsl(0, 0%, 3.9%);
-    --primary: hsl(221, 83%, 53%);
+    --primary: hsl(175, 77%, 26%);
     --primary-foreground: hsl(0, 0%, 100%);
     --secondary: hsl(0, 0%, 96.1%);
     --secondary-foreground: hsl(0, 0%, 9%);
@@ -95,7 +95,7 @@
     --destructive-foreground: hsl(0, 0%, 98%);
     --border: hsl(0, 0%, 92.8%);
     --input: hsl(0, 0%, 89.8%);
-    --ring: hsl(221, 83%, 53%);
+    --ring: hsl(175, 84%, 32%);
     --chart-1: hsl(12, 76%, 61%);
     --chart-2: hsl(173, 58%, 39%);
     --chart-3: hsl(197, 37%, 24%);
@@ -104,12 +104,12 @@
     --radius: 0.5rem;
     --sidebar-background: hsl(0, 0%, 98%);
     --sidebar-foreground: hsl(240, 5.3%, 30%);
-    --sidebar-primary: hsl(221, 83%, 53%);
+    --sidebar-primary: hsl(175, 77%, 26%);
     --sidebar-primary-foreground: hsl(0, 0%, 100%);
     --sidebar-accent: hsl(0, 0%, 94%);
     --sidebar-accent-foreground: hsl(0, 0%, 30%);
     --sidebar-border: hsl(0, 0%, 91%);
-    --sidebar-ring: hsl(217.2, 91.2%, 59.8%);
+    --sidebar-ring: hsl(175, 84%, 32%);
 }
 
 .dark {
@@ -144,7 +144,7 @@
     --sidebar-accent: hsl(0, 0%, 15.9%);
     --sidebar-accent-foreground: hsl(240, 4.8%, 95.9%);
     --sidebar-border: hsl(0, 0%, 15.9%);
-    --sidebar-ring: hsl(217.2, 91.2%, 59.8%);
+    --sidebar-ring: hsl(175, 84%, 32%);
 }
 
 @layer base {
@@ -162,6 +162,18 @@
     [type='submit'],
     a {
         cursor: pointer;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
     }
 }
 
@@ -202,18 +214,18 @@
         line-height: 20px;
         border-radius: 0.5rem;
         color: #ffffff;
-        background-color: #4f77ff;
+        background-color: #0f766e;
         cursor: pointer;
         border: none;
         outline: none;
     }
 
     .btn-primary:hover {
-        background-color: #3d63e8;
+        background-color: #115e59;
     }
 
     .btn-primary:focus-visible {
-        outline: 2px solid #4f77ff;
+        outline: 2px solid #0f766e;
         outline-offset: 2px;
     }
 

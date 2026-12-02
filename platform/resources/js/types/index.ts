@@ -88,6 +88,8 @@ export interface Canvas {
     id: string;
     title: string;
     normalizedUrl: string;
+    canvasType?: string;
+    extensionOnly?: boolean;
     status: string;
     archivedAt: string | null;
     createdAt: string | null;
@@ -107,7 +109,7 @@ export interface Activity {
     createdAt: string | null;
     actor: {
         name: string;
-        email: string;
+        email: string | null;
     } | null;
     context?: {
         canvas_title?: string;
@@ -138,6 +140,12 @@ export interface CanvasInProject extends Canvas {
 export interface ProjectDetail {
     id: string;
     name: string;
+    /** Parent projects (outermost first) for breadcrumbs. */
+    ancestors?: Array<{ id: string; name: string }>;
+    /** Active sub-projects the viewer can see. */
+    children?: Array<{ id: string; name: string; canvasCount: number }>;
+    canCreateSubproject?: boolean;
+    workspaceId?: string;
     description: string | null;
     color: string | null;
     visibility: string;
@@ -164,7 +172,7 @@ export interface CanvasDetail {
     project: {
         id: string;
         name: string;
-    };
+    } | null;
     workspace: {
         id: string;
         name: string;
@@ -172,16 +180,60 @@ export interface CanvasDetail {
     renderJobs: RenderJob[];
 }
 
+export interface CanvasAssetSource {
+    kind: 'image' | 'pdf' | 'email';
+    url: string;
+    name: string | null;
+    width: number | null;
+    height: number | null;
+    hasThumbnail?: boolean;
+    /** Present when this viewer may download the original file. */
+    downloadUrl?: string | null;
+    /** Image canvases: every image of the shown version, in order (ADR-009). */
+    images?: CanvasImageSource[];
+    /** Email canvases (ADR-010): header details; recipients are never included. */
+    email?: CanvasEmailDetails | null;
+}
+
+export interface CanvasEmailDetails {
+    subject: string;
+    fromName: string | null;
+    fromAddress: string | null;
+    date: string | null;
+    /** Remote images left out for privacy. */
+    blockedImages: number;
+    /** The email had no HTML part and is shown as plain text. */
+    plainText: boolean;
+    /** Layout width the message is rendered at; pins are relative to it. */
+    width: number;
+}
+
+export interface CanvasImageSource {
+    id: string;
+    name: string | null;
+    /** Comment anchor key (`anchor.route.path`) for pins on this image. */
+    path: string;
+    url: string;
+    downloadUrl?: string | null;
+    width: number | null;
+    height: number | null;
+}
+
 export interface CanvasReview {
     id: string;
     title: string;
+    type?: string;
+    /** Website canvas for a private/intranet site: reviewed only with the browser extension. */
+    extensionOnly?: boolean;
+    /** Image/PDF canvases: the uploaded file to review instead of a website. */
+    asset?: CanvasAssetSource | null;
     status: string;
     sourceUrl: string;
     normalizedUrl: string;
     project: {
         id: string;
         name: string;
-    };
+    } | null;
     workspace: {
         id: string;
         name: string;
@@ -189,12 +241,18 @@ export interface CanvasReview {
     versions: Array<{
         id: string;
         versionNumber: number;
+        name?: string | null;
         status: string;
         createdAt: string;
+        /** Comment threads on this version (members only; used to confirm deletes). */
+        threadCount?: number;
     }>;
     currentVersion: {
         id: string;
         versionNumber: number;
+        name?: string | null;
+        /** False for older versions: replies only, no new threads. */
+        isLatest?: boolean;
     };
     review: {
         mode: 'browse' | 'comment';
@@ -216,6 +274,10 @@ export interface CanvasReview {
                 state: 'not_available' | 'available';
                 canAttempt: boolean;
                 src: string | null;
+                /** Separate-origin proxy (ADR-007): exact origin for postMessage checks. */
+                origin?: string | null;
+                /** True when the separate-origin proxy serves both Browse and Comment mode. */
+                preferred?: boolean;
                 reason: string;
                 safeMessage: string;
                 sandbox: string[];
@@ -235,18 +297,50 @@ export interface CanvasReview {
         assignees: ReviewAssignee[];
         availableLabels: Array<{ id: string; name: string; color: string | null }>;
         mentionSuggestions: ReviewMentionSuggestion[];
+        decisions: Array<{
+            id: string;
+            outcome: 'approved' | 'changes_requested';
+            note: string | null;
+            actorName: string;
+            actorType: 'member' | 'guest';
+            createdAt: string;
+        }>;
         capabilities: {
             refreshFixtureIframe: boolean;
             refreshPublicIframe: boolean;
+            /** Viewer can manage the canvas (Next steps, settings). */
+            manage?: boolean;
+        };
+        /** Present on guest review pages only. */
+        guest?: {
+            name: string | null;
+            /** The guest has not given a name yet; ask before their first comment. */
+            needsName: boolean;
+            canComment: boolean;
+            /** Public-project visitor without a guest link: can read, not take part. */
+            viewOnly?: boolean;
         };
         viewportPresets: ViewportPreset[];
     };
 }
 
+export type ReviewVisibility = 'public' | 'team';
+
 export interface ReviewThread {
     id: string;
+    /** Permanent per-canvas comment number (creation order); stable across sorting and filtering. */
+    number?: number | null;
+    updatedAt?: string | null;
+    hasScreenshot?: boolean;
+    screenshotVersion?: string | null;
+    replyCount: number;
+    /** True when someone else commented after the viewer last opened this thread (members only). */
+    unread?: boolean;
+    /** Public ids of users @mentioned in this thread (members only; empty for guests). */
+    mentionedUserIds?: string[];
     title: string | null;
     status: ReviewThreadStatus;
+    visibility: ReviewVisibility;
     priority: ReviewThreadPriority;
     labels: string[];
     createdAt: string | null;
@@ -285,6 +379,21 @@ export interface ReviewMentionSuggestion {
     token: string;
 }
 
+export interface ReviewCommentAttachment {
+    id: string;
+    name: string;
+    size: number;
+    mime: string | null;
+    isImage: boolean;
+}
+
+export interface ReviewCommentReaction {
+    emoji: string;
+    count: number;
+    /** True when the current viewer reacted with this emoji. */
+    reacted: boolean;
+}
+
 export interface ReviewThreadComment {
     id: string;
     body: string;
@@ -294,6 +403,11 @@ export interface ReviewThreadComment {
     deletedAt: string | null;
     isDeleted: boolean;
     kind: string | null;
+    /** "Suggest text changes": original page text and the proposed replacement. */
+    suggestion?: { original: string; suggested: string } | null;
+    visibility: ReviewVisibility;
+    reactions?: ReviewCommentReaction[];
+    attachments?: ReviewCommentAttachment[];
     canUpdate: boolean;
     canDelete: boolean;
 }
@@ -314,6 +428,16 @@ export interface ReviewTargetBridgeState {
     message: string;
 }
 
+/** Element anchor reported by the target bridge when a reviewer clicks in Comment mode. */
+export interface ReviewAnchorSelection {
+    selector: string;
+    offset: { x: number; y: number } | null;
+    document: { x: number; y: number } | null;
+    text: string | null;
+    /** Full text of a plain text element, for "Suggest text changes" (bridge only). */
+    editableText?: string | null;
+}
+
 export interface ReviewDraftAnchor {
     normalized: {
         x: number;
@@ -322,6 +446,8 @@ export interface ReviewDraftAnchor {
     viewport: {
         width: number;
         height: number;
+        /** Preview mode the comment was left in (newer comments only). */
+        mode?: 'desktop' | 'tablet' | 'mobile';
     };
     route: {
         path: string | null;
@@ -331,16 +457,13 @@ export interface ReviewDraftAnchor {
         x: number;
         y: number;
     } | null;
-    selection?: {
-        rect: {
-            x: number;
-            y: number;
-            width: number;
-            height: number;
-        };
-        text: string | null;
-        selector: string;
-    };
+    selection?: ReviewAnchorSelection;
+    /** Element anchor (selector + click offset within the element); null for older comments. */
+    element?: { selector: string; offset: { x: number; y: number } } | null;
+    /** Absolute document point of the click. */
+    document?: { x: number; y: number } | null;
+    /** Reviewer's browser context when the comment was left. */
+    client?: { browser: string | null; os: string | null; device: 'desktop' | 'tablet' | 'mobile' | null } | null;
 }
 
 export interface ViewportPreset {

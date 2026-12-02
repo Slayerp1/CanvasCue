@@ -136,7 +136,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                                                 <Button
                                                     type="submit"
                                                     disabled={workspaceForm.processing}
-                                                    className="bg-[#2563ff] text-white hover:bg-[#164ff0]"
+                                                    className="bg-[#0F766E] text-white hover:bg-[#164ff0]"
                                                 >
                                                     {workspaceForm.processing ? 'Creating…' : 'Create workspace'}
                                                 </Button>
@@ -152,7 +152,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                                         key={ws.id}
                                         className={`flex items-center justify-between rounded-xl border p-4 transition-all ${
                                             currentWorkspace?.id === ws.id
-                                                ? 'border-[#2563ff]/30 bg-[#2563ff]/[0.02] shadow-sm'
+                                                ? 'border-[#0F766E]/30 bg-[#0F766E]/[0.02] shadow-sm'
                                                 : 'border-gray-200 bg-white hover:border-gray-300 hover:shadow-sm'
                                         }`}
                                     >
@@ -160,7 +160,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                                             <div
                                                 className={`flex size-9 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold select-none ${
                                                     currentWorkspace?.id === ws.id
-                                                        ? 'border-[#2563ff]/20 bg-[#2563ff]/10 text-[#2563ff]'
+                                                        ? 'border-[#0F766E]/20 bg-[#0F766E]/10 text-[#0F766E]'
                                                         : 'border-gray-200 bg-gray-50 text-gray-700'
                                                 }`}
                                             >
@@ -170,7 +170,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-[14px] leading-tight font-semibold text-gray-900">{ws.name}</span>
                                                     {currentWorkspace?.id === ws.id && (
-                                                        <span className="rounded-full bg-[#2563ff]/10 px-2 py-0.5 text-[10px] font-semibold text-[#2563ff]">
+                                                        <span className="rounded-full bg-[#0F766E]/10 px-2 py-0.5 text-[10px] font-semibold text-[#0F766E]">
                                                             Active
                                                         </span>
                                                     )}
@@ -186,7 +186,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                                                             <DropdownMenuTrigger asChild>
                                                                 <button
                                                                     type="button"
-                                                                    className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100/80 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-[#2563ff] focus-visible:outline-none"
+                                                                    className="flex size-8 cursor-pointer items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-gray-100/80 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                                                                     aria-label="Workspace options"
                                                                 >
                                                                     <MoreHorizontal className="size-4.5" />
@@ -278,7 +278,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
                                     <Button
                                         type="submit"
                                         disabled={renameForm.processing}
-                                        className="h-9 bg-[#2563ff] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
+                                        className="h-9 bg-[#0F766E] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
                                     >
                                         {renameForm.processing ? 'Saving…' : 'Save changes'}
                                     </Button>

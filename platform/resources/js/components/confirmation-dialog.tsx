@@ -59,7 +59,7 @@ export function ConfirmationDialog({
                         type="button"
                         onClick={handleCancel}
                         disabled={loading}
-                        className="h-9 rounded-md border border-gray-200 bg-white px-4 text-[13px] font-medium text-[#111] transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50"
+                        className="h-9 rounded-md border border-gray-200 bg-white px-4 text-[13px] font-medium text-[#111] transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50"
                     >
                         {cancelLabel}
                     </button>

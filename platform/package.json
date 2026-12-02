@@ -10,9 +10,12 @@
         "lint": "eslint . --fix",
         "test:e2e": "playwright test",
         "test:e2e:workspaces": "playwright test tests/e2e/workspace-flow.spec.ts",
-        "test:e2e:review-fixtures": "playwright test tests/e2e/review-fixtures.spec.ts"
+        "test:e2e:review-fixtures": "playwright test tests/e2e/review-fixtures.spec.ts",
+        "test:e2e:realtime": "VITE_REVERB_APP_KEY=canvascue-e2e-key VITE_REVERB_HOST=127.0.0.1 VITE_REVERB_PORT=8080 VITE_REVERB_SCHEME=http vite build && CANVASCUE_RUN_REALTIME_E2E=1 BROADCAST_CONNECTION=reverb REVERB_APP_ID=canvascue-e2e REVERB_APP_KEY=canvascue-e2e-key REVERB_APP_SECRET=canvascue-e2e-secret REVERB_HOST=127.0.0.1 REVERB_PORT=8080 REVERB_SCHEME=http playwright test tests/e2e/realtime-collaboration.spec.ts",
+        "test:e2e:a11y": "vite build && CANVASCUE_RUN_ACCESSIBILITY_E2E=1 playwright test tests/e2e/accessibility.spec.ts"
     },
     "devDependencies": {
+        "@axe-core/playwright": "^4.12.1",
         "@eslint/js": "^9.19.0",
         "@playwright/test": "^1.61.1",
         "eslint": "^9.17.0",
@@ -54,6 +57,7 @@
         "laravel-echo": "^2.4.0",
         "laravel-vite-plugin": "^1.0",
         "lucide-react": "^0.475.0",
+        "pdfjs-dist": "4.10.38",
         "pusher-js": "^8.5.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",

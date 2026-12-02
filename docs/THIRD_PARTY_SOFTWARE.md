@@ -1,7 +1,7 @@
 # CanvasCue Third-Party Software Manifest
 
 **Status:** Active manifest
-**Last updated:** 2026-07-18
+**Last updated:** 2026-11-19
 
 This file records third-party software and source-code reuse decisions for CanvasCue. It is required before copying any non-generated external code into this repository.
 
@@ -27,6 +27,7 @@ This file records third-party software and source-code reuse decisions for Canva
 | Lucide React | npm package `lucide-react` | ISC | Icons |
 | Pest | Composer package `pestphp/pest` | MIT | PHP tests |
 | Playwright | Planned npm package `playwright` | Apache 2.0 | Renderer and browser tests |
+| PDF.js | npm package `pdfjs-dist`, pinned exactly to 4.10.38 (Mozilla) | Apache 2.0 | Renders PDF canvases in the review page. Loaded only on PDF canvases (separate chunk); worker served from the app's own build; `isEvalSupported: false`, `enableXfa: false`. Unmodified; its license and notices ship inside the package. Approved by the user on 2026-11-19. |
 
 ## Optional Reference: MarkLayer
 

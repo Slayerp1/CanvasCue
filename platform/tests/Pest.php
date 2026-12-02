@@ -123,6 +123,46 @@ function createCommentableCanvas(string $role = WorkspaceMember::ROLE_OWNER, ?Us
     return [$workspace, $project, $canvas, $user, $owner];
 }
 
+/**
+ * A canvas in a project, plus a user with the given workspace role (the owner by default).
+ * Shared here so every test file can use it, also when tests run in parallel.
+ */
+function createVisibleCanvas(string $role = WorkspaceMember::ROLE_OWNER): array
+{
+    $owner = User::factory()->create();
+    $user = $role === WorkspaceMember::ROLE_OWNER ? $owner : User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
+
+    $workspace->members()->create([
+        'user_id' => $owner->id,
+        'role' => WorkspaceMember::ROLE_OWNER,
+        'joined_at' => now(),
+    ]);
+
+    if ($user->isNot($owner)) {
+        $workspace->members()->create([
+            'user_id' => $user->id,
+            'role' => $role,
+            'joined_at' => now(),
+        ]);
+    }
+
+    $project = Project::factory()->create([
+        'workspace_id' => $workspace->id,
+        'created_by_user_id' => $owner->id,
+        'name' => 'Website Redesign',
+    ]);
+    $canvas = Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $project->id,
+        'created_by_user_id' => $owner->id,
+        'title' => 'Homepage Review',
+        'normalized_url' => 'https://example.com/',
+    ]);
+
+    return [$workspace, $project, $canvas, $user, $owner];
+}
+
 function createOutsider(): User
 {
     $user = User::factory()->create();

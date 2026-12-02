@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "CanvasCue",
+  "version": "0.1.0",
+  "description": "Leave CanvasCue feedback on pages you open in your own browser, including pages behind a login.",
+  "minimum_chrome_version": "121",
+  "action": {
+    "default_title": "CanvasCue",
+    "default_popup": "src/popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/background.js"
+    ]
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "browser-extension@canvascue.app",
+      "strict_min_version": "128.0"
+    }
+  }
+}

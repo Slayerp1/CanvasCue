@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>CanvasCue</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <strong>CanvasCue</strong>
+      <span id="who" class="muted"></span>
+    </header>
+
+    <section id="connect" hidden>
+      <p class="muted">Create a connection code in CanvasCue under <em>Browser extension</em>, then paste it here.</p>
+      <form id="connect-form">
+        <label for="app-url">CanvasCue address</label>
+        <input id="app-url" type="url" placeholder="https://canvascue.example.com" required />
+        <label for="code">Connection code</label>
+        <input id="code" type="password" autocomplete="off" required />
+        <button type="submit">Connect</button>
+      </form>
+    </section>
+
+    <section id="review" hidden>
+      <p id="page" class="muted"></p>
+      <div id="canvas-list" role="radiogroup" aria-label="Canvas"></div>
+      <form id="create-form" hidden>
+        <p class="muted">No canvas for this website yet.</p>
+        <label for="create-title">Canvas name</label>
+        <input id="create-title" type="text" maxlength="160" />
+        <label for="create-workspace">Workspace</label>
+        <select id="create-workspace" required></select>
+        <button id="create" type="submit">Create a canvas for this site</button>
+        <p class="muted small">Sites CanvasCue can't reach (such as intranet pages) are reviewed only with this extension.</p>
+      </form>
+      <p id="extension-only-note" class="muted small" hidden>CanvasCue can't load this site, so it is reviewed only with this extension.</p>
+      <button id="start" type="button" disabled>Comment on this page</button>
+      <button id="disconnect" type="button" class="link">Disconnect</button>
+    </section>
+
+    <p id="message" role="status" aria-live="polite"></p>
+    <script src="popup.js"></script>
+  </body>
+</html>

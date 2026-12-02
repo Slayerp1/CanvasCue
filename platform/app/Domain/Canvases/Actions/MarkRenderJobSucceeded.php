@@ -24,6 +24,11 @@ class MarkRenderJobSucceeded
             'finished_at' => now(),
         ])->save();
 
+        // Comment screenshots are stored and linked server-side at upload; nothing else to apply.
+        if ($renderJob->type !== RenderJob::TYPE_THUMBNAIL) {
+            return $renderJob;
+        }
+
         if ($assetData = Arr::get($result, 'asset')) {
             $asset = Asset::create([
                 'workspace_id' => $renderJob->workspace_id,
@@ -42,7 +47,10 @@ class MarkRenderJobSucceeded
         }
 
         if ($title = Arr::get($result, 'title')) {
-            if (empty($renderJob->canvas->title) || $renderJob->canvas->title === $renderJob->canvas->source_url) {
+            // Replace only a title nobody chose: empty, the URL, or the domain new canvases start with.
+            $canvas = $renderJob->canvas;
+            $defaults = [$canvas->source_url, parse_url((string) $canvas->source_url, PHP_URL_HOST)];
+            if (empty($canvas->title) || in_array($canvas->title, $defaults, true)) {
                 $renderJob->canvas->update(['title' => $this->limitedString($title, 255)]);
             }
         }

@@ -2,6 +2,7 @@ import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
 import { FormEventHandler } from 'react';
 
+import { GoogleSignInButton } from '@/components/google-sign-in-button';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,7 @@ interface RegisterForm {
     password_confirmation: string;
 }
 
-export default function Register({ email = '' }: { email?: string }) {
+export default function Register({ email = '', googleSignIn = false }: { email?: string; googleSignIn?: boolean }) {
     const { data, setData, post, processing, errors, reset } = useForm<RegisterForm>({
         name: '',
         email: email,
@@ -35,6 +36,8 @@ export default function Register({ email = '' }: { email?: string }) {
     return (
         <AuthLayout title="Create an account" description="Enter your details below to create your account">
             <Head title="Register" />
+
+            {googleSignIn && <GoogleSignInButton label="Sign up with Google" />}
             <form className="flex flex-col gap-6" onSubmit={submit}>
                 <div className="grid gap-6">
                     <div className="grid gap-2">

@@ -8,7 +8,6 @@ use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 
 class ProjectCanvasesController extends Controller
 {
@@ -19,23 +18,19 @@ class ProjectCanvasesController extends Controller
         $user = $request->user();
 
         $canvases = $project->canvases()
+            ->visibleTo($user)
             ->withCount(['versions', 'commentThreads'])
-            ->with('thumbnailAsset')
+            ->with(['thumbnailAsset', 'latestThumbnailJob'])
             ->latest()
-            ->get([
-                'id', 'public_id', 'project_id', 'title', 'normalized_url', 'status',
-                'archived_at', 'created_at', 'thumbnail_asset_id', 'guest_access_mode',
-                'guest_commenting_enabled', 'feedback_deadline_at',
-            ])
+            ->get()
             ->map(fn (Canvas $canvas) => [
                 'id' => $canvas->public_id,
                 'title' => $canvas->title,
                 'normalizedUrl' => $canvas->normalized_url,
-                'thumbnailUrl' => $canvas->thumbnailAsset
-                    ? ($canvas->thumbnailAsset->disk === 'public'
-                        ? "/storage/{$canvas->thumbnailAsset->path}"
-                        : Storage::disk($canvas->thumbnailAsset->disk)->url($canvas->thumbnailAsset->path))
-                    : null,
+                'thumbnailUrl' => $canvas->thumbnailUrl(),
+                'previewFailed' => $canvas->previewFailed(),
+                'canvasType' => $canvas->type,
+                'extensionOnly' => $canvas->isExtensionOnly(),
                 'status' => $canvas->status,
                 'versionsCount' => $canvas->versions_count ?? 1,
                 'commentsCount' => $canvas->comment_threads_count ?? 0,
@@ -44,6 +39,7 @@ class ProjectCanvasesController extends Controller
                 'canArchive' => $user ? Gate::forUser($user)->allows('archive', $canvas) : false,
                 'canRestore' => $user ? Gate::forUser($user)->allows('restore', $canvas) : false,
                 'guestAccessMode' => $canvas->guest_access_mode,
+                'isPrivate' => (bool) $canvas->is_private,
                 'guestCommentingEnabled' => $canvas->guest_commenting_enabled,
                 'feedbackDeadlineAt' => $canvas->feedback_deadline_at?->toISOString(),
                 'canUpdate' => $user ? Gate::forUser($user)->allows('update', $canvas) : false,

@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Domain\Auth\GoogleOAuth;
+use App\Domain\Workspaces\Actions\AcceptPendingWorkspaceInvitation;
 use App\Domain\Workspaces\Actions\CreatePersonalWorkspace;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\WorkspaceInvitation;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ class RegisteredUserController extends Controller
     {
         return Inertia::render('auth/register', [
             'email' => $request->query('email', ''),
+            'googleSignIn' => app(GoogleOAuth::class)->enabled() && app(GoogleOAuth::class)->registrationAllowed(),
         ]);
     }
 
@@ -33,7 +35,7 @@ class RegisteredUserController extends Controller
      *
      * @throws ValidationException
      */
-    public function store(Request $request, CreatePersonalWorkspace $createPersonalWorkspace): RedirectResponse
+    public function store(Request $request, CreatePersonalWorkspace $createPersonalWorkspace, AcceptPendingWorkspaceInvitation $acceptPendingInvitation): RedirectResponse
     {
         $request->validate([
             'name' => 'required|string|max:255',
@@ -49,38 +51,7 @@ class RegisteredUserController extends Controller
 
         $createPersonalWorkspace->handle($user);
 
-        // Process pending workspace invitation if it exists
-        if ($pending = $request->session()->get('pending_workspace_invitation')) {
-            $invitation = WorkspaceInvitation::where('public_id', $pending['id'])->first();
-
-            if ($invitation &&
-                $invitation->isPending() &&
-                $invitation->email === $user->email &&
-                hash('sha256', $pending['token']) === $invitation->token_hash
-            ) {
-                // Accept invitation and add to workspace
-                $invitation->update(['accepted_at' => now()]);
-
-                $invitation->workspace->members()->firstOrCreate(
-                    ['user_id' => $user->id],
-                    [
-                        'role' => $invitation->role,
-                        'joined_at' => now(),
-                    ]
-                );
-
-                $invitation->workspace->activities()->create([
-                    'user_id' => $user->id,
-                    'action' => 'workspace_member_joined',
-                    'description' => 'User joined the workspace via invitation after registration.',
-                ]);
-
-                // Set this as the active workspace, overriding the personal one just created
-                $request->session()->put('active_workspace_id', $invitation->workspace_id);
-            }
-
-            $request->session()->forget('pending_workspace_invitation');
-        }
+        $acceptPendingInvitation->handle($request, $user);
 
         event(new Registered($user));
 

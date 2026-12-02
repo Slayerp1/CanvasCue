@@ -1,10 +1,14 @@
 <?php
 
 use App\Models\Canvas;
+use App\Models\CommentThread;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
+use App\Notifications\CommentThreadActivityNotification;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 
 test('guests are redirected to the login page', function () {
@@ -147,4 +151,56 @@ test('dashboard filters active and archived canvases', function () {
             ->where('projects.0.canvases.0.title', 'Archived Canvas')
             ->missing('projects.0.canvases.1')
         );
+});
+
+test('canvas cards show comment, status and the viewer\'s unread counts', function () {
+    [$workspace, , $canvas, , $owner] = createCommentableCanvas();
+    $someoneElse = User::factory()->create();
+    $make = fn (string $status) => CommentThread::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+        'status' => $status,
+    ]);
+    $make('open');
+    $make('open');
+    $thread = $make('resolved');
+    $notify = fn (User $user, string $canvasId) => $user->notifications()->create([
+        'id' => (string) Str::uuid(),
+        'type' => CommentThreadActivityNotification::class,
+        'data' => ['canvas_public_id' => $canvasId, 'thread_public_id' => $thread->public_id],
+    ]);
+    DatabaseNotification::query()->delete(); // start from a known state
+    $notify($owner, $canvas->public_id);
+    $notify($owner, $canvas->public_id);
+    $notify($someoneElse, $canvas->public_id); // someone else's: not counted for the owner
+    $owner->notifications()->first()->markAsRead();
+    $notify($owner, $canvas->public_id);
+
+    $this->actingAs($owner)->get('/dashboard')->assertInertia(function (AssertableInertia $page) use ($canvas) {
+        $card = collect($page->toArray()['props']['projects'])->flatMap(fn ($project) => $project['canvases'])
+            ->merge($page->toArray()['props']['unassignedCanvases'])
+            ->firstWhere('id', $canvas->public_id);
+
+        expect($card['commentsCount'])->toBe(3)
+            ->and($card['statuses'])->toBe(['active' => 2, 'inProgress' => 0, 'inReview' => 0, 'resolved' => 1])
+            ->and($card['unreadCount'])->toBe(2);
+    });
+});
+
+test('archive ignores type and date filters, which it does not show', function () {
+    [, , $canvas, , $owner] = createCommentableCanvas();
+    $canvas->forceFill(['archived_at' => now(), 'created_at' => now()->subYear()])->save();
+
+    $this->actingAs($owner)
+        ->get('/dashboard?canvas_filter=archived&canvas_type=pdf&created=7d')
+        ->assertInertia(function (AssertableInertia $page) use ($canvas) {
+            $props = $page->toArray()['props'];
+            $listed = collect($props['projects'])->flatMap(fn ($project) => $project['canvases'])->merge($props['unassignedCanvases']);
+
+            expect($props['canvasTypeFilter'])->toBe('all')
+                ->and($props['createdFilter'])->toBe('any')
+                ->and($listed->pluck('id'))->toContain($canvas->public_id);
+        });
 });

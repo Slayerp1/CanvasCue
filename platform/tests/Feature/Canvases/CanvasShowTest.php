@@ -1,48 +1,8 @@
 <?php
 
-use App\Models\Canvas;
-use App\Models\Project;
 use App\Models\RenderJob;
-use App\Models\User;
-use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use Inertia\Testing\AssertableInertia;
-
-function createVisibleCanvas(string $role = WorkspaceMember::ROLE_OWNER): array
-{
-    $owner = User::factory()->create();
-    $user = $role === WorkspaceMember::ROLE_OWNER ? $owner : User::factory()->create();
-    $workspace = Workspace::factory()->create(['owner_user_id' => $owner->id]);
-
-    $workspace->members()->create([
-        'user_id' => $owner->id,
-        'role' => WorkspaceMember::ROLE_OWNER,
-        'joined_at' => now(),
-    ]);
-
-    if ($user->isNot($owner)) {
-        $workspace->members()->create([
-            'user_id' => $user->id,
-            'role' => $role,
-            'joined_at' => now(),
-        ]);
-    }
-
-    $project = Project::factory()->create([
-        'workspace_id' => $workspace->id,
-        'created_by_user_id' => $owner->id,
-        'name' => 'Website Redesign',
-    ]);
-    $canvas = Canvas::factory()->create([
-        'workspace_id' => $workspace->id,
-        'project_id' => $project->id,
-        'created_by_user_id' => $owner->id,
-        'title' => 'Homepage Review',
-        'normalized_url' => 'https://example.com/',
-    ]);
-
-    return [$workspace, $project, $canvas, $user, $owner];
-}
 
 test('authorized user can view canvas placeholder page', function () {
     [$workspace, $project, $canvas, $owner] = createVisibleCanvas();

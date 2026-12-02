@@ -1,6 +1,8 @@
 name: ci
 
 on:
+  # Lets the deploy workflow run the same checks before it ships.
+  workflow_call:
   push:
     branches:
       - main

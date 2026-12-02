@@ -1,4 +1,4 @@
-export const avatarColors = ['bg-blue-600', 'bg-cyan-600', 'bg-indigo-600', 'bg-violet-600', 'bg-sky-600'] as const;
+export const avatarColors = ['bg-blue-700', 'bg-cyan-700', 'bg-indigo-700', 'bg-violet-700', 'bg-sky-700'] as const;
 
 export function avatarInitials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);

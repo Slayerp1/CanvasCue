@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Activity\ActivityLabels;
 use App\Models\Activity;
 use App\Models\Canvas;
 use App\Models\Workspace;
@@ -33,19 +34,20 @@ class ActivityController extends Controller
     }
 
     /**
-     * @return array<int, array{id: string, eventType: string, label: string, createdAt: string|null, actor: array{name: string, email: string}|null, context: array<string, string|null>|null, properties: array<string, mixed>}>
+     * @return array<int, array{id: string, eventType: string, label: string, createdAt: string|null, actor: array{name: string, email: string|null}|null, context: array<string, string|null>|null, properties: array<string, mixed>}>
      */
     private function activities(Workspace $workspace): array
     {
         $activities = $workspace->activities()
-            ->with('actor:id,name,email')
+            ->with(['actor:id,name,email', 'guestActor:id,display_name'])
             ->latest('created_at')
             ->limit(50)
-            ->get(['id', 'public_id', 'workspace_id', 'actor_user_id', 'event_type', 'properties', 'created_at']);
+            ->get(['id', 'public_id', 'workspace_id', 'actor_user_id', 'guest_identity_id', 'event_type', 'properties', 'created_at']);
 
         $canvasPublicIds = $activities->pluck('properties.canvas_public_id')->filter()->unique();
         $canvases = $canvasPublicIds->isNotEmpty()
             ? Canvas::with('project:id,name')
+                ->where('workspace_id', $workspace->id)
                 ->whereIn('public_id', $canvasPublicIds)
                 ->get(['id', 'public_id', 'project_id', 'title', 'source_url'])
                 ->keyBy('public_id')
@@ -65,15 +67,18 @@ class ActivityController extends Controller
                 ];
             }
 
+            $actor = $activity->actor
+                ? ['name' => $activity->actor->name, 'email' => $activity->actor->email]
+                : ($activity->guestActor
+                    ? ['name' => $activity->guestActor->display_name, 'email' => null]
+                    : null);
+
             return [
                 'id' => $activity->public_id,
                 'eventType' => $activity->event_type,
                 'label' => $this->labelFor($activity->event_type),
                 'createdAt' => $activity->created_at?->toISOString(),
-                'actor' => $activity->actor ? [
-                    'name' => $activity->actor->name,
-                    'email' => $activity->actor->email,
-                ] : null,
+                'actor' => $actor,
                 'context' => $context,
                 'properties' => $this->safeProperties($activity),
             ];
@@ -82,29 +87,7 @@ class ActivityController extends Controller
 
     private function labelFor(string $eventType): string
     {
-        return match ($eventType) {
-            'canvas.created' => 'Created a canvas',
-            'canvas.archived' => 'Archived a canvas',
-            'canvas.restored' => 'Restored a canvas',
-            'canvas.deleted' => 'Deleted a canvas',
-            'canvas.access_settings_changed' => 'Updated canvas access settings',
-            'canvas.share_link_created' => 'Created a canvas share link',
-            'canvas.share_link_revoked' => 'Revoked a canvas share link',
-            'project.created' => 'Created a project',
-            'project.updated' => 'Updated a project',
-            'project.archived' => 'Archived a project',
-            'project.restored' => 'Restored a project',
-            'workspace.invitation_sent' => 'Sent a workspace invitation',
-            'workspace.invitation_revoked' => 'Revoked a workspace invitation',
-            'workspace_member_joined' => 'Joined the workspace',
-            'comment_thread.created' => 'Created a comment thread',
-            'comment.created' => 'Replied to a comment thread',
-            'comment.updated' => 'Edited a comment',
-            'comment.deleted' => 'Deleted a comment',
-            'comment_thread.status_updated' => 'Updated thread status',
-            'comment_thread.triage_updated' => 'Updated assignment or priority',
-            default => 'Recorded activity',
-        };
+        return ActivityLabels::for($eventType);
     }
 
     /**
@@ -121,8 +104,15 @@ class ActivityController extends Controller
             'project_name',
             'previous_visibility',
             'visibility',
+            'outcome',
             'invited_email',
             'role',
+            'previous_feedback_deadline_at',
+            'feedback_deadline_at',
+            'reminder_count',
+            'recipient_count',
+            'schedule_count',
+            'version_number',
         ];
 
         return collect($properties)

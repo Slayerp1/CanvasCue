@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Domain\Auth\GoogleOAuth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\ProfileUpdateRequest;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
@@ -22,6 +23,7 @@ class ProfileController extends Controller
         return Inertia::render('settings/profile', [
             'mustVerifyEmail' => $request->user() instanceof MustVerifyEmail,
             'status' => $request->session()->get('status'),
+            'googleSignIn' => app(GoogleOAuth::class)->enabled() ? ['connected' => $request->user()->google_sub !== null] : null,
             'notificationPreferences' => array_merge([
                 'email_notifications_enabled' => true,
                 'email_notification_frequency' => 'every_30_minutes',

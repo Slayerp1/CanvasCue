@@ -16,6 +16,10 @@ class CanvasPolicy
 
     public function view(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->privateVisibleTo($user)) {
+            return false;
+        }
+
         if (! $canvas->project) {
             return $user->can('view', $canvas->workspace);
         }
@@ -36,6 +40,15 @@ class CanvasPolicy
 
     public function update(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->privateVisibleTo($user)) {
+            return false;
+        }
+
+        // A canvas's own author may always manage it (for example, make it "Only me").
+        if ($canvas->created_by_user_id === $user->id && $canvas->project?->archived_at === null && $user->belongsToWorkspace($canvas->workspace)) {
+            return true;
+        }
+
         if (! $canvas->project) {
             return $user->can('view', $canvas->workspace);
         }
@@ -46,6 +59,10 @@ class CanvasPolicy
 
     public function archive(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->privateVisibleTo($user)) {
+            return false;
+        }
+
         if (! $canvas->project) {
             return $canvas->archived_at === null && $user->can('view', $canvas->workspace);
         }
@@ -57,6 +74,10 @@ class CanvasPolicy
 
     public function restore(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->privateVisibleTo($user)) {
+            return false;
+        }
+
         if (! $canvas->project) {
             return $canvas->archived_at !== null && $user->can('view', $canvas->workspace);
         }
@@ -68,6 +89,10 @@ class CanvasPolicy
 
     public function delete(User $user, Canvas $canvas): bool
     {
+        if (! $canvas->privateVisibleTo($user)) {
+            return false;
+        }
+
         if (! $canvas->project) {
             return $user->can('view', $canvas->workspace);
         }

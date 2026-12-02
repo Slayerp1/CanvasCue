@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
 
 class Activity extends Model
@@ -14,6 +15,7 @@ class Activity extends Model
         'public_id',
         'workspace_id',
         'actor_user_id',
+        'guest_identity_id',
         'subject_type',
         'subject_id',
         'event_type',
@@ -47,5 +49,16 @@ class Activity extends Model
     public function actor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'actor_user_id');
+    }
+
+    /** @return BelongsTo<GuestIdentity, Activity> */
+    public function guestActor(): BelongsTo
+    {
+        return $this->belongsTo(GuestIdentity::class, 'guest_identity_id');
+    }
+
+    public function subject(): MorphTo
+    {
+        return $this->morphTo();
     }
 }

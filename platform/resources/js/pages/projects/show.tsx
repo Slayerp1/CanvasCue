@@ -3,11 +3,13 @@ import { CanvasCard } from '@/components/canvas-card';
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
+import { NewCanvasDialog } from '@/components/new-canvas-dialog';
 import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
 import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { canvasDomain } from '@/lib/canvas-type';
 import { type ProjectDetail } from '@/types';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
@@ -25,10 +27,9 @@ import {
     Trash2,
     TriangleAlert,
     Users,
-    Video,
     X,
 } from 'lucide-react';
-import { FormEventHandler, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface ProjectShowProps {
     project: ProjectDetail;
@@ -70,7 +71,7 @@ function EmailReminderPreview({ projectName, canvasTitle, deadlineAt }: { projec
                 <p className="mb-0.5 text-[#4b4642]">Cheers,</p>
                 <p className="mb-4 text-[#4b4642]">Team CanvasCue</p>
                 <div className="flex items-center gap-2 border-t border-[#ece8e4] pt-4">
-                    <div className="flex size-6 items-center justify-center rounded-full bg-[#4f77ff] text-[10px] font-bold text-white">C</div>
+                    <div className="flex size-6 items-center justify-center rounded-full bg-[#0F766E] text-[10px] font-bold text-white">C</div>
                     <span className="text-[13px] font-medium text-[#111]">CanvasCue</span>
                 </div>
             </div>
@@ -81,6 +82,11 @@ function EmailReminderPreview({ projectName, canvasTitle, deadlineAt }: { projec
 export default function ProjectShow({ project, canvasFilter }: ProjectShowProps) {
     const { auth } = usePage().props as any;
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
+    const [newCanvasKind, setNewCanvasKind] = useState<'website' | 'file'>('website');
+    const openNewCanvas = (kind: 'website' | 'file') => {
+        setNewCanvasKind(kind);
+        setIsNewCanvasOpen(true);
+    };
     const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
     const [isLoadingCanvases, setIsLoadingCanvases] = useState(false);
@@ -153,7 +159,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     const handleCopyLink = () => {
         let urlStr = route('projects.show', project.id) as string;
 
-        // Match Pastel behavior: share link goes directly to the review UI of the newest canvas
+        // Share link goes directly to the review UI of the newest canvas
         if (project.canvases && project.canvases.length > 0) {
             urlStr = route('canvases.review', project.canvases[0].id) as string;
         }
@@ -648,6 +654,17 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             <Link href={route('dashboard')} className="transition-colors hover:text-[#111]">
                                 Home
                             </Link>
+                            {(project.ancestors ?? []).map((ancestor) => (
+                                <span key={ancestor.id} className="contents">
+                                    <span>›</span>
+                                    <Link
+                                        href={route('projects.show', ancestor.id)}
+                                        className="max-w-[10rem] truncate transition-colors hover:text-[#111]"
+                                    >
+                                        {ancestor.name}
+                                    </Link>
+                                </span>
+                            ))}
                             <span>›</span>
                             <span className="max-w-xs truncate font-medium text-[#111]">{project.name}</span>
                         </>
@@ -673,7 +690,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         }
                                     }}
                                     autoFocus
-                                    className="rounded border border-[#2563ff] bg-white px-2 py-0.5 text-[22px] font-semibold text-[#111] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                    className="rounded border border-[#0F766E] bg-white px-2 py-0.5 text-[22px] font-semibold text-[#111] outline-none focus:ring-1 focus:ring-[#0F766E]"
                                 />
                             ) : (
                                 <h1
@@ -703,7 +720,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     }
                                 }}
                                 autoFocus
-                                className="mt-2 w-full max-w-2xl rounded border border-[#2563ff] bg-white px-2.5 py-1 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#2563ff]"
+                                className="mt-2 w-full max-w-2xl rounded border border-[#0F766E] bg-white px-2.5 py-1 text-[14px] text-[#6f6964] outline-none focus:ring-1 focus:ring-[#0F766E]"
                             />
                         ) : (
                             <p
@@ -760,10 +777,14 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-[180px]">
-                                {project.canUpdate && !isArchived && (
+                                {project.canCreateSubproject && (
                                     <DropdownMenuItem
                                         onSelect={() => {
-                                            /* Handle New Sub-project */
+                                            router.post(route('workspaces.projects.store', project.workspaceId), {
+                                                name: 'New sub-project',
+                                                description: '',
+                                                parent_project_id: project.id,
+                                            });
                                         }}
                                         className="cursor-pointer gap-2 text-[13px]"
                                     >
@@ -819,31 +840,25 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end" className="w-[180px] p-2" sideOffset={8}>
                                     <DropdownMenuItem
-                                        onClick={() => setIsNewCanvasOpen(true)}
+                                        onClick={() => openNewCanvas('website')}
                                         className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                     >
                                         <Globe className="size-4 text-[#8c8782]" />
                                         Website
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
+                                    <DropdownMenuItem
+                                        onClick={() => openNewCanvas('file')}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
+                                    >
                                         <ImageIcon className="size-4 text-[#8c8782]" />
                                         PDF / Images
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem disabled className="gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50">
-                                        <Mail className="size-4 text-[#8c8782]" />
-                                        Email
-                                    </DropdownMenuItem>
                                     <DropdownMenuItem
-                                        disabled
-                                        className="flex items-center justify-between gap-3 py-2 text-[14px] text-[#262626] data-[disabled]:opacity-50"
+                                        onClick={() => openNewCanvas('file')}
+                                        className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                     >
-                                        <div className="flex items-center gap-3">
-                                            <Video className="size-4 text-[#8c8782]" />
-                                            Videos
-                                        </div>
-                                        <span className="rounded-full bg-[#f93c65] px-1.5 py-0.5 text-[10px] leading-none font-bold text-white uppercase">
-                                            New
-                                        </span>
+                                        <Mail className="size-4 text-[#8c8782]" />
+                                        Email (.eml)
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -879,6 +894,29 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                     </span>
                 </div>
 
+                {/* Sub-projects */}
+                {(project.children ?? []).length > 0 && (
+                    <section className="mt-6" aria-labelledby="subprojects-heading">
+                        <h2 id="subprojects-heading" className="mb-2 text-[12px] font-semibold tracking-wide text-[#8c8782] uppercase">
+                            Sub-projects ({project.children!.length})
+                        </h2>
+                        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                            {project.children!.map((child) => (
+                                <li key={child.id}>
+                                    <Link
+                                        href={route('projects.show', child.id)}
+                                        className="flex items-center gap-2 rounded-lg border border-[#ece8e4] bg-white px-3.5 py-3 text-sm text-[#262626] transition-colors hover:bg-[#f7f6f4] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
+                                    >
+                                        <FolderPlus className="size-4 text-[#6f6964]" aria-hidden="true" />
+                                        <span className="truncate font-medium">{child.name}</span>
+                                        <span className="text-[#8c8782]">({child.canvasCount})</span>
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                )}
+
                 {/* Canvas grid */}
                 <section className="mt-6" aria-label="Project canvases">
                     {isLoadingCanvases ? (
@@ -898,7 +936,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                 title="No canvases yet"
                                 description="Create a canvas from any safe public URL to start collecting feedback."
                                 action={
-                                    project.canCreateCanvas ? { label: 'New canvas', onClick: () => setIsNewCanvasOpen(true), icon: Plus } : undefined
+                                    project.canCreateCanvas ? { label: 'New canvas', onClick: () => openNewCanvas('website'), icon: Plus } : undefined
                                 }
                             />
                         )
@@ -914,7 +952,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         projectColor: project.color,
                                         source_url: canvas.normalizedUrl,
                                         thumbnailUrl: canvas.thumbnailUrl ?? undefined,
-                                        domain: new URL(canvas.normalizedUrl).hostname,
+                                        domain: canvasDomain(canvas),
                                         commentsCount: 0,
                                         createdAt: canvas.createdAt ?? '',
                                     }}
@@ -931,7 +969,13 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
             </div>
 
             {/* New Canvas Modal */}
-            <NewCanvasModal open={isNewCanvasOpen} onClose={() => setIsNewCanvasOpen(false)} projectId={project.id} projectName={project.name} />
+            <NewCanvasDialog
+                open={isNewCanvasOpen}
+                initialKind={newCanvasKind}
+                onClose={() => setIsNewCanvasOpen(false)}
+                projects={[]}
+                project={{ id: project.id, name: project.name }}
+            />
 
             <MoveCanvasDialog open={!!selectedCanvasForMove} onClose={() => setSelectedCanvasForMove(null)} canvas={selectedCanvasForMove} />
 
@@ -969,7 +1013,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             <div>
                                 <label className="mb-1.5 block text-[13px] font-medium text-[#111]">Enter email addresses</label>
                                 <div className="relative flex gap-2">
-                                    <div className="flex min-h-[38px] flex-1 flex-wrap items-center gap-1.5 rounded-lg border border-[#dedbd8] bg-white px-2 py-1 focus-within:border-[#4f77ff] focus-within:ring-1 focus-within:ring-[#4f77ff]">
+                                    <div className="flex min-h-[38px] flex-1 flex-wrap items-center gap-1.5 rounded-lg border border-[#dedbd8] bg-white px-2 py-1 focus-within:border-[#0F766E] focus-within:ring-1 focus-within:ring-[#0F766E]">
                                         {selectedEmails.map((email, idx) => (
                                             <span
                                                 key={idx}
@@ -1015,7 +1059,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                             <button
                                                 type="button"
                                                 onClick={() => addEmail(shareEmailInput.trim())}
-                                                className="w-full bg-[#eef3ff] px-4 py-2.5 text-left text-[13px] text-[#111] transition-colors hover:bg-[#e4ebfc]"
+                                                className="w-full bg-[#ECFDF8] px-4 py-2.5 text-left text-[13px] text-[#111] transition-colors hover:bg-[#e4ebfc]"
                                             >
                                                 Add email "{shareEmailInput}"
                                             </button>
@@ -1029,7 +1073,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     <button
                                         type="button"
                                         onClick={() => setShowShareMessage(true)}
-                                        className="text-[13px] font-medium text-[#4f77ff] hover:underline"
+                                        className="text-[13px] font-medium text-[#0F766E] hover:underline"
                                     >
                                         Include a personal message
                                     </button>
@@ -1041,7 +1085,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         value={shareMessage}
                                         onChange={(e) => setShareMessage(e.target.value)}
                                         rows={3}
-                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:border-[#4f77ff] focus:ring-1 focus:ring-[#4f77ff] focus:outline-none"
+                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:border-[#0F766E] focus:ring-1 focus:ring-[#0F766E] focus:outline-none"
                                     />
                                 </div>
                             )}
@@ -1051,7 +1095,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     type="button"
                                     onClick={handleSendInvites}
                                     disabled={selectedEmails.length === 0}
-                                    className="rounded-lg bg-[#4f77ff] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#4f77ff]/90 disabled:opacity-50"
+                                    className="rounded-lg bg-[#0F766E] px-4 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#0F766E]/90 disabled:opacity-50"
                                 >
                                     Send invites
                                 </button>
@@ -1081,7 +1125,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             {shareAccess === 'Anyone with a link' && (
                                 <div className="mt-5">
                                     <h4 className="text-[13px] font-medium text-[#111]">Want to make this more secure?</h4>
-                                    <button type="button" className="mt-0.5 text-[13px] text-[#4f77ff] hover:underline">
+                                    <button type="button" className="mt-0.5 text-[13px] text-[#0F766E] hover:underline">
                                         Set up secure password <ChevronRight className="inline-block size-3.5" />
                                     </button>
                                 </div>
@@ -1180,107 +1224,3 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
 }
 
 // ── Empty state ──────────────────────────────────────────────────────────────
-
-// ── New Canvas Modal ─────────────────────────────────────────────────────────
-
-interface NewCanvasModalProps {
-    open: boolean;
-    onClose: () => void;
-    projectId: string;
-    projectName: string;
-}
-
-type NewCanvasForm = {
-    [key: string]: string;
-    title: string;
-    source_url: string;
-};
-
-function NewCanvasModal({ open, onClose, projectId, projectName }: NewCanvasModalProps) {
-    const { data, setData, post, processing, errors, reset, clearErrors } = useForm<NewCanvasForm>({
-        title: '',
-        source_url: '',
-    });
-
-    const handleClose = () => {
-        reset();
-        clearErrors();
-        onClose();
-    };
-
-    const handleSubmit: FormEventHandler = (e) => {
-        e.preventDefault();
-        post(route('projects.canvases.store', projectId), {
-            onSuccess: handleClose,
-            preserveScroll: true,
-        });
-    };
-
-    if (!open) return null;
-
-    return (
-        <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-            <DialogContent className="overflow-hidden rounded-2xl border border-[#ece8e4] p-0 sm:max-w-[480px]">
-                <DialogHeader className="flex flex-row items-center justify-between border-b border-[#ece8e4] px-6 py-4">
-                    <DialogTitle className="text-[16px] font-semibold text-[#111]">New canvas in {projectName}</DialogTitle>
-                </DialogHeader>
-
-                <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-source-url">
-                            Website URL <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                            id="nc-source-url"
-                            type="url"
-                            placeholder="https://example.com"
-                            value={data.source_url}
-                            onChange={(e) => setData('source_url', e.target.value)}
-                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
-                            required
-                            autoFocus
-                        />
-                        {errors.source_url && <p className="mt-1.5 text-[12px] text-red-600">{errors.source_url}</p>}
-                    </div>
-
-                    <div>
-                        <label className="mb-1.5 block text-[13px] font-medium text-[#262626]" htmlFor="nc-title">
-                            Title <span className="font-normal text-[#8c8782]">(optional — defaults to page title)</span>
-                        </label>
-                        <input
-                            id="nc-title"
-                            type="text"
-                            placeholder="My canvas"
-                            value={data.title}
-                            onChange={(e) => setData('title', e.target.value)}
-                            className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] transition placeholder:text-[#b8b2ac] focus:border-[#2563ff] focus:ring-2 focus:ring-[#2563ff]/20 focus:outline-none"
-                        />
-                        {errors.title && <p className="mt-1.5 text-[12px] text-red-600">{errors.title}</p>}
-                    </div>
-
-                    <p className="rounded-lg border border-[#ece8e4] bg-[#fbfaf9] px-3 py-2.5 text-[12px] text-[#8c8782]">
-                        CanvasCue validates the URL for safety before saving. Private IPs, loopback addresses, and credential-embedded URLs are
-                        rejected.
-                    </p>
-
-                    <div className="flex items-center justify-end gap-3 pt-1">
-                        <button
-                            type="button"
-                            onClick={handleClose}
-                            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[#4b4642] transition-colors hover:bg-[#f0efed]"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            disabled={processing || !data.source_url.trim()}
-                            className="btn-primary disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                            {processing ? 'Creating…' : 'Create canvas'}
-                        </button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
-    );
-}

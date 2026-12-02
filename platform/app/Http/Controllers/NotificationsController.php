@@ -73,6 +73,9 @@ class NotificationsController extends Controller
             'assignee_public_id',
             'previous_priority',
             'priority',
+            'canvas_version_public_id',
+            'outcome',
+            'feedback_deadline_at',
         ];
 
         return collect($properties)

@@ -13,8 +13,10 @@ use App\Http\Requests\Canvases\UpdateCanvasAccessSettingsRequest;
 use App\Models\Canvas;
 use App\Models\CanvasInvitation;
 use App\Models\CanvasShareLink;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class CanvasShareController extends Controller
@@ -32,7 +34,8 @@ class CanvasShareController extends Controller
             guestAccessMode: $request->validated('guest_access_mode'),
             guestCommentingEnabled: $request->validated('guest_commenting_enabled'),
             password: $request->validated('password'),
-            feedbackDeadlineAt: $request->validated('feedback_deadline_at') ? new \DateTimeImmutable($request->validated('feedback_deadline_at')) : null
+            feedbackDeadlineAt: $request->validated('feedback_deadline_at') ? new \DateTimeImmutable($request->validated('feedback_deadline_at')) : null,
+            private: $request->has('private') ? $request->boolean('private') : null,
         );
 
         if ($request->input('reminders_updated')) {
@@ -73,6 +76,26 @@ class CanvasShareController extends Controller
         $action->handle($canvas, $request->user(), $expiresAt);
 
         return back()->with('status', 'share-link-generated');
+    }
+
+    /**
+     * The canvas's short link (/l/{code}) for the share dialog: team members open it as themselves, and
+     * guests can use it while access is "Anyone with the link". Reused across copies.
+     */
+    public function currentLink(Request $request, Canvas $canvas, GenerateCanvasShareLink $action): JsonResponse
+    {
+        Gate::forUser($request->user())->authorize('update', $canvas);
+
+        $current = DB::transaction(function () use ($canvas, $request, $action): array {
+            Canvas::query()->whereKey($canvas->id)->lockForUpdate()->first();
+
+            return $action->current($canvas, $request->user());
+        });
+
+        return response()->json([
+            'url' => route('canvases.short-link', $current['code']),
+            'guestAccess' => $canvas->guest_access_mode === Canvas::GUEST_ACCESS_LINK && ! $canvas->is_private,
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function revokeLink(

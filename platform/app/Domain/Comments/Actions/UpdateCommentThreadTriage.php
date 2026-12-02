@@ -77,11 +77,7 @@ class UpdateCommentThreadTriage
         $payload = app(BuildReviewSurfaceState::class)
             ->threadPayload($thread, null);
 
-        CommentThreadTriageUpdated::dispatch(
-            $thread,
-            $thread->canvas->public_id,
-            $payload
-        );
+        CommentThreadTriageUpdated::dispatch($thread, $payload);
 
         return $thread->refresh();
     }

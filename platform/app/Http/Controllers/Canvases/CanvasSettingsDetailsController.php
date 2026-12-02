@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Canvases;
 
+use App\Domain\Canvases\Actions\UpdateCanvasDetails;
+use App\Domain\Canvases\Services\ClientEmailPreferences;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Domain\Canvases\Services\WebsiteUrlSafety;
 use App\Http\Controllers\Controller;
@@ -37,27 +39,38 @@ class CanvasSettingsDetailsController extends Controller
             'members' => $members,
             'owner_id' => $canvas->creator?->public_id,
             'notification_preference' => $notificationSetting?->notification_preference ?? 'all',
+            'client_emails_enabled' => app(ClientEmailPreferences::class)->enabledFor($canvas),
+            'can_manage' => Gate::forUser($request->user())->allows('update', $canvas),
         ]);
     }
 
-    public function update(Request $request, Canvas $canvas, WebsiteUrlSafety $websiteUrlSafety): JsonResponse
-    {
+    public function update(
+        Request $request,
+        Canvas $canvas,
+        WebsiteUrlSafety $websiteUrlSafety,
+        UpdateCanvasDetails $updateCanvasDetails,
+    ): JsonResponse {
         Gate::forUser($request->user())->authorize('update', $canvas);
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
-            'source_url' => ['required', 'string'],
+            // Image/PDF canvases have no website URL to change.
+            'source_url' => [$canvas->serverMayFetch() ? 'required' : 'nullable', 'string'],
             'owner_id' => ['required', 'string', 'exists:users,public_id'],
             'notification_preference' => ['required', 'string', 'in:all,replies'],
+            'client_emails_enabled' => ['sometimes', 'boolean'],
         ]);
 
         // Validate URL Safety
-        try {
-            $safeUrl = $websiteUrlSafety->validate($validated['source_url']);
-        } catch (UnsafeWebsiteUrlException $exception) {
-            throw ValidationException::withMessages([
-                'source_url' => 'This website URL is not safe to review.',
-            ]);
+        $safeUrl = null;
+        if ($canvas->serverMayFetch()) {
+            try {
+                $safeUrl = $websiteUrlSafety->validate($validated['source_url']);
+            } catch (UnsafeWebsiteUrlException $exception) {
+                throw ValidationException::withMessages([
+                    'source_url' => 'This website URL is not safe to review.',
+                ]);
+            }
         }
 
         // Find Owner User
@@ -70,18 +83,14 @@ class CanvasSettingsDetailsController extends Controller
             ]);
         }
 
-        // Update Canvas Details
-        $canvas->update([
-            'title' => $validated['title'],
-            'source_url' => $safeUrl->original,
-            'normalized_url' => $safeUrl->normalized,
-            'created_by_user_id' => $owner->id,
-        ]);
-
-        // Update User Notification settings for the acting user on this canvas
-        CanvasUserNotification::updateOrCreate(
-            ['canvas_id' => $canvas->id, 'user_id' => $request->user()->id],
-            ['notification_preference' => $validated['notification_preference']]
+        $updateCanvasDetails->handle(
+            $canvas,
+            $request->user(),
+            $owner,
+            $validated['title'],
+            $safeUrl,
+            $validated['notification_preference'],
+            array_key_exists('client_emails_enabled', $validated) ? (bool) $validated['client_emails_enabled'] : null,
         );
 
         return response()->json([

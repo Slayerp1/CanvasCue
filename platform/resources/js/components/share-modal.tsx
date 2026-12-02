@@ -11,6 +11,24 @@ import axios from 'axios';
 import { CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, Clock, Copy, Info, Send, Share2, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+function timeAgo(iso: string): string {
+    const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    const units: Array<[number, Intl.RelativeTimeFormatUnit]> = [
+        [60, 'second'],
+        [60, 'minute'],
+        [24, 'hour'],
+        [30, 'day'],
+        [12, 'month'],
+        [Number.POSITIVE_INFINITY, 'year'],
+    ];
+    let value = seconds;
+    for (const [size, unit] of units) {
+        if (value < size) return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-Math.floor(value), unit);
+        value /= size;
+    }
+    return '';
+}
+
 interface ShareModalProps {
     canvas: any;
     children?: React.ReactNode;
@@ -18,6 +36,12 @@ interface ShareModalProps {
 
 export function ShareModal({ canvas, children }: ShareModalProps) {
     const [isOpen, setIsOpen] = useState(false);
+    // Next steps' suggested actions open Share with this window event.
+    useEffect(() => {
+        const open = () => setIsOpen(true);
+        window.addEventListener('canvascue:open-share', open);
+        return () => window.removeEventListener('canvascue:open-share', open);
+    }, []);
     const [view, setView] = useState<'main' | 'deadline' | 'reminders' | 'password'>('main');
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -144,22 +168,47 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         return d.toISOString().split('T')[1].substring(0, 5);
     });
 
+    // "private" is CanvasCue's "Only me": hidden from teammates, no guest access. "Only my team" covers
+    // both no-guest modes (disabled / invited-only); "Anyone with the link" is the shared link.
     const accessModeLabels: Record<string, string> = {
-        disabled: 'Only me',
+        private: 'Only me',
+        disabled: 'Only my team',
         invited: 'Only my team',
         link: 'Anyone with the link',
     };
 
     const initialAccessMode = (() => {
+        if (canvas.isPrivate) return 'private';
         const mode = canvas.guestAccessMode || 'link';
-        if (mode === 'Only me') return 'disabled';
+        if (mode === 'Only me') return 'private';
         if (mode === 'Only my team') return 'invited';
         if (mode === 'Anyone with the link') return 'link';
         return mode;
     })();
 
-    // Use actual viewers if available, otherwise fallback to mock
-    const viewers = canvas.viewers || [];
+    // "Previously viewed": loaded when the dialog opens (only people who manage the canvas get a list).
+    const [viewers, setViewers] = useState<Array<{ id: string; name: string; email: string | null; initials: string; time: string }>>([]);
+    useEffect(() => {
+        if (!isOpen || !canvas?.id) return;
+        let cancelled = false;
+        axios
+            .get(route('canvases.viewers', canvas.id))
+            .then(({ data }) => {
+                if (cancelled) return;
+                setViewers(
+                    (data.viewers ?? []).map(
+                        (viewer: { id: string; name: string; email: string | null; initials: string; lastViewedAt: string }) => ({
+                            ...viewer,
+                            time: timeAgo(viewer.lastViewedAt),
+                        }),
+                    ),
+                );
+            })
+            .catch(() => !cancelled && setViewers([]));
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, canvas?.id]);
 
     const {
         data: settingsData,
@@ -182,10 +231,46 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         message: '',
     });
 
-    const handleCopyLink = () => {
-        const url = route('canvases.review', canvas.id);
-        const absoluteUrl = url.startsWith('http') ? url : window.location.origin + url;
-        navigator.clipboard.writeText(absoluteUrl);
+    // Copy link gives the canvas's short link (/l/{code}), the same for team and guests, plus the page
+    // currently open in the review ("#/page/path"). People who cannot manage sharing get the review URL.
+    const [copyMessage, setCopyMessage] = useState<string | null>(null);
+    const [isCopying, setIsCopying] = useState(false);
+    const handleCopyLink = async () => {
+        setCopyMessage(null);
+        const pageHash = window.location.pathname.includes(canvas.id) && window.location.hash.startsWith('#/') ? window.location.hash : '';
+        const reviewUrl = route('canvases.review', canvas.id);
+        let absoluteUrl = (reviewUrl.startsWith('http') ? reviewUrl : window.location.origin + reviewUrl) + pageHash;
+        setIsCopying(true);
+        try {
+            const response = await fetch(route('canvases.share-links.current', canvas.id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-TOKEN': document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '',
+                },
+            });
+            const body = (await response.json().catch(() => ({}))) as { url?: string };
+            if (response.ok && body.url) {
+                absoluteUrl = body.url + pageHash;
+            } else if (response.status !== 403) {
+                setCopyMessage('The share link could not be created. Try again.');
+                return;
+            }
+        } catch {
+            setCopyMessage('The share link could not be created. Check your connection and try again.');
+            return;
+        } finally {
+            setIsCopying(false);
+        }
+        try {
+            await navigator.clipboard.writeText(absoluteUrl);
+        } catch {
+            // Clipboard blocked (e.g. permissions): show the link so it can be copied by hand.
+            setCopyMessage(absoluteUrl);
+            return;
+        }
         setIsLinkCopied(true);
         setTimeout(() => setIsLinkCopied(false), 2000);
     };
@@ -216,20 +301,20 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         setIsDropdownOpen(false);
     };
 
+    // The server stores "Only me" as a private flag with guest access off.
+    const toServerSettings = (data: Record<string, unknown>) =>
+        data.guest_access_mode === 'private' ? { ...data, guest_access_mode: 'disabled', private: true } : { ...data, private: false };
+
     const updateSettings = (overrideData: any = {}, onSuccessCallback?: () => void) => {
-        router.post(
-            route('canvases.settings.update', canvas.id),
-            { ...settingsData, ...overrideData },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onSuccess: () => {
-                    if (onSuccessCallback) {
-                        onSuccessCallback();
-                    }
-                },
+        router.post(route('canvases.settings.update', canvas.id), toServerSettings({ ...settingsData, ...overrideData }), {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                if (onSuccessCallback) {
+                    onSuccessCallback();
+                }
             },
-        );
+        });
     };
 
     const handleUpdateDeadline = (e: React.MouseEvent) => {
@@ -395,7 +480,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <div className="flex gap-2">
                         <Input
                             placeholder="name@company.com"
-                            className="flex-1 rounded-md border-gray-300 focus-visible:ring-1 focus-visible:ring-blue-500"
+                            className="flex-1 rounded-md border-gray-300 focus-visible:ring-1 focus-visible:ring-teal-500"
                             value={inviteData.email}
                             onChange={(e) => setInviteData('email', e.target.value)}
                             onKeyDown={(e) => e.key === 'Enter' && sendInvites()}
@@ -403,25 +488,34 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         <Button
                             variant="outline"
                             className="flex items-center gap-2 border-gray-300 px-4 text-[#1a1a1a] shadow-sm hover:bg-gray-50"
-                            onClick={handleCopyLink}
+                            onClick={() => void handleCopyLink()}
+                            disabled={isCopying}
                         >
                             <Copy className="h-4 w-4 text-gray-500" />
                             {isLinkCopied ? 'Copied!' : 'Copy link'}
                         </Button>
                     </div>
+                    <p className="mt-2 text-[12px] text-gray-500" aria-live="polite">
+                        {copyMessage ??
+                            (settingsData.guest_access_mode === 'link'
+                                ? 'Anyone with the link can view and comment. No account needed.'
+                                : settingsData.guest_access_mode === 'private'
+                                  ? 'Only you can open this link.'
+                                  : 'Only people in your workspace can open this link.')}
+                    </p>
                 </div>
 
                 {!showPersonalMessage ? (
                     <button
                         onClick={() => setShowPersonalMessage(true)}
-                        className="w-fit text-left text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                        className="w-fit text-left text-[13px] font-medium text-teal-700 hover:text-teal-700"
                     >
                         Include a personal message
                     </button>
                 ) : (
                     <Textarea
                         placeholder="Add a personal message..."
-                        className="min-h-[80px] rounded-md border-gray-300 text-sm focus-visible:ring-1 focus-visible:ring-blue-500"
+                        className="min-h-[80px] rounded-md border-gray-300 text-sm focus-visible:ring-1 focus-visible:ring-teal-500"
                         value={inviteData.message}
                         onChange={(e) => setInviteData('message', e.target.value)}
                     />
@@ -482,7 +576,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             <DropdownMenuItem
                                 onSelect={(e) => {
                                     e.preventDefault();
-                                    handleAccessModeChange('disabled');
+                                    handleAccessModeChange('private');
                                 }}
                                 className="cursor-pointer rounded-md py-2 text-[13px] text-[#1a1a1a]"
                             >
@@ -514,7 +608,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <p className="text-[13px] font-medium text-[#1a1a1a]">Want to make this more secure?</p>
                     <button
                         onClick={() => setView('password')}
-                        className="mt-0.5 inline-flex items-center text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                        className="mt-0.5 inline-flex items-center text-[13px] font-medium text-teal-700 hover:text-teal-700"
                     >
                         <span>Set up a password for this canvas</span>
                         <ChevronRight className="ml-0.5 h-4 w-4" />
@@ -549,7 +643,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 <div className="mt-4">
                     <button
                         onClick={() => setView('deadline')}
-                        className="inline-flex items-center text-[13px] font-medium text-blue-500 hover:text-blue-600"
+                        className="inline-flex items-center text-[13px] font-medium text-teal-700 hover:text-teal-700"
                     >
                         <span>Schedule reminders or edit deadline</span>
                         <ChevronRight className="ml-0.5 h-4 w-4" />
@@ -591,7 +685,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             onBlur={(e) => {
                                 if (!e.target.value) e.target.type = 'text';
                             }}
-                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                         />
                         <CalendarIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
@@ -610,7 +704,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                             onBlur={(e) => {
                                 if (!e.target.value) e.target.type = 'text';
                             }}
-                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                         />
                         <Clock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                     </div>
@@ -647,7 +741,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 {canvas.feedbackDeadlineAt ? (
                     <div className="space-y-3">
                         {reminders.length > 0 && (
-                            <div className="flex items-center gap-2 rounded-lg bg-blue-50 px-3.5 py-2.5 text-[13px] text-blue-600">
+                            <div className="flex items-center gap-2 rounded-lg bg-teal-50 px-3.5 py-2.5 text-[13px] text-teal-700">
                                 <svg className="h-4 w-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
                                     <path
                                         fillRule="evenodd"
@@ -666,7 +760,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                 setView('reminders');
                                 setReminderTab(reminders.length > 0 ? 'queue' : 'new');
                             }}
-                            className="inline-flex items-center gap-1 text-[13px] font-medium text-blue-500 hover:underline"
+                            className="inline-flex items-center gap-1 text-[13px] font-medium text-teal-700 hover:underline"
                         >
                             <span>{reminders.length > 0 ? 'View reminders' : 'Schedule reminders'}</span>
                             <ChevronRight className="h-4 w-4" />
@@ -741,17 +835,17 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         <div className="flex gap-6">
                             <div className="flex-1">
                                 <label className="mb-2 block text-[13px] font-medium text-[#1a1a1a]">Enter emails to send reminders to:</label>
-                                <div className="flex min-h-[38px] flex-wrap gap-1.5 rounded-lg border border-gray-300 bg-white p-2 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/20">
+                                <div className="flex min-h-[38px] flex-wrap gap-1.5 rounded-lg border border-gray-300 bg-white p-2 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20">
                                     {reminderEmails.map((email) => (
                                         <span
                                             key={email}
-                                            className="inline-flex items-center gap-1 rounded border border-blue-100 bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700 select-none"
+                                            className="inline-flex items-center gap-1 rounded border border-teal-100 bg-teal-50 px-2 py-1 text-xs font-medium text-teal-700 select-none"
                                         >
                                             {email}
                                             <button
                                                 type="button"
                                                 onClick={() => setReminderEmails(reminderEmails.filter((e) => e !== email))}
-                                                className="text-blue-500 hover:text-blue-700 focus:outline-none"
+                                                className="text-teal-700 hover:text-teal-800 focus:outline-none"
                                             >
                                                 <X className="size-3" />
                                             </button>
@@ -794,7 +888,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             onBlur={(e) => {
                                                 if (!e.target.value) e.target.type = 'text';
                                             }}
-                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                                         />
                                         <CalendarIcon className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                                     </div>
@@ -813,7 +907,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             onBlur={(e) => {
                                                 if (!e.target.value) e.target.type = 'text';
                                             }}
-                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#1a1a1a] transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
                                         />
                                         <Clock className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
                                     </div>
@@ -823,7 +917,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             <button
                                                 type="button"
                                                 onClick={handleAddReminderDate}
-                                                className="inline-flex w-fit items-center gap-1 text-left text-[13px] font-medium text-[#2563ff] hover:text-[#164ff0]"
+                                                className="inline-flex w-fit items-center gap-1 text-left text-[13px] font-medium text-[#0F766E] hover:text-[#164ff0]"
                                             >
                                                 Add reminder date
                                             </button>
@@ -838,13 +932,13 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                 {reminderDatesList.map((dStr) => (
                                                     <span
                                                         key={dStr}
-                                                        className="mr-1 mb-1 inline-block rounded-md border border-blue-200 bg-blue-50 px-2 py-1 text-sm text-blue-600"
+                                                        className="mr-1 mb-1 inline-block rounded-md border border-teal-200 bg-teal-50 px-2 py-1 text-sm text-teal-700"
                                                     >
                                                         <span>{formatReminderDateTime(dStr)}</span>
                                                         <button
                                                             type="button"
                                                             onClick={() => setReminderDatesList(reminderDatesList.filter((d) => d !== dStr))}
-                                                            className="ml-2 shrink-0 text-blue-500 hover:text-blue-700 focus:outline-none"
+                                                            className="ml-2 shrink-0 text-teal-700 hover:text-teal-800 focus:outline-none"
                                                         >
                                                             <X className="size-4" />
                                                         </button>
@@ -890,7 +984,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                     Object.values(
                                         reminders.reduce(
                                             (acc, rem) => {
-                                                const timeKey = new Date(rem.send_at).getTime().toString();
+                                                const timeKey = `${new Date(rem.send_at).getTime()}-${rem.status ?? 'pending'}`;
                                                 if (!acc[timeKey]) acc[timeKey] = [];
                                                 acc[timeKey].push(rem);
                                                 return acc;
@@ -900,6 +994,13 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                     ) as any[][]
                                 ).map((group) => {
                                     const primaryRem = group[0];
+                                    const status: 'pending' | 'sent' | 'cancelled' = primaryRem.status ?? 'pending';
+                                    const heading =
+                                        status === 'sent'
+                                            ? 'Reminder sent to'
+                                            : status === 'cancelled'
+                                              ? 'Reminder cancelled for'
+                                              : 'Reminder scheduled to send to';
                                     return (
                                         <div
                                             key={primaryRem.id}
@@ -910,7 +1011,21 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                     <Send className="h-4 w-4" />
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[13px] leading-relaxed text-[#1a1a1a]">Reminder scheduled to send to</p>
+                                                    <p className="flex items-center gap-2 text-[13px] leading-relaxed text-[#1a1a1a]">
+                                                        {heading}
+                                                        <span
+                                                            data-testid="reminder-status"
+                                                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                                                status === 'sent'
+                                                                    ? 'bg-[#ecfdf5] text-[#047857]'
+                                                                    : status === 'cancelled'
+                                                                      ? 'bg-[#f1f0ee] text-[#6b6661]'
+                                                                      : 'bg-[#fff7ed] text-[#b45309]'
+                                                            }`}
+                                                        >
+                                                            {status === 'sent' ? 'Sent' : status === 'cancelled' ? 'Cancelled' : 'Pending'}
+                                                        </span>
+                                                    </p>
                                                     <div className="mt-1 flex flex-wrap gap-1">
                                                         {group.map((r) => (
                                                             <span
@@ -925,30 +1040,35 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                         on {formatReminderDateTime(primaryRem.send_at)}, {getTimezoneName()}
                                                     </p>
                                                     <p className="text-[11px] text-gray-400">
-                                                        Created {formatCreationText(primaryRem.created_at)} by {primaryRem.created_by || 'Chetan'}
+                                                        Created {formatCreationText(primaryRem.created_at)} by {primaryRem.created_by || 'a teammate'}
                                                     </p>
                                                 </div>
                                             </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setConfirmConfig({
-                                                        title: 'Delete scheduled reminder?',
-                                                        description: `This will delete ${group.length === 1 ? 'this scheduled reminder' : `these ${group.length} scheduled reminders`}. The recipients will no longer receive this email.`,
-                                                        confirmLabel: 'Delete reminder',
-                                                        variant: 'danger',
-                                                        onConfirm: async () => {
-                                                            for (const r of group) {
-                                                                await axios.delete(route('canvases.reminders.destroy', r.id)).catch(console.error);
-                                                            }
-                                                            fetchReminders();
-                                                        },
-                                                    });
-                                                }}
-                                                className="shrink-0 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
+                                            {status === 'pending' && (
+                                                <button
+                                                    type="button"
+                                                    aria-label="Delete scheduled reminder"
+                                                    onClick={() => {
+                                                        setConfirmConfig({
+                                                            title: 'Delete scheduled reminder?',
+                                                            description: `This will delete ${group.length === 1 ? 'this scheduled reminder' : `these ${group.length} scheduled reminders`}. The recipients will no longer receive this email.`,
+                                                            confirmLabel: 'Delete reminder',
+                                                            variant: 'danger',
+                                                            onConfirm: async () => {
+                                                                for (const r of group) {
+                                                                    await axios
+                                                                        .delete(route('canvases.reminders.destroy', r.id))
+                                                                        .catch(console.error);
+                                                                }
+                                                                fetchReminders();
+                                                            },
+                                                        });
+                                                    }}
+                                                    className="shrink-0 rounded-lg p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -977,7 +1097,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                         </Button>
 
                         <p className="text-[14px] leading-tight font-medium text-[#1a1a1a]">Cheers,</p>
-                        <p className="mt-1 text-[14px] leading-tight font-medium text-[#1a1a1a]">Team Pastel</p>
+                        <p className="mt-1 text-[14px] leading-tight font-medium text-[#1a1a1a]">Team CanvasCue</p>
                     </div>
                 </div>
             </div>
@@ -1007,7 +1127,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <Input
                         type="password"
                         placeholder="••••••••"
-                        className="h-10 rounded-md border-gray-300 text-[14px] focus-visible:ring-1 focus-visible:ring-blue-500"
+                        className="h-10 rounded-md border-gray-300 text-[14px] focus-visible:ring-1 focus-visible:ring-teal-500"
                     />
                 </div>
                 <div className="mt-4">

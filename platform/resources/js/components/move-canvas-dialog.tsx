@@ -4,7 +4,20 @@ import { router, usePage } from '@inertiajs/react';
 import { Folder, FolderMinus, FolderOpen, LoaderCircle, Plus } from 'lucide-react';
 import { useState } from 'react';
 
-export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas | null; open: boolean; onClose: () => void }) {
+export function MoveCanvasDialog({
+    canvas,
+    canvasIds,
+    open,
+    onClose,
+    onBulkDone,
+}: {
+    canvas: MockCanvas | null;
+    /** Bulk mode: move several canvases at once through the workspace bulk endpoint. */
+    canvasIds?: string[];
+    open: boolean;
+    onClose: () => void;
+    onBulkDone?: (message: string) => void;
+}) {
     const { projects = [], currentWorkspace } = usePage<{
         projects: Array<{ id: string; name: string; archivedAt?: string | null; canvasCount?: number }>;
         currentWorkspace: { id: string } | null;
@@ -17,10 +30,17 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(canvas?.projectId || null);
     const [isMoving, setIsMoving] = useState(false);
     const [isCreating, setIsCreating] = useState(false);
+    const [bulkChoice, setBulkChoice] = useState(false);
+    const [bulkError, setBulkError] = useState('');
 
-    if (!canvas) return null;
+    const isBulk = (canvasIds?.length ?? 0) > 0;
+    if (!canvas && !isBulk) return null;
 
-    const currentProject = activeProjects.find((p) => p.id === canvas.projectId);
+    const currentProject = canvas ? activeProjects.find((p) => p.id === canvas.projectId) : undefined;
+    const choose = (projectId: string | null) => {
+        setSelectedProjectId(projectId);
+        setBulkChoice(true);
+    };
 
     const handleCreateProject = async () => {
         if (!newProjectName.trim() || !currentWorkspace) {
@@ -48,7 +68,39 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
         }
     };
 
+    const handleBulkMove = async () => {
+        if (!currentWorkspace || !canvasIds) return;
+        setIsMoving(true);
+        setBulkError('');
+        try {
+            const response = await fetch(route('workspaces.canvases.bulk', currentWorkspace.id), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+                },
+                body: JSON.stringify({ action: 'move', canvas_ids: canvasIds, project_id: selectedProjectId }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) throw new Error(data.message || 'The canvases could not be moved.');
+            setBulkChoice(false);
+            onBulkDone?.(data.message ?? 'Canvases moved.');
+            onClose();
+        } catch (error) {
+            setBulkError(error instanceof Error ? error.message : 'The canvases could not be moved.');
+        } finally {
+            setIsMoving(false);
+        }
+    };
+
     const handleMove = () => {
+        if (isBulk) {
+            void handleBulkMove();
+            return;
+        }
+        if (!canvas) return;
         const currentProjectId = canvas.projectId || null;
         if (selectedProjectId === currentProjectId) return;
         setIsMoving(true);
@@ -77,8 +129,14 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
         <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
             <DialogContent className="max-w-[420px] overflow-hidden rounded-2xl border-none p-0 shadow-lg sm:rounded-2xl">
                 <div className="sticky top-0 right-0 left-0 z-10 flex h-14 items-center rounded-tl-xl rounded-tr-xl border-b border-gray-200 bg-gray-100">
-                    <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">Move Canvas to Project</DialogTitle>
-                    <DialogDescription className="sr-only">Choose a project to move this canvas to.</DialogDescription>
+                    <DialogTitle className="mt-4 mb-3 ml-6 text-base font-medium text-gray-800">
+                        {isBulk
+                            ? `Move ${canvasIds!.length} ${canvasIds!.length === 1 ? 'canvas' : 'canvases'} to project`
+                            : 'Move Canvas to Project'}
+                    </DialogTitle>
+                    <DialogDescription className="sr-only">
+                        Choose a project to move {isBulk ? 'these canvases' : 'this canvas'} to.
+                    </DialogDescription>
                 </div>
                 <div className="tw-1ixscod p-5">
                     <div className="max-h-[315px] overflow-y-auto">
@@ -99,20 +157,22 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                                     <div key={project.id} className="relative mt-1">
                                         <button
                                             type="button"
-                                            onClick={() => setSelectedProjectId(project.id)}
+                                            onClick={() => choose(project.id)}
                                             className={`w-full rounded px-4 py-2.5 text-left text-[14px] font-medium transition-colors duration-200 ${
-                                                selectedProjectId === project.id ? 'bg-[#ebf0ff] text-blue-600' : 'text-[#4b4642] hover:bg-gray-100'
+                                                selectedProjectId === project.id && (!isBulk || bulkChoice)
+                                                    ? 'bg-[#ebf0ff] text-teal-700'
+                                                    : 'text-[#4b4642] hover:bg-gray-100'
                                             }`}
                                         >
                                             <span className="mr-3 ml-5 flex max-w-[92%] items-center">
-                                                {selectedProjectId === project.id ? (
-                                                    <FolderOpen className="mt-0.5 mr-3 size-[18px] text-blue-600" />
+                                                {selectedProjectId === project.id && (!isBulk || bulkChoice) ? (
+                                                    <FolderOpen className="mt-0.5 mr-3 size-[18px] text-teal-700" />
                                                 ) : (
                                                     <Folder className="mr-3 size-[18px] text-[#86837f]" />
                                                 )}
                                                 <span className="mr-0.5 inline-block truncate">{project.name}</span>
                                                 <span
-                                                    className={`whitespace-nowrap ${selectedProjectId === project.id ? 'text-blue-600/80' : 'text-[#86837f]'}`}
+                                                    className={`whitespace-nowrap ${selectedProjectId === project.id && (!isBulk || bulkChoice) ? 'text-teal-700/80' : 'text-[#86837f]'}`}
                                                 >
                                                     ({project.canvasCount ?? 0})
                                                 </span>
@@ -148,7 +208,7 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                                                 className="flex-1 bg-transparent text-[14px] text-gray-800 placeholder:text-gray-400 focus:outline-none"
                                                 disabled={isCreating}
                                             />
-                                            {isCreating && <LoaderCircle className="size-4 animate-spin text-blue-500" />}
+                                            {isCreating && <LoaderCircle className="size-4 animate-spin text-teal-700" />}
                                         </div>
                                     </div>
                                 )}
@@ -156,11 +216,34 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                         </div>
                     </div>
 
+                    {isBulk && (
+                        <div className="mt-4 border-t border-gray-200 pt-2 text-left">
+                            <button
+                                type="button"
+                                onClick={() => choose(null)}
+                                className={`flex w-full items-center rounded px-6 py-2 text-left text-sm font-semibold transition-colors ${
+                                    bulkChoice && selectedProjectId === null
+                                        ? 'bg-[#e7e6e5] text-gray-800'
+                                        : 'text-gray-700 hover:bg-gray-100 active:bg-gray-200'
+                                }`}
+                            >
+                                <FolderMinus className="mr-2 size-4 text-gray-500" />
+                                <span>Remove from their projects</span>
+                            </button>
+                        </div>
+                    )}
+
+                    {bulkError && (
+                        <p role="alert" className="mt-3 text-[13px] text-red-600">
+                            {bulkError}
+                        </p>
+                    )}
+
                     {currentProject && (
                         <div className="mt-4 border-t border-gray-200 pt-2 text-left">
                             <button
                                 type="button"
-                                onClick={() => setSelectedProjectId(null)}
+                                onClick={() => choose(null)}
                                 className={`flex w-full items-center rounded px-6 py-2 text-left text-sm font-semibold transition-colors ${
                                     selectedProjectId === null ? 'bg-[#e7e6e5] text-gray-800' : 'text-gray-700 hover:bg-gray-100 active:bg-gray-200'
                                 }`}
@@ -177,8 +260,8 @@ export function MoveCanvasDialog({ canvas, open, onClose }: { canvas: MockCanvas
                         <button
                             type="button"
                             onClick={handleMove}
-                            disabled={selectedProjectId === (canvas.projectId || null) || isMoving}
-                            className="mt-1 mr-1.5 inline-flex h-9 items-center justify-center rounded-lg bg-[#2563ff] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:opacity-50"
+                            disabled={(isBulk ? !bulkChoice : selectedProjectId === (canvas?.projectId || null)) || isMoving}
+                            className="mt-1 mr-1.5 inline-flex h-9 items-center justify-center rounded-lg bg-[#0F766E] px-4 py-2 text-[14px] font-medium text-white shadow-sm transition hover:bg-[#164ff0] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                             {isMoving ? 'Moving...' : 'Move'}
                         </button>

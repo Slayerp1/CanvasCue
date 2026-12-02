@@ -14,7 +14,7 @@ export default function ActivityPage() {
                 <div>
                     <h1 className="text-[22px] font-semibold text-[#111]">{activities.length === 0 ? 'No new activity' : 'New activity'}</h1>
                     {activities.length > 0 && (
-                        <p className="mt-1 text-[14px] text-[#8c8782]">
+                        <p className="mt-1 text-[14px] text-[#6f6964]">
                             {currentWorkspace?.name ?? 'No workspace selected'} · {activityCount} recorded events
                         </p>
                     )}
@@ -29,7 +29,7 @@ export default function ActivityPage() {
                     </section>
                 ) : (
                     <section className="mt-8 overflow-hidden rounded-2xl border border-[#e4e0dc] bg-white">
-                        <div className="border-b border-[#ece8e4] px-6 py-4 text-[11px] font-bold tracking-widest text-[#8c8782] uppercase">
+                        <div className="border-b border-[#ece8e4] px-6 py-4 text-[11px] font-bold tracking-widest text-[#6f6964] uppercase">
                             Latest workspace activity
                         </div>
                         <ol className="divide-y divide-[#ece8e4]">
@@ -58,7 +58,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 
     return (
         <li className="flex gap-4 px-6 py-4 transition-colors hover:bg-[#fbfaf9]">
-            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#eef3ff] text-sm font-semibold text-[#2563ff]">
+            <div className="mt-0.5 grid size-10 shrink-0 place-items-center rounded-full bg-[#ECFDF8] text-sm font-semibold text-[#0F766E]">
                 {activity.actor ? initials(activity.actor.name) : 'CC'}
             </div>
             <div className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ function ActivityRow({ activity }: { activity: Activity }) {
 
                     {hasContext && activity.context?.project_name && <span className="text-[#6f6964]">in {activity.context.project_name}</span>}
 
-                    {activity.createdAt && <time className="ml-1 text-[13px] text-[#8c8782]">{formatTime(activity.createdAt)}</time>}
+                    {activity.createdAt && <time className="ml-1 text-[13px] text-[#6f6964]">{formatTime(activity.createdAt)}</time>}
                 </div>
 
                 {detail && <p className="mt-1 text-[13px] text-[#6f6964]">{detail}</p>}

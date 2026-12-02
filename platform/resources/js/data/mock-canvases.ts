@@ -6,10 +6,16 @@ export interface MockCanvas {
     createdAt: string;
     archivedAt: string | null;
     commentsCount: number;
+    /** The viewer's unread activity on this canvas (the bell on the card). */
+    unreadCount?: number;
     changeRequestsCount?: number;
     approvalCount?: number;
     thumbnailUrl?: string;
+    /** The automatic website screenshot failed (site blocked it, or it stayed blank). */
+    previewFailed?: boolean;
     normalizedUrl?: string;
+    canvasType?: string;
+    extensionOnly?: boolean;
     statuses?: {
         resolved: number;
         active: number;

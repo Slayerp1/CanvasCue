@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Canvases;
 
+use App\Domain\Canvases\Services\ProxyStylesheetRewriter;
 use App\Domain\Canvases\Services\TargetHttpClient;
 use App\Domain\Canvases\Services\UnsafeWebsiteUrlException;
 use App\Http\Controllers\Controller;
@@ -10,11 +11,8 @@ use Illuminate\Support\Facades\Log;
 
 class ResourceProxyController extends Controller
 {
-    public function show(Request $request, TargetHttpClient $targetHttpClient)
+    public function show(Request $request, TargetHttpClient $targetHttpClient, ProxyStylesheetRewriter $stylesheetRewriter)
     {
-        // Authenticated users only. We don't have a canvas context here easily unless passed,
-        // but any logged-in user can use the proxy for resources.
-
         $url = $request->query('url');
 
         if (! is_string($url) || trim($url) === '') {
@@ -42,9 +40,15 @@ class ResourceProxyController extends Controller
             return response('HTML proxying not allowed here', 403);
         }
 
-        return response($fetchResult->body, $fetchResult->status)
+        $body = str_contains(strtolower($contentType), 'text/css')
+            ? $stylesheetRewriter->rewrite($fetchResult->body, $fetchResult->finalUrl->normalized)
+            : $fetchResult->body;
+
+        return response($body, $fetchResult->status)
             ->header('Content-Type', $contentType)
             ->header('Cache-Control', 'public, max-age=3600')
+            ->header('Access-Control-Allow-Origin', '*')
+            ->header('Cross-Origin-Resource-Policy', 'cross-origin')
             // Drop dangerous headers like Set-Cookie
             ->header('X-Content-Type-Options', 'nosniff');
     }

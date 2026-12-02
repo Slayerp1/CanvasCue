@@ -685,6 +685,7 @@ Use ULIDs for externally exposed identifiers. Internal auto-increment IDs are ac
 - `created_by_user_id` nullable
 - `guest_identity_id` nullable
 - `assigned_to_user_id` nullable
+- `visibility` (`public`, `team`)
 - `status`
 - `priority`
 - `anchor_json`
@@ -700,6 +701,7 @@ Use ULIDs for externally exposed identifiers. Internal auto-increment IDs are ac
 - `thread_id`
 - `author_user_id` nullable
 - `guest_identity_id` nullable
+- `visibility` (`public`, `team`)
 - `body`
 - `edited_at` nullable
 - timestamps
@@ -1786,7 +1788,7 @@ Tickets 21 onward should cover guest links, invitations, passwords, deadlines, n
 - [ ] Phase 2 complete
 - [ ] Phase 3 complete
 - [ ] Phase 4 complete
-- [ ] Phase 5 complete
+- [x] Phase 5 complete
 - [ ] Phase 6 complete
 - [ ] Phase 7 complete
 - [ ] Phase 8 complete

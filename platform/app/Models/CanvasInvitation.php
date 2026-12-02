@@ -13,12 +13,16 @@ class CanvasInvitation extends Model
         'canvas_id',
         'email',
         'token_hash',
+        'reminder_token_hash',
         'message',
         'invited_by_user_id',
         'expires_at',
         'accepted_at',
         'revoked_at',
     ];
+
+    /** Token hashes never leave the server. */
+    protected $hidden = ['token_hash', 'reminder_token_hash'];
 
     protected function casts(): array
     {

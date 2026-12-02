@@ -4,4 +4,32 @@ return [
     'quotas' => [
         'canvas_limit' => (int) env('CANVAS_QUOTA_LIMIT', 25),
     ],
+
+    /*
+     * Broken-link scanner: scan automatically when a website canvas is created and when a page gets its
+     * first comment (at most once per `auto_cooldown_minutes` per canvas), and email the owner new issues.
+     */
+    'link_scanner' => [
+        'auto' => filter_var(env('CANVASCUE_LINK_SCAN_AUTO', true), FILTER_VALIDATE_BOOL),
+        'auto_cooldown_minutes' => (int) env('CANVASCUE_LINK_SCAN_COOLDOWN', 30),
+    ],
+
+    /*
+     * Separate-origin review proxy (ADR-007). When `domain` is null the legacy
+     * same-origin sandboxed proxy is used. Production must use a domain that is
+     * not a subdomain of the application's registrable domain.
+     */
+    'proxy' => [
+        'domain' => env('CANVASCUE_PROXY_DOMAIN'),
+        'scheme' => env('CANVASCUE_PROXY_SCHEME', 'http'),
+        'port' => env('CANVASCUE_PROXY_PORT'),
+        'max_response_bytes' => (int) env('CANVASCUE_PROXY_MAX_RESPONSE_BYTES', 15 * 1024 * 1024),
+        // Origins allowed to frame proxied pages (frame-ancestors). Defaults to APP_URL.
+        'frame_ancestors' => array_values(array_filter(array_map('trim', explode(',', (string) env('CANVASCUE_PROXY_FRAME_ANCESTORS', ''))))),
+    ],
+
+    'analytics' => [
+        'enabled' => (bool) env('CANVASCUE_PRODUCT_ANALYTICS_ENABLED', false),
+        'retention_days' => (int) env('CANVASCUE_PRODUCT_ANALYTICS_RETENTION_DAYS', 30),
+    ],
 ];

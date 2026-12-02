@@ -57,6 +57,7 @@ class HandleInertiaRequests extends Middleware
                     'success' => $request->session()->get('success'),
                     'error' => $request->session()->get('error'),
                     'info' => $request->session()->get('info'),
+                    'createdThreadId' => $request->session()->get('created_thread_id'),
                 ],
             ]);
         }
@@ -77,6 +78,7 @@ class HandleInertiaRequests extends Middleware
                     'success' => $request->session()->get('success'),
                     'error' => $request->session()->get('error'),
                     'info' => $request->session()->get('info'),
+                    'createdThreadId' => $request->session()->get('created_thread_id'),
                 ],
             ]);
         }
@@ -106,6 +108,7 @@ class HandleInertiaRequests extends Middleware
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
                 'info' => $request->session()->get('info'),
+                'createdThreadId' => $request->session()->get('created_thread_id'),
             ],
         ]);
     }
@@ -130,13 +133,18 @@ class HandleInertiaRequests extends Middleware
             return [];
         }
 
-        return $workspace->projects()
-            ->withCount('canvases')
+        $projects = $workspace->projects()
+            ->withCount(['canvases' => fn ($query) => $query->visibleTo($user)])
             ->latest()
-            ->get(['id', 'public_id', 'workspace_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
-            ->filter(fn (Project $project) => Gate::forUser($user)->allows('view', $project))
+            ->get(['id', 'public_id', 'workspace_id', 'parent_project_id', 'created_by_user_id', 'name', 'description', 'color', 'visibility', 'archived_at', 'created_at'])
+            ->filter(fn (Project $project) => Gate::forUser($user)->allows('view', $project));
+        // Parent links use public ids, and only point at projects this user can see.
+        $publicIds = $projects->pluck('public_id', 'id');
+
+        return $projects
             ->map(fn (Project $project): array => [
                 'id' => $project->public_id,
+                'parentId' => $project->parent_project_id !== null ? ($publicIds[$project->parent_project_id] ?? null) : null,
                 'name' => $project->name,
                 'description' => $project->description,
                 'color' => $project->color,

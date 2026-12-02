@@ -37,10 +37,13 @@ export default function Profile({
     mustVerifyEmail,
     status,
     notificationPreferences,
+    googleSignIn = null,
 }: {
     mustVerifyEmail: boolean;
     status?: string;
     notificationPreferences: NotificationPreferences;
+    /** Null when Google sign-in is not configured on this server. */
+    googleSignIn?: { connected: boolean } | null;
 }) {
     const { auth } = usePage<SharedData>().props;
 
@@ -86,7 +89,7 @@ export default function Profile({
                     <form onSubmit={submit} className="space-y-0 pb-20">
                         <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
                             <div>
-                                <Label>Profile picture</Label>
+                                <Label htmlFor="avatar-upload">Profile picture</Label>
                                 <p className="text-muted-foreground mt-1 text-sm">Your avatar is displayed near comments and notifications.</p>
                             </div>
                             <div className="flex items-center gap-4">
@@ -104,7 +107,7 @@ export default function Profile({
                                                     type="button"
                                                     aria-label="Upload new avatar"
                                                     onClick={() => avatarInput.current?.click()}
-                                                    className="absolute inset-0 grid place-items-center rounded-full border-2 border-blue-500 bg-white/90 text-blue-600 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600"
+                                                    className="absolute inset-0 grid place-items-center rounded-full border-2 border-teal-500 bg-white/90 text-teal-700 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-teal-600"
                                                 >
                                                     <Camera className="size-7" />
                                                 </button>
@@ -114,6 +117,7 @@ export default function Profile({
                                     </Tooltip>
                                 </TooltipProvider>
                                 <input
+                                    id="avatar-upload"
                                     ref={avatarInput}
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
@@ -142,6 +146,8 @@ export default function Profile({
                                 frequency={data.email_notification_frequency}
                                 onFrequencyChange={(frequency) => setData('email_notification_frequency', frequency)}
                                 description="You will receive emails on new comments or updates."
+                                enabledLabel="Enable email notifications"
+                                frequencyLabel="Email notification frequency"
                             />
                         </SettingsRow>
 
@@ -154,6 +160,8 @@ export default function Profile({
                                 frequency={data.client_email_notification_frequency}
                                 onFrequencyChange={(frequency) => setData('client_email_notification_frequency', frequency)}
                                 description="Your clients will receive emails on new comments or updates."
+                                enabledLabel="Enable client email notifications"
+                                frequencyLabel="Client email notification frequency"
                             />
                         </SettingsRow>
 
@@ -181,18 +189,27 @@ export default function Profile({
                         </div>
                         <Separator />
 
-                        <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
-                            <div>
-                                <Label htmlFor="google-sign-in">Sign in with Google</Label>
-                                <p className="text-muted-foreground mt-1 text-sm">Allow Google sign-in for this account.</p>
-                            </div>
-                            <Switch
-                                id="google-sign-in"
-                                checked={data.google_sign_in_enabled}
-                                onCheckedChange={(checked) => setData('google_sign_in_enabled', checked)}
-                                aria-label="Sign in with Google"
-                            />
-                        </div>
+                        {googleSignIn && (
+                            <>
+                                <div className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(360px,1.65fr)] md:items-center md:gap-16">
+                                    <div>
+                                        <Label htmlFor="google-sign-in">Sign in with Google</Label>
+                                        <p className="text-muted-foreground mt-1 text-sm">
+                                            {googleSignIn.connected
+                                                ? 'Your Google account is linked. Turn this off to require your password.'
+                                                : 'Allow signing in with the Google account that uses this email.'}
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="google-sign-in"
+                                        checked={data.google_sign_in_enabled}
+                                        onCheckedChange={(checked) => setData('google_sign_in_enabled', checked)}
+                                        aria-label="Sign in with Google"
+                                    />
+                                </div>
+                                <Separator />
+                            </>
+                        )}
 
                         {mustVerifyEmail && auth.user.email_verified_at === null && (
                             <div>
@@ -232,7 +249,7 @@ export default function Profile({
                                 disabled={processing || !isDirty}
                                 className={
                                     isDirty
-                                        ? 'h-9 bg-[#2563ff] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
+                                        ? 'h-9 bg-[#0F766E] px-5 text-[13px] font-medium text-white transition-all hover:bg-[#164ff0]'
                                         : 'h-9 cursor-not-allowed border border-gray-200 bg-gray-100 px-5 text-[13px] font-medium text-gray-400'
                                 }
                             >
@@ -264,19 +281,23 @@ function NotificationControl({
     frequency,
     onFrequencyChange,
     description,
+    enabledLabel,
+    frequencyLabel,
 }: {
     enabled: boolean;
     onEnabledChange: (value: boolean) => void;
     frequency: string;
     onFrequencyChange: (value: string) => void;
     description: string;
+    enabledLabel: string;
+    frequencyLabel: string;
 }) {
     return (
         <div className="space-y-3">
-            <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label="Enable notifications" />
+            <Switch checked={enabled} onCheckedChange={onEnabledChange} aria-label={enabledLabel} />
             <p className="text-muted-foreground text-sm">{description}</p>
             <Select value={frequency} onValueChange={onFrequencyChange}>
-                <SelectTrigger className="w-64">
+                <SelectTrigger className="w-64" aria-label={frequencyLabel}>
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -384,7 +405,7 @@ function ChangePasswordDialog() {
                         <Button
                             type="submit"
                             disabled={processing}
-                            className="h-9 bg-[#2563ff] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
+                            className="h-9 bg-[#0F766E] px-4 text-[13px] font-medium text-white hover:bg-[#164ff0]"
                         >
                             Save changes
                         </Button>

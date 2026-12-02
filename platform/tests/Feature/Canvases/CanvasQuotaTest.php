@@ -24,7 +24,7 @@ test('canvas quota is reserved only inside the successful creation transaction',
 
     $this->actingAs($owner)
         ->post(route('projects.canvases.store', $project->public_id), ['source_url' => 'https://example.com'])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('projects.show', $project->public_id, false));
 
     expect(UsageCounter::where('workspace_id', $workspace->id)->value('canvas_count'))->toBe(1);
 });

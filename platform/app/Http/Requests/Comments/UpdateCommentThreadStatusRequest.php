@@ -14,7 +14,7 @@ class UpdateCommentThreadStatusRequest extends FormRequest
         $commentThread = $this->route('commentThread');
 
         return $commentThread instanceof CommentThread
-            && Gate::forUser($this->user())->allows('update', $commentThread);
+            && Gate::forUser($this->user())->allows('changeStatus', $commentThread);
     }
 
     /**
