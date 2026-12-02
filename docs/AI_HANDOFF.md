@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main`. Open: `ci/extension-e2e` (browser extension end-to-end test in CI). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main` at `0e32015`. PRs chetan3460/CanvasCue#1–#6 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
 
@@ -1071,7 +1071,7 @@ State of the plans:
 Recommended next, in order:
 1. ~~Review and merge the `feat/review-polish-and-hardening` PR~~ Merged 2026-12-02 as chetan3460/CanvasCue#4 (`db3f9ed`); both CI jobs passed on GitHub.
 2. Phase 9 items that need the user or real infrastructure (not started): a production deployment and rollback runbook (needs the production host from ADR-006), error tracking (needs a service such as Sentry and its DSN), alert routing and an on-call owner, a backup schedule with RPO/RTO and off-site storage, privacy policy / terms / subprocessor list / abuse workflow (legal), an incident response plan, a security review or penetration test, load tests against a production-like environment, support/admin tools, and purging soft-deleted workspaces, projects and canvases (needs a retention period; deleted canvases keep their files today).
-3. Phase 8 remainders (compatibility telemetry is done, 2026-12-02): a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`). Running the extension's authenticated-site e2e in CI is done (2026-12-02): it runs headless after the build, against `php artisan serve`, via `CANVASCUE_APP_URL`.
+3. Phase 8 remainders (compatibility telemetry is done, 2026-12-02): a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`). Running the extension's authenticated-site e2e in CI is done (2026-12-02, chetan3460/CanvasCue#6; 21/21 in GitHub CI): it runs headless after the build, against `php artisan serve`, via `CANVASCUE_APP_URL`.
 4. ~~Light grey text contrast~~ Done 2026-12-02 for the pages and dialogs in `color-contrast.spec.ts`; add new pages and dialogs to that test as they are built.
 
 Waiting on the user: Google sign-in is built and needs the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports were skipped by decision; revisit only if a team asks for one.
