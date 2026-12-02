@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main`. Open: PR chetan3460/CanvasCue#2 (`chore/dependency-security`) and the homepage / comment-sidebar PR from `feat/homepage-and-comment-sidebar` (branched from `chore/dependency-security`, so it shows only its own changes once #2 is merged).
+**Branch:** `main` at `80580ef`. PRs chetan3460/CanvasCue#1 (commenting, view-only), #2 (dependency security) and #3 (homepage, auth pages, comment sidebar) are all merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
 
