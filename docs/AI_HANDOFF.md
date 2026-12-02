@@ -2,9 +2,14 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `feat/review-ux-guest-access-separate-origin-proxy` (not pushed; `main` is the PR base)
+**Branch:** `main` (PR chetan3460/CanvasCue#1 merged 2026-12-02 as `2edf4bf`). The local checkout is on `chore/dependency-security` (from `main`), which also holds the user's uncommitted work.
 
 ## Outcome
+
+**2026-12-02: Dependency security pass.** Before: npm (platform, production) 16 findings incl. 2 critical; Composer 44 advisories across 11 packages incl. a critical one in `laravel/framework`; renderer 1 high (`zod`) plus dev-only findings from `vitest` 1. After: all audits report 0.
+- `platform/`: `npm audit fix` (lock file only, no `package.json` range changes, no majors). `composer update` of the affected packages with `-W` inside existing constraints: Laravel 12.64 → 12.75, Guzzle 7.15 → 7.17, Symfony 7.4.x patches, CommonMark 2.8 → 2.10, Flysystem, dompdf 3.1.6, Monolog, Carbon and their dependencies.
+- `services/renderer/`: `zod` 3 → 4 (only `src/config.ts` uses it: `z.url()`, `z.treeifyError()`; checked that valid settings parse and bad ones are rejected); dev `vitest` 1 → 5 with `vite` 7 and `@types/node` 22 (CI runs Node 22); new `vitest.config.mts` limits tests to `src/` (vitest 5 no longer skips the untracked `dist/` build output) and gives them a dummy `RENDERER_API_TOKEN`, so `npm test` no longer needs a local `.env` (it failed without one on `main` too; CI does not run the renderer tests).
+- Checks: Pest 624 passed; Pint, Prettier, tsc and the production build clean; Playwright bridge + review-fixtures 9/9, realtime + live-pin + view-only 9/9 (`--workers=1`); renderer tsc, build and 15/15 tests, with and without a `.env`; a fresh `composer install` + `npm ci` of the committed files passes the CI steps. Accessibility suite 6/7: the one failure is a colour-contrast violation in the login page footer (`text-[#8a847e]` in `layouts/auth/auth-simple-layout.tsx`), which comes from the user's uncommitted auth-layout edit, not from these updates.
 
 **2026-12-02: Public-project visitors without a guest link get a view-only review.** Anyone opening a canvas in a public project without a guest link (anonymous, or signed in without membership) used to get comment, reply, reaction and Finish review controls that all posted to members-only routes and failed, and screenshot/attachment/activity links that failed too. The user chose view-only (not a public guest identity):
 - Server: `CanvasController::review` sends `review.guest = {name: null, needsName: false, canComment: false, viewOnly: true}` for these visitors and strips `hasScreenshot`, `screenshotVersion` and comment `attachments` from their thread payload; `GuestAccessController` sends `viewOnly: false` for guest-link guests. All write routes were already rejecting them server-side; that is unchanged.
@@ -999,7 +1004,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Search currently uses bounded indexed-scope plus parameterized substring queries. MySQL full-text indexes remain deferred until production-like measurements justify their relevance/storage tradeoffs.
 - Phase 7 automated accessibility and tested keyboard workflows now have zero critical or serious axe findings on the covered pages.
 - A real VoiceOver/Safari or NVDA/Firefox assistive-technology session remains necessary before claiming WCAG conformance; automated semantics checks are only a proxy.
-- The dependency graph has 16 production-audit findings reported by npm (`npm audit --omit=dev` in `platform/`, 2026-12-02): 2 critical, 9 high, 4 moderate, 1 low; remediation and regression testing should be handled as a dedicated dependency-security issue.
+- Dependency audits are clean as of 2026-12-02 (see Outcome): `npm audit` in `platform/` and `services/renderer/` and `composer audit` in `platform/` all report 0. `services/mcp` and `services/browser-extension` have no dependencies. Re-run the audits before each release.
 - Guest review still uses the direct/bridge-compatible target path because the current controlled proxy endpoint requires an authenticated workspace member. Guest-safe proxy authorization requires a canvas-bound, revocable guest capability rather than exposing the authenticated proxy route.
 - Complex sites can still exceed the proxy MVP's URL rewriting coverage (for example dynamically imported assets or navigation). The browser-extension compatibility layer remains the required fallback rather than weakening sandbox or SSRF controls.
 
@@ -1028,9 +1033,9 @@ State of the plans:
 - The four items that were "next" on the `docs/PASTEL_GAP_ANALYSIS.md` list are built: outgoing webhooks (`app/Domain/Webhooks`, Settings → Integrations, "Send to webhook"), per-thread activity history (`review.comment-threads/{id}/activity`), "Only me" canvases (`is_private`), and the broken-link scanner (`app/Domain/LinkScanner`, `canvases.link-scan.*`). Check that document for anything still open before choosing new Pastel work.
 
 Recommended next, in order:
-1. PR chetan3460/CanvasCue#1 has the commenting work (`cc9ccf3`), the e2e fixes (`7657a69`) and the public view-only change; get it reviewed and merged. The user's own uncommitted work (homepage, sidebar rebuild, triage label colours) is separate.
+1. ~~Get PR chetan3460/CanvasCue#1 reviewed and merged~~ Merged 2026-12-02 (`2edf4bf`, merge commit; CI passed). The user's own uncommitted work (homepage, sidebar rebuild, triage label colours) was not part of it and is still uncommitted on the feature branch.
 2. ~~Public-project viewers without a guest token see a comment composer that is rejected~~ Done 2026-12-02: they get a view-only page (user's choice over a public guest-identity path).
-3. A dedicated dependency-security issue for the npm audit findings (see Known limitations).
+3. ~~A dedicated dependency-security issue for the npm audit findings~~ Done 2026-12-02 on branch `chore/dependency-security` (see Outcome).
 4. Playwright coverage for changing a thread's visibility (team-only) in the browser.
 5. Optional commenting follow-up: draw pins inside the reviewed frame so they never trail the page by a frame (see `docs/research/PASTEL_COMMENTING_PERFORMANCE_ANALYSIS.md`).
 6. ESLint reports 106 errors and 6 warnings in older files (mostly `no-explicit-any` in `projects/show.tsx`, `share-modal.tsx`, `project-settings-dialog.tsx`, `settings/workspace.tsx`, `dashboard.tsx`); none in the commenting code. Lint is not in the AGENTS.md required checks.
