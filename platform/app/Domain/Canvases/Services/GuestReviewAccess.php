@@ -91,10 +91,21 @@ class GuestReviewAccess
      */
     public function acceptsGuestComments(Canvas $canvas): bool
     {
-        return $canvas->guest_commenting_enabled
-            && ! $canvas->feedback_deadline_at?->isPast()
-            && $canvas->status === Canvas::STATUS_ACTIVE
-            && $canvas->archived_at === null;
+        return $this->guestCommentBlockReason($canvas) === null;
+    }
+
+    /**
+     * Why guests cannot comment on this canvas right now (null when they can): "paused" (commenting
+     * turned off), "deadline" (the feedback deadline has passed) or "closed" (finished or archived).
+     */
+    public function guestCommentBlockReason(Canvas $canvas): ?string
+    {
+        return match (true) {
+            ! $canvas->guest_commenting_enabled => 'paused',
+            (bool) $canvas->feedback_deadline_at?->isPast() => 'deadline',
+            $canvas->status !== Canvas::STATUS_ACTIVE || $canvas->archived_at !== null => 'closed',
+            default => null,
+        };
     }
 
     /**

@@ -319,6 +319,8 @@ export interface CanvasReview {
             canComment: boolean;
             /** Public-project visitor without a guest link: can read, not take part. */
             viewOnly?: boolean;
+            /** Why a guest cannot comment right now (null when they can). */
+            commentBlockReason?: 'paused' | 'deadline' | 'closed' | null;
         };
         viewportPresets: ViewportPreset[];
     };

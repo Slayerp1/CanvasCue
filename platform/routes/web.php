@@ -383,7 +383,8 @@ if (app()->environment('local', 'testing')) {
             'title' => 'Realtime E2E Canvas',
             'status' => Canvas::STATUS_ACTIVE,
             'guest_access_mode' => Canvas::GUEST_ACCESS_INVITED,
-            'guest_commenting_enabled' => true,
+            // "off" pauses guest commenting (read-only guest tests).
+            'guest_commenting_enabled' => $request->input('guest_commenting') !== 'off',
             'password_hash' => Hash::make($guestPassword),
             'source_url' => $targetUrl,
             'normalized_url' => $targetUrl,

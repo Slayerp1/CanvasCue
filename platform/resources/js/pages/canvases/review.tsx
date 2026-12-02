@@ -97,10 +97,12 @@ type BridgePayload = {
 type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click' | 'target:anchors' | 'target:key';
 
 export default function CanvasReviewPage(props: CanvasReviewProps) {
-    // A public-project visitor without a guest link has no guest identity to comment with.
-    const viewOnly = props.canvas.review.guest?.viewOnly === true || (props.isGuest === true && !props.guestToken);
+    // Comments are read-only for a public-project visitor without a guest link (no guest identity) and for
+    // a guest while guest commenting is blocked (paused, past the deadline, or the review is closed).
+    const guest = props.canvas.review.guest;
+    const commentsReadOnly = props.isGuest === true && (guest?.viewOnly === true || !props.guestToken || guest?.canComment === false);
     return (
-        <ViewOnlyContext.Provider value={viewOnly}>
+        <ViewOnlyContext.Provider value={commentsReadOnly}>
             <GuestNameGate guestToken={props.isGuest ? (props.guestToken ?? null) : null} needsName={props.canvas.review.guest?.needsName === true}>
                 <CanvasReviewSurface {...props} />
             </GuestNameGate>
@@ -110,7 +112,17 @@ export default function CanvasReviewPage(props: CanvasReviewProps) {
 
 function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
     const requireGuestName = useRequireGuestName();
-    const viewOnly = useViewOnly();
+    // Comments are read-only for this viewer (see CanvasReviewPage).
+    const commentsReadOnly = useViewOnly();
+    // No guest link at all: nothing to take part with, so Finish review is hidden too.
+    const viewOnly = isGuest && (canvas.review.guest?.viewOnly === true || !guestToken);
+    const readOnlyNotice = viewOnly
+        ? 'View only · Ask the canvas owner for a review link to comment'
+        : canvas.review.guest?.commentBlockReason === 'paused'
+          ? 'Commenting is paused for this review'
+          : canvas.review.guest?.commentBlockReason === 'deadline'
+            ? 'The feedback deadline has passed'
+            : 'This review is closed for new comments';
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -325,7 +337,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
     }, [bridgeState.path]);
 
     function toggleReviewMode() {
-        if (viewOnly) return;
+        if (commentsReadOnly) return;
         if (versionClosed && mode === 'browse') return;
         // A guest is asked for their name once, before they can start pinning comments.
         if (mode === 'browse') requireGuestName(switchReviewMode);
@@ -1295,7 +1307,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                                             statusFilter={statusFilter}
                                             activeThreadId={activeThreadId}
                                             draft={draftAnchor}
-                                            canComment={!isFinished && !viewOnly}
+                                            canComment={!isFinished && !commentsReadOnly}
                                             onDraft={({ anchor, framePoint }) => {
                                                 setDraftAnchor(anchor);
                                                 setDraftFramePoint(framePoint);
@@ -1734,12 +1746,12 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                 </div>
 
                 <div className="order-first col-span-2 flex items-center justify-center gap-3 text-sm font-semibold xl:absolute xl:left-1/2 xl:order-none xl:-translate-x-1/2">
-                    {viewOnly ? (
+                    {commentsReadOnly ? (
                         <p
                             data-testid="view-only-notice"
                             className="rounded-full border border-[#e7e5e4] bg-[#fafaf9] px-3 py-1.5 text-[13px] font-medium text-[#57534e]"
                         >
-                            View only · Ask the canvas owner for a review link to comment
+                            {readOnlyNotice}
                         </p>
                     ) : (
                         <>
