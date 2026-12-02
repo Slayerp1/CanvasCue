@@ -13,5 +13,7 @@ Schedule::command('canvascue:send-digests')->everyThirtyMinutes()->withoutOverla
 Schedule::command('canvascue:analytics-prune')->daily()->withoutOverlapping();
 // Unused files (deleted versions, replaced images, unpacked sites, abandoned uploads); deleted canvases keep theirs.
 Schedule::command('canvascue:prune-storage')->dailyAt('03:30')->withoutOverlapping();
+// Nightly backup with 30-day retention and optional off-site copy (does nothing unless CANVASCUE_BACKUPS_ENABLED).
+Schedule::command('canvascue:backup --reason=scheduled')->dailyAt('02:30')->withoutOverlapping();
 // Emails OPS_ALERT_EMAIL when the /health status changes.
 Schedule::command('canvascue:health-alert')->everyFiveMinutes()->withoutOverlapping();

@@ -81,6 +81,10 @@ jobs:
             npm ci
             npm run build
 
+            # Back up before migrating. Does nothing unless CANVASCUE_BACKUPS_ENABLED=true in the server's
+            # .env; a failed backup exits non-zero and stops the deploy before the database changes.
+            php artisan canvascue:backup --reason=pre-deploy
+
             # Maintenance mode only around migrations; always bring the site back up.
             php artisan down --retry=15 || true
             trap 'php artisan up' EXIT

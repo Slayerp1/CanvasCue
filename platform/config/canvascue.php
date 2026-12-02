@@ -29,6 +29,18 @@ return [
         'alert_email' => env('OPS_ALERT_EMAIL'),
     ],
 
+    /*
+     * Backups (scripts/ops/backup.sh, docs/BACKUP_AND_RESTORE.md). Off by default so development machines
+     * do not back up on a schedule. `path` must be outside storage/app, which the backup itself archives.
+     * `disk` names a filesystem disk (for example an encrypted S3 bucket) that receives an off-site copy.
+     */
+    'backups' => [
+        'enabled' => filter_var(env('CANVASCUE_BACKUPS_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'path' => env('CANVASCUE_BACKUPS_PATH', dirname(base_path()).'/backups'),
+        'retention_days' => (int) env('CANVASCUE_BACKUPS_RETENTION_DAYS', 30),
+        'disk' => env('CANVASCUE_BACKUPS_DISK'),
+    ],
+
     'link_scanner' => [
         'auto' => filter_var(env('CANVASCUE_LINK_SCAN_AUTO', true), FILTER_VALIDATE_BOOL),
         'auto_cooldown_minutes' => (int) env('CANVASCUE_LINK_SCAN_COOLDOWN', 30),
