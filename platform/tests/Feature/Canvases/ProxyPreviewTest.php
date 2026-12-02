@@ -35,7 +35,9 @@ test('authorized user can load controlled proxy preview html', function () {
         ->assertSee('/_proxy/resource?', false)
         ->assertSee(rawurlencode('https://example.com/hero%20image.jpg'), false)
         ->assertSee('signature=', false)
-        ->assertSee('<h1>Hello</h1>', false);
+        ->assertSee('<h1>Hello</h1>', false)
+        // Opened directly in a tab, the target's scripts still get an opaque origin (no app session).
+        ->assertHeader('Content-Security-Policy', "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-popups;");
 });
 
 test('review state exposes proxy source after direct iframe is blocked', function () {

@@ -32,24 +32,40 @@ class ResourceProxyController extends Controller
             return response('Proxy fetch failed', 502);
         }
 
-        // Return the body with the appropriate content type
-        $contentType = $fetchResult->headers['Content-Type'][0] ?? 'application/octet-stream';
+        // Header names are case-insensitive; upstream servers send any casing.
+        $contentType = 'application/octet-stream';
+        foreach ($fetchResult->headers as $name => $values) {
+            if (strtolower((string) $name) === 'content-type') {
+                $contentType = (string) (is_array($values) ? ($values[0] ?? $contentType) : $values);
+            }
+        }
+        $mediaType = strtolower(trim(explode(';', $contentType)[0]));
 
         // Block proxying HTML documents through this generic resource proxy to avoid phishing/XSS risks
-        if (str_contains(strtolower($contentType), 'text/html')) {
+        if (str_contains($mediaType, 'html')) {
             return response('HTML proxying not allowed here', 403);
         }
 
-        $body = str_contains(strtolower($contentType), 'text/css')
+        $body = $mediaType === 'text/css'
             ? $stylesheetRewriter->rewrite($fetchResult->body, $fetchResult->finalUrl->normalized)
             : $fetchResult->body;
 
-        return response($body, $fetchResult->status)
+        $response = response($body, $fetchResult->status)
             ->header('Content-Type', $contentType)
             ->header('Cache-Control', 'public, max-age=3600')
             ->header('Access-Control-Allow-Origin', '*')
             ->header('Cross-Origin-Resource-Policy', 'cross-origin')
-            // Drop dangerous headers like Set-Cookie
-            ->header('X-Content-Type-Options', 'nosniff');
+            ->header('X-Content-Type-Options', 'nosniff')
+            // This route serves third-party files from the app's own origin. Opened on its own (not as an
+            // image, stylesheet, font or script inside a page), a file must not run script here: an SVG or
+            // XML file with <script> would otherwise run with the viewer's CanvasCue session.
+            ->header('Content-Security-Policy', "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox");
+
+        // Types that can carry script as documents are also sent as downloads, never shown inline.
+        if (preg_match('#(svg|xml|xhtml|javascript)#', $mediaType) === 1 && $mediaType !== 'application/javascript' && $mediaType !== 'text/javascript') {
+            $response->header('Content-Disposition', 'attachment');
+        }
+
+        return $response;
     }
 }
