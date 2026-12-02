@@ -710,6 +710,7 @@ HTML;
                 assignee: $assignee,
                 priority: $request->validated('priority'),
                 labels: $request->validated('labels', []),
+                labelColors: $request->validated('label_colors', []),
             );
         } catch (\InvalidArgumentException $exception) {
             throw ValidationException::withMessages([

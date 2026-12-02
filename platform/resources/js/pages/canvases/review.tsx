@@ -43,6 +43,7 @@ import {
     FilePlus2,
     LoaderCircle,
     MessageSquare,
+    Monitor,
     MousePointer2,
     Pencil,
     RefreshCw,
@@ -1656,16 +1657,15 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                         className={`hidden h-9 w-9 place-items-center rounded-md border-gray-200 p-0 hover:bg-gray-50 hover:text-gray-900 sm:grid ${
                             isResponsive ? 'border-[#0F766E] bg-[#ECFDF8] text-[#0F766E]' : 'bg-white text-gray-700'
                         }`}
-                        aria-label="Responsive preview"
+                        aria-label={isResponsive ? 'Switch to desktop view' : 'Switch to mobile view'}
                         title={isResponsive ? 'Back to desktop' : 'Preview on phones and tablets'}
-                        aria-pressed={isResponsive}
                         onClick={() => {
                             const desktop =
                                 canvas.review.viewportPresets.find((preset) => preset.id === 'desktop') ?? canvas.review.viewportPresets[0];
                             changeViewport(isResponsive ? desktop : lastResponsive);
                         }}
                     >
-                        <Smartphone className="size-4" />
+                        {isResponsive ? <Monitor className="size-4" /> : <Smartphone className="size-4" />}
                     </Button>
                     {isGuest ? (
                         <span className="hidden h-9 items-center rounded-md border border-gray-200 bg-white px-3 text-sm text-gray-700 sm:inline-flex">

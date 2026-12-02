@@ -5,15 +5,24 @@ import { LinkScanFooter } from '@/components/review/link-scan';
 import { NextStepsPanel } from '@/components/review/next-steps-panel';
 import { ScreenshotViewer } from '@/components/review/screenshot-viewer';
 import {
-    appendMention,
+    AssigneeSelect,
+    CommentContent,
+    commentTime,
+    EmojiInsertButton,
+    InitialsAvatar,
+    LabelChip,
+    LabelPicker,
+    ReplyEntry,
+    SectionHeading,
+    StatusSelect,
+    useCommentActions,
+} from '@/components/review/thread-detail-parts';
+import {
     AttachmentPicker,
     firstAttachmentError,
     isThreadOnPage,
-    MentionSuggestions,
     nextThreadStatuses,
-    ReviewCommentItem,
     TeamOnlyBadge,
-    TeamOnlyToggle,
     type ReplyForm,
     type ThreadStatusForm,
     type ThreadTriageForm,
@@ -24,6 +33,7 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
@@ -32,31 +42,39 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { type ReviewAssignee, type ReviewMentionSuggestion, type ReviewThread, type ReviewThreadStatus } from '@/types';
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import {
     ArrowDownUp,
+    ArrowUp,
     Bell,
-    Check,
     CheckCheck,
-    ChevronDown,
     ChevronLeft,
     ChevronRight,
     ChevronUp,
+    CircleDashed,
+    Copy,
+    Ellipsis,
+    Eye,
+    EyeOff,
     Filter,
     Link2,
+    List,
     ListChecks,
     LoaderCircle,
     Maximize2,
     MessageSquare,
     Monitor,
+    Pencil,
     Search,
-    Send,
     Smartphone,
     SquareCheck,
     Tablet,
+    Tag,
+    Trash2,
+    UserCog,
     X,
 } from 'lucide-react';
-import { memo, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
 /** Status presentation shared by sidebar chips, cards and pins. */
 export const STATUS_META: Record<ReviewThreadStatus, { label: string; color: string }> = {
@@ -859,11 +877,6 @@ function ThreadDetail({
     const viewOnly = useViewOnly();
     const isTeamThread = thread.visibility === 'team';
     const visibilityForm = useForm<{ visibility: 'public' | 'team' }>({ visibility: isTeamThread ? 'public' : 'team' });
-
-    function toggleVisibility() {
-        visibilityForm.transform(() => ({ visibility: isTeamThread ? 'public' : 'team' }));
-        visibilityForm.post(route('review.comment-threads.visibility.update', thread.id), { preserveScroll: true });
-    }
     const replyForm = useForm<ReplyForm>({ body: '', visibility: isTeamThread ? 'team' : 'public', attachments: [] });
     const statusForm = useForm<ThreadStatusForm>({ status: thread.status });
     const triageForm = useForm<ThreadTriageForm>({
@@ -871,10 +884,33 @@ function ThreadDetail({
         priority: thread.priority,
         labels: thread.labels.join(', '),
     });
-    const [labelDraft, setLabelDraft] = useState('');
-    const statusOptions = [thread.status, ...nextThreadStatuses(thread.status)];
-    const DeviceIcon = deviceIcon(thread);
+    const [copyState, setCopyState] = useState<'idle' | 'link' | 'prompt' | 'failed'>('idle');
+    const [confirmingDelete, setConfirmingDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+    const replyRef = useRef<HTMLTextAreaElement | null>(null);
+
+    const initial = thread.comments.find((comment) => comment.kind === 'thread_initial_comment') ?? thread.comments[0] ?? null;
+    const replies = thread.comments.filter((comment) => comment !== initial);
+    const initialActions = useCommentActions(
+        initial ?? {
+            id: '',
+            body: '',
+            authorName: '',
+            createdAt: null,
+            editedAt: null,
+            deletedAt: null,
+            isDeleted: true,
+            kind: null,
+            visibility: 'public',
+            canUpdate: false,
+            canDelete: false,
+        },
+        guestToken,
+    );
+    const labelColors = useMemo(() => new Map(availableLabels.map((label) => [label.name, label.color])), [availableLabels]);
     const client = thread.anchor.client;
+    const allowedStatuses = nextThreadStatuses(thread.status);
 
     // Opening a thread marks it read for members.
     const { onThreadsRead } = rest;
@@ -889,8 +925,9 @@ function ThreadDetail({
         function onKey(event: KeyboardEvent) {
             const target = event.target as HTMLElement | null;
             if (isTypingTarget(target) || event.metaKey || event.ctrlKey || event.altKey) return;
-            // Keys pressed in a dialog (the screenshot viewer, confirmations) belong to it: Escape closes only the dialog.
-            if (target?.closest('[role="dialog"], [role="alertdialog"]')) return;
+            // Keys pressed in an open dialog or menu (screenshot viewer, confirmations, dropdowns) belong to it.
+            // A dialog that is closing (fading out) can still hold focus, so it does not count.
+            if (target?.closest('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"]')) return;
             if (event.key === 'Escape') onBack();
             if (event.key === 'j') onStep(1);
             if (event.key === 'k') onStep(-1);
@@ -910,17 +947,77 @@ function ThreadDetail({
         statusForm.post(route('review.comment-threads.status.update', thread.id), { preserveScroll: true });
     }
 
-    function saveTriage(changes: Partial<{ assigned_to_user_id: string; labels: string[] }>) {
+    function saveTriage(changes: Partial<{ assigned_to_user_id: string; labels: string[]; label_colors: Record<string, string> }>) {
         triageForm.transform(() => ({
             assigned_to_user_id: changes.assigned_to_user_id ?? (thread.assignee ? String(thread.assignee.id) : ''),
             priority: thread.priority,
             labels: changes.labels ?? thread.labels,
+            ...(changes.label_colors ? { label_colors: changes.label_colors } : {}),
         }));
         triageForm.post(route('review.comment-threads.triage.update', thread.id), { preserveScroll: true });
     }
 
-    function submitReply(event: FormEvent<HTMLFormElement>) {
-        event.preventDefault();
+    function toggleVisibility() {
+        visibilityForm.transform(() => ({ visibility: isTeamThread ? 'public' : 'team' }));
+        visibilityForm.post(route('review.comment-threads.visibility.update', thread.id), { preserveScroll: true });
+    }
+
+    function flashCopy(state: 'link' | 'prompt' | 'failed') {
+        setCopyState(state);
+        window.setTimeout(() => setCopyState('idle'), 2000);
+    }
+
+    async function copyLink() {
+        try {
+            await navigator.clipboard.writeText(await commentLink(thread, rest.canvasId, isGuest, rest.siteUrl ?? null));
+            flashCopy('link');
+        } catch {
+            flashCopy('failed');
+        }
+    }
+
+    async function copyPrompt() {
+        try {
+            await navigator.clipboard.writeText(threadAsPrompt(thread, rest.siteUrl ?? null));
+            flashCopy('prompt');
+        } catch {
+            flashCopy('failed');
+        }
+    }
+
+    /** Members delete the whole comment (archived, kept for audit history), like bulk delete. */
+    async function deleteThread() {
+        setDeleting(true);
+        setDeleteError(null);
+        try {
+            const response = await fetch(route('canvases.review.comment-threads.bulk', rest.canvasId), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+                },
+                body: JSON.stringify({ thread_ids: [thread.id], action: 'delete' }),
+            });
+            const data = (await response.json().catch(() => ({}))) as { updated?: number };
+            if (!response.ok || !data.updated) {
+                setDeleteError(response.ok ? "You don't have permission to delete this comment." : 'The comment could not be deleted.');
+                return;
+            }
+            setConfirmingDelete(false);
+            onBack();
+            router.reload({ only: ['canvas'] });
+        } catch {
+            setDeleteError('The comment could not be deleted.');
+        } finally {
+            setDeleting(false);
+        }
+    }
+
+    function submitReply(event?: FormEvent<HTMLFormElement>) {
+        event?.preventDefault();
+        if (replyForm.processing || replyForm.data.body.trim() === '') return;
         requireGuestName(sendReply);
     }
 
@@ -937,126 +1034,216 @@ function ThreadDetail({
         });
     }
 
+    function insertIntoReply(text: string) {
+        const field = replyRef.current;
+        const body = replyForm.data.body;
+        const start = field?.selectionStart ?? body.length;
+        const end = field?.selectionEnd ?? body.length;
+        replyForm.setData('body', body.slice(0, start) + text + body.slice(end));
+        window.requestAnimationFrame(() => {
+            field?.focus();
+            field?.setSelectionRange(start + text.length, start + text.length);
+        });
+    }
+
+    // @mention suggestions appear while the last word being typed starts with "@".
+    const mentionQuery = /(?:^|\s)@([\w.-]*)$/.exec(replyForm.data.body)?.[1] ?? null;
+    const mentionMatches =
+        mentionQuery === null
+            ? []
+            : mentionSuggestions.filter(
+                  (suggestion) =>
+                      suggestion.token.toLowerCase().startsWith(mentionQuery.toLowerCase()) ||
+                      suggestion.name.toLowerCase().includes(mentionQuery.toLowerCase()),
+              );
+
+    const pagePath = thread.anchor.route.path ?? '';
+    const pageLabel = /^\/page\/\d+$/.test(pagePath)
+        ? `Page ${pagePath.slice(6)}`
+        : pagePath.startsWith('/image/')
+          ? (thread.anchor.route.title ?? 'Image')
+          : pagePath || 'Unknown page';
+    const canDeleteThread = !isGuest || Boolean(initial?.canDelete);
+    const triageError = statusForm.errors.status ?? triageForm.errors.assigned_to_user_id ?? firstLabelError(triageForm.errors);
+
     return (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex items-center justify-between border-b border-[#e7e5e2] bg-white px-2 py-2">
-                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[13px]" onClick={onBack}>
-                    <ChevronLeft className="size-4" /> Back
-                </Button>
-                <CopyCommentLinkButton thread={thread} canvasId={rest.canvasId} isGuest={isGuest} siteUrl={rest.siteUrl ?? null} />
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#f5f5f4]">
+            <div className="flex h-11 shrink-0 items-center justify-between pr-1 pl-1.5">
+                <button
+                    type="button"
+                    onClick={onBack}
+                    className="flex items-center gap-0.5 rounded-md py-1 pr-2 pl-1 text-[14px] font-medium text-[#44403c] hover:text-[#1c1917] focus-visible:ring-2 focus-visible:ring-[#0F766E]/30 focus-visible:outline-none"
+                >
+                    <ChevronLeft className="size-4 text-[#78716c]" aria-hidden="true" /> Back
+                </button>
                 {position >= 0 && (
-                    <div className="flex items-center gap-1 text-[13px] text-[#6b6661]">
+                    <div className="flex items-center text-[14px] text-[#1c1917]">
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="size-7"
+                            className="size-8 rounded-lg text-[#78716c]"
                             disabled={position <= 0}
                             onClick={() => onStep(-1)}
                             aria-label="Previous comment (K)"
                         >
-                            <ChevronUp className="size-4" />
+                            <ChevronLeft className="size-4" />
                         </Button>
-                        <span aria-live="polite">
+                        <span aria-live="polite" className="tabular-nums">
                             {position + 1} of {total}
                         </span>
                         <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="size-7"
+                            className="size-8 rounded-lg text-[#78716c]"
                             disabled={position >= total - 1}
                             onClick={() => onStep(1)}
                             aria-label="Next comment (J)"
                         >
-                            <ChevronDown className="size-4" />
+                            <ChevronRight className="size-4" />
                         </Button>
                     </div>
                 )}
             </div>
 
-            <div className="flex-1 overflow-y-auto">
-                <div className="grid min-w-0 gap-3 border-b border-[#e7e5e2] bg-white p-3">
-                    <div className="flex items-center gap-2">
-                        <NumberBadge thread={thread} />
-                        <span className="truncate text-[13px] font-semibold">{thread.creator.name}</span>
-                        <span className="text-[13px] text-[#8a847e]">{shortDate(thread.createdAt)}</span>
-                        {isTeamThread && <TeamOnlyBadge />}
-                        {!isGuest && (
-                            <button
-                                type="button"
-                                onClick={toggleVisibility}
-                                disabled={visibilityForm.processing}
-                                className="ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-[12px] text-[#6b6661] hover:bg-[#f1f0ee] hover:text-[#242424] disabled:opacity-50"
-                                title={isTeamThread ? 'Guests will see this comment' : 'Hide this comment from guests'}
-                            >
-                                {isTeamThread ? 'Show to everyone' : 'Make team-only'}
-                            </button>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2.5">
+                <div className="overflow-hidden rounded-lg bg-white shadow-[0_1px_2px_rgba(28,25,23,0.06)]">
+                    {/* Initial comment */}
+                    <article className="grid gap-1.5 px-2.5 pt-2.5 pb-2" aria-label={`Comment ${thread.number ?? ''} from ${thread.creator.name}`}>
+                        {initialActions.deleteDialog}
+                        <div className="flex min-w-0 items-center gap-2">
+                            <span className="flex shrink-0 items-center">
+                                <span
+                                    className="relative z-[1] grid size-8 place-items-center rounded-full border-2 border-white text-[13px] font-medium text-white"
+                                    style={{ backgroundColor: STATUS_META[thread.status].color }}
+                                    aria-label={`Comment ${thread.number ?? ''}, ${STATUS_META[thread.status].label}`}
+                                >
+                                    {thread.number ?? '•'}
+                                </span>
+                                <InitialsAvatar name={thread.creator.name} size={32} className="-ml-1.5" />
+                            </span>
+                            <span className="truncate text-[14px] font-semibold text-[#44403c]">{thread.creator.name}</span>
+                            <time dateTime={thread.createdAt ?? undefined} className="shrink-0 text-[14px] text-[#78716c]">
+                                {commentTime(thread.createdAt)}
+                            </time>
+                            {isTeamThread && <TeamOnlyBadge />}
+                            <span className="ml-auto flex shrink-0 items-center gap-1">
+                                {copyState !== 'idle' && (
+                                    <span role="status" className="text-[12px] text-[#0F766E]">
+                                        {copyState === 'link' ? 'Link copied' : copyState === 'prompt' ? 'Prompt copied' : "Couldn't copy"}
+                                    </span>
+                                )}
+                                <DropdownMenu modal={false}>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="icon"
+                                            className="size-8 rounded-lg text-[#44403c]"
+                                            aria-label="More actions"
+                                        >
+                                            <Ellipsis className="size-4" aria-hidden="true" />
+                                        </Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end" className="min-w-44 rounded-lg border-[#e7e5e4]">
+                                        {initial?.canUpdate && !initial.isDeleted && (
+                                            <DropdownMenuItem onSelect={() => initialActions.setEditing(true)} className="text-[14px]">
+                                                <Pencil aria-hidden="true" /> Edit
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuItem onSelect={() => void copyLink()} className="text-[14px]">
+                                            <Link2 aria-hidden="true" /> Copy link
+                                        </DropdownMenuItem>
+                                        {!isGuest && (
+                                            <DropdownMenuItem onSelect={() => void copyPrompt()} className="text-[14px]">
+                                                <Copy aria-hidden="true" /> Copy as prompt
+                                            </DropdownMenuItem>
+                                        )}
+                                        {!isGuest && (
+                                            <DropdownMenuItem
+                                                onSelect={toggleVisibility}
+                                                disabled={visibilityForm.processing}
+                                                className="text-[14px]"
+                                            >
+                                                {isTeamThread ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+                                                {isTeamThread ? 'Show to everyone' : 'Make team-only'}
+                                            </DropdownMenuItem>
+                                        )}
+                                        {canDeleteThread && (
+                                            <>
+                                                <DropdownMenuSeparator />
+                                                <DropdownMenuItem
+                                                    onSelect={() => (isGuest ? initialActions.setConfirmingDelete(true) : setConfirmingDelete(true))}
+                                                    className="text-[14px] text-red-600 focus:text-red-700"
+                                                >
+                                                    <Trash2 aria-hidden="true" /> Delete
+                                                </DropdownMenuItem>
+                                            </>
+                                        )}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            </span>
+                        </div>
+                        {initial ? (
+                            <CommentContent comment={initial} guestToken={guestToken} actions={initialActions} />
+                        ) : (
+                            <p className="text-[14px] text-[#78716c] italic">No comment text.</p>
                         )}
-                    </div>
+                    </article>
 
-                    <div className="grid grid-cols-2 gap-2 [&>label]:min-w-0">
-                        <label className="grid gap-1 text-[12px] font-medium text-[#6b6661]">
-                            Status
+                    {replies.map((reply) => (
+                        <ReplyEntry key={reply.id} comment={reply} guestToken={guestToken} />
+                    ))}
+
+                    {/* Status and assignee */}
+                    <section className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)] gap-2 border-t border-[#e7e5e4] px-2.5 py-3">
+                        <div className="grid min-w-0 gap-1.5">
+                            <SectionHeading icon={CircleDashed}>Status</SectionHeading>
                             {isGuest ? (
-                                <span className="flex h-8 items-center gap-1.5 rounded-md border border-[#e2e0dd] px-2 text-[13px] text-[#242424]">
+                                <span className="flex h-[38px] items-center gap-1.5 rounded-lg border border-[#d6d3d1] px-2 text-[14px] text-[#44403c]">
                                     <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_META[thread.status].color }} />
                                     {STATUS_META[thread.status].label}
                                 </span>
                             ) : (
-                                <span className="relative">
-                                    <span
-                                        className="pointer-events-none absolute top-1/2 left-2 size-2 -translate-y-1/2 rounded-full"
-                                        style={{ backgroundColor: STATUS_META[thread.status].color }}
-                                    />
-                                    <select
-                                        value={thread.status}
-                                        disabled={statusForm.processing}
-                                        onChange={(event) => updateStatus(event.target.value as ReviewThreadStatus)}
-                                        className="h-8 w-full rounded-md border border-[#e2e0dd] bg-white pr-1 pl-6 text-[13px] text-[#242424]"
-                                    >
-                                        {statusOptions.map((status) => (
-                                            <option key={status} value={status}>
-                                                {status === thread.status ? STATUS_META[status].label : `Move to ${STATUS_META[status].label}`}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </span>
+                                <StatusSelect
+                                    value={thread.status}
+                                    meta={STATUS_META}
+                                    allowed={allowedStatuses}
+                                    disabled={statusForm.processing}
+                                    onChange={updateStatus}
+                                />
                             )}
-                        </label>
-                        <label className="grid gap-1 text-[12px] font-medium text-[#6b6661]">
-                            Assignee
+                        </div>
+                        <div className="grid min-w-0 gap-1.5">
+                            <SectionHeading icon={UserCog}>Assignee</SectionHeading>
                             {isGuest ? (
-                                <span className="flex h-8 items-center rounded-md border border-[#e2e0dd] px-2 text-[13px] text-[#242424]">
+                                <span className="flex h-[38px] items-center gap-1.5 truncate rounded-lg border border-[#d6d3d1] px-2 text-[14px] text-[#44403c]">
                                     {thread.assignee?.name ?? 'Unassigned'}
                                 </span>
                             ) : (
-                                <select
-                                    value={thread.assignee ? String(thread.assignee.id) : ''}
+                                <AssigneeSelect
+                                    value={thread.assignee}
+                                    assignees={assignees}
                                     disabled={triageForm.processing}
-                                    onChange={(event) => saveTriage({ assigned_to_user_id: event.target.value })}
-                                    className="h-8 w-full rounded-md border border-[#e2e0dd] bg-white px-1.5 text-[13px] text-[#242424]"
-                                >
-                                    <option value="">Unassigned</option>
-                                    {assignees.map((assignee) => (
-                                        <option key={assignee.id} value={String(assignee.id)}>
-                                            {assignee.name}
-                                        </option>
-                                    ))}
-                                </select>
+                                    onChange={(id) => saveTriage({ assigned_to_user_id: id })}
+                                />
                             )}
-                        </label>
-                    </div>
-                    {(statusForm.errors.status || triageForm.errors.assigned_to_user_id) && (
-                        <p className="text-[12px] text-red-600">{statusForm.errors.status ?? triageForm.errors.assigned_to_user_id}</p>
-                    )}
+                        </div>
+                        {triageError && (
+                            <p className="col-span-2 text-[12px] text-red-600" role="alert">
+                                {triageError}
+                            </p>
+                        )}
+                    </section>
 
-                    <div className="flex min-w-0 gap-2.5 rounded-md border border-[#ebe9e6] bg-[#fafaf9] p-2.5 text-[12px] text-[#6b6661]">
+                    {/* Where the comment was left */}
+                    <section className="flex min-w-0 gap-2.5 border-t border-[#e7e5e4] px-2.5 py-3 text-[12px] text-[#292524]">
                         {thread.hasScreenshot && (
                             <button
                                 type="button"
                                 onClick={onOpenScreenshot}
-                                className="group relative block aspect-video w-[104px] shrink-0 cursor-zoom-in self-start overflow-hidden rounded border border-[#e2e0dd] bg-white hover:border-teal-500 focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
+                                className="group relative block h-[52px] w-[110px] shrink-0 cursor-zoom-in self-start overflow-hidden rounded border border-[#e7e5e4] bg-white focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                                 aria-label="View screenshot of where this comment was left"
                             >
                                 <img
@@ -1065,142 +1252,199 @@ function ThreadDetail({
                                     loading="lazy"
                                     className="block size-full object-cover object-top"
                                 />
-                                <span className="absolute inset-0 hidden items-center justify-center bg-black/25 text-white group-hover:flex group-focus-visible:flex">
-                                    <Maximize2 className="size-4" aria-hidden="true" />
+                                <span className="absolute inset-0 hidden items-center justify-center bg-black/50 text-white group-hover:flex group-focus-visible:flex">
+                                    <Maximize2 className="size-[18px]" aria-hidden="true" />
                                 </span>
                             </button>
                         )}
-                        <div className="min-w-0 flex-1">
-                            <div className="mb-0.5 truncate font-medium text-[#242424]">Comment left on</div>
-                            <div className="truncate" title={thread.anchor.route.path ?? undefined}>
-                                {/^\/page\/\d+$/.test(thread.anchor.route.path ?? '')
-                                    ? `Page ${thread.anchor.route.path!.slice(6)}`
-                                    : (thread.anchor.route.path ?? '').startsWith('/image/')
-                                      ? (thread.anchor.route.title ?? 'Image')
-                                      : (thread.anchor.route.path ?? 'Unknown page')}
-                            </div>
+                        <p className="min-w-0 flex-1 leading-[15px]">
+                            <strong className="block font-semibold">Comment left on</strong>
+                            <span className="line-clamp-2 break-all" title={pagePath || undefined}>
+                                {pageLabel}
+                            </span>
                             {(client?.browser || client?.os) && (
-                                <div className="truncate">{[client?.browser, client?.os].filter(Boolean).join(' · ')}</div>
+                                <span className="block truncate">{[client?.browser, client?.os].filter(Boolean).join(' · ')}</span>
                             )}
-                            <div className="flex items-center gap-1.5 whitespace-nowrap">
-                                <DeviceIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                                {deviceLabel(thread)}
-                                <span className="text-[#a8a29e]">·</span>
-                                {thread.anchor.viewport.width}×{thread.anchor.viewport.height}
-                            </div>
-                            {!isGuest && (
-                                <div className="mt-1">
-                                    <CopyAsPromptButton thread={thread} siteUrl={rest.siteUrl ?? null} />
-                                </div>
-                            )}
-                        </div>
-                    </div>
+                            <span className="block truncate">
+                                {deviceLabel(thread)} · {thread.anchor.viewport.width}x{thread.anchor.viewport.height}
+                            </span>
+                        </p>
+                    </section>
 
                     {!isGuest && (
-                        <div className="grid gap-1.5">
-                            <div className="text-[12px] font-medium text-[#6b6661]">Labels</div>
-                            <div className="flex flex-wrap items-center gap-1">
-                                {thread.labels.map((label) => (
-                                    <span
-                                        key={label}
-                                        className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[12px] text-teal-700"
-                                    >
-                                        {label}
-                                        <button
-                                            type="button"
-                                            aria-label={`Remove label ${label}`}
-                                            onClick={() => saveTriage({ labels: thread.labels.filter((l) => l !== label) })}
-                                        >
-                                            <X className="size-3" />
-                                        </button>
-                                    </span>
-                                ))}
-                                <form
-                                    onSubmit={(event) => {
-                                        event.preventDefault();
-                                        const next = labelDraft.trim();
-                                        if (next && !thread.labels.includes(next)) saveTriage({ labels: [...thread.labels, next] });
-                                        setLabelDraft('');
-                                    }}
-                                >
-                                    <input
-                                        value={labelDraft}
-                                        onChange={(event) => setLabelDraft(event.target.value)}
-                                        list={`labels-${thread.id}`}
-                                        placeholder="+ Add label"
-                                        aria-label="Add label"
-                                        className="h-6 w-24 rounded border border-transparent bg-transparent px-1 text-[12px] outline-none hover:border-[#e2e0dd] focus:border-[#0F766E]"
+                        <section className="grid gap-2 border-t border-[#e7e5e4] px-2.5 py-3" aria-label="Labels">
+                            <SectionHeading
+                                icon={Tag}
+                                action={
+                                    <LabelPicker
+                                        selected={thread.labels}
+                                        available={availableLabels}
+                                        disabled={triageForm.processing}
+                                        onChange={(labels, colors) => saveTriage({ labels, label_colors: colors })}
                                     />
-                                    <datalist id={`labels-${thread.id}`}>
-                                        {availableLabels.map((label) => (
-                                            <option key={label.id} value={label.name} />
-                                        ))}
-                                    </datalist>
-                                </form>
-                            </div>
-                        </div>
+                                }
+                            >
+                                Labels
+                            </SectionHeading>
+                            {thread.labels.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                    {thread.labels.map((label) => (
+                                        <LabelChip
+                                            key={label}
+                                            name={label}
+                                            color={labelColors.get(label) ?? null}
+                                            onRemove={
+                                                triageForm.processing
+                                                    ? undefined
+                                                    : () => saveTriage({ labels: thread.labels.filter((item) => item !== label) })
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </section>
                     )}
 
                     {!isGuest && (
                         <ThreadActivity
                             threadId={thread.id}
-                            refreshKey={`${thread.status}|${thread.updatedAt ?? ''}|${thread.replyCount}|${thread.assignee?.id ?? ''}|${thread.visibility}`}
+                            refreshKey={`${thread.status}|${thread.updatedAt ?? ''}|${thread.replyCount}|${thread.assignee?.id ?? ''}|${thread.visibility}|${thread.labels.join(',')}`}
                         />
                     )}
-                </div>
-
-                <div className="grid gap-2 p-3">
-                    {thread.comments.map((comment) => (
-                        <ReviewCommentItem key={comment.id} comment={comment} guestToken={guestToken} />
-                    ))}
                 </div>
             </div>
 
             {!viewOnly && (
-                <form className="grid gap-2 border-t border-[#e7e5e2] bg-white p-3" onSubmit={submitReply}>
-                    <label htmlFor={`reply-${thread.id}`} className="sr-only">
-                        Reply
-                    </label>
-                    <textarea
-                        id={`reply-${thread.id}`}
-                        value={replyForm.data.body}
-                        onChange={(event) => replyForm.setData('body', event.target.value)}
-                        onKeyDown={(event) => {
-                            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') event.currentTarget.form?.requestSubmit();
-                        }}
-                        rows={2}
-                        placeholder="Add a reply…"
-                        className="w-full resize-none rounded-md border border-[#e2e0dd] px-2.5 py-2 text-[13px] outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
-                    />
-                    <MentionSuggestions
-                        suggestions={mentionSuggestions}
-                        onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
-                    />
-                    {replyForm.errors.body && <p className="text-[12px] text-red-600">{replyForm.errors.body}</p>}
-                    {firstAttachmentError(replyForm.errors) && (
-                        <p className="text-[12px] text-red-600" role="alert">
-                            {firstAttachmentError(replyForm.errors)}
-                        </p>
-                    )}
-                    <div className="flex items-center gap-2">
-                        {!guestToken && !isGuest && !isTeamThread && (
-                            <TeamOnlyToggle value={replyForm.data.visibility} onChange={(next) => replyForm.setData('visibility', next)} showLabel />
-                        )}
-                        <AttachmentPicker files={replyForm.data.attachments} onChange={(files) => replyForm.setData('attachments', files)} />
-                        <Button
-                            type="submit"
-                            size="sm"
-                            className="ml-auto h-8 gap-1.5"
-                            disabled={replyForm.processing || replyForm.data.body.trim() === ''}
-                        >
-                            {replyForm.processing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                <form className="shrink-0 px-2.5 pb-2.5" onSubmit={submitReply}>
+                    <div className="rounded-lg border border-[#d6d3d1] bg-white focus-within:border-[#0F766E] focus-within:ring-2 focus-within:ring-[#0F766E]/15">
+                        <label htmlFor={`reply-${thread.id}`} className="sr-only">
                             Reply
-                        </Button>
+                        </label>
+                        <textarea
+                            ref={replyRef}
+                            id={`reply-${thread.id}`}
+                            value={replyForm.data.body}
+                            onChange={(event) => replyForm.setData('body', event.target.value)}
+                            onKeyDown={(event) => {
+                                // Enter sends; Shift+Enter adds a new line.
+                                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                                    event.preventDefault();
+                                    submitReply();
+                                }
+                            }}
+                            rows={1}
+                            placeholder="Add a reply..."
+                            className="block [field-sizing:content] max-h-40 min-h-10 w-full resize-none rounded-t-lg bg-transparent px-4 py-2.5 text-[13px] leading-5 outline-none placeholder:text-[#78716c]"
+                        />
+                        {mentionMatches.length > 0 && (
+                            <ul
+                                className="mx-2 mb-1 grid max-h-36 overflow-y-auto rounded-md border border-[#e7e5e4] py-1"
+                                aria-label="Mention a teammate"
+                            >
+                                {mentionMatches.slice(0, 6).map((suggestion) => (
+                                    <li key={suggestion.id}>
+                                        <button
+                                            type="button"
+                                            className="flex w-full items-center gap-2 px-2 py-1 text-left text-[13px] hover:bg-[#f5f5f4]"
+                                            onClick={() => {
+                                                replyForm.setData('body', replyForm.data.body.replace(/@([\w.-]*)$/, `@${suggestion.token} `));
+                                                replyRef.current?.focus();
+                                            }}
+                                        >
+                                            <InitialsAvatar name={suggestion.name} size={18} />
+                                            <span className="truncate font-medium">{suggestion.name}</span>
+                                            <span className="truncate text-[12px] text-[#78716c]">@{suggestion.token}</span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                        {(replyForm.errors.body || firstAttachmentError(replyForm.errors)) && (
+                            <p className="px-4 pb-1 text-[12px] text-red-600" role="alert">
+                                {replyForm.errors.body ?? firstAttachmentError(replyForm.errors)}
+                            </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-1 pr-2 pb-2 pl-3">
+                            {!guestToken && !isGuest && (
+                                <div
+                                    role="radiogroup"
+                                    aria-label="Seen by"
+                                    className="flex items-center gap-1 text-[12px] font-medium text-[#44403c]"
+                                >
+                                    <Eye className="size-3.5" aria-hidden="true" />
+                                    <span className="mr-0.5">Seen by:</span>
+                                    {(['public', 'team'] as const).map((value) => {
+                                        const checked = replyForm.data.visibility === value;
+                                        const locked = isTeamThread && value === 'public';
+                                        return (
+                                            <button
+                                                key={value}
+                                                type="button"
+                                                role="radio"
+                                                aria-checked={checked}
+                                                disabled={locked}
+                                                title={
+                                                    locked
+                                                        ? 'This comment is team-only, so replies are too'
+                                                        : value === 'public'
+                                                          ? 'Everyone with access, including guests'
+                                                          : 'Only your team'
+                                                }
+                                                onClick={() => replyForm.setData('visibility', value)}
+                                                className={cn(
+                                                    'rounded px-1 py-0.5 disabled:cursor-not-allowed disabled:opacity-40',
+                                                    checked ? 'bg-[#ccfbf1] text-[#0F766E]' : 'text-[#44403c] hover:bg-[#f5f5f4]',
+                                                )}
+                                            >
+                                                {value === 'public' ? 'Everyone' : 'Team'}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <div className="ml-auto flex items-center gap-0.5">
+                                <EmojiInsertButton onPick={insertIntoReply} />
+                                <AttachmentPicker
+                                    compact
+                                    files={replyForm.data.attachments}
+                                    onChange={(files) => replyForm.setData('attachments', files)}
+                                />
+                                {/* Members send with Enter, so the button only appears once there is text (as in the composer elsewhere). */}
+                                <Button
+                                    type="submit"
+                                    size="icon"
+                                    className={cn('ml-1 size-7 rounded-lg', !isGuest && !guestToken && replyForm.data.body.trim() === '' && 'hidden')}
+                                    aria-label="Reply"
+                                    title="Reply (Enter)"
+                                    disabled={replyForm.processing || replyForm.data.body.trim() === ''}
+                                >
+                                    {replyForm.processing ? <LoaderCircle className="size-3.5 animate-spin" /> : <ArrowUp className="size-3.5" />}
+                                </Button>
+                            </div>
+                        </div>
                     </div>
                 </form>
             )}
+
+            <ConfirmationDialog
+                open={confirmingDelete}
+                onOpenChange={(open) => {
+                    setConfirmingDelete(open);
+                    if (!open) setDeleteError(null);
+                }}
+                title="Delete this comment?"
+                description={deleteError ?? 'The comment and its replies are removed from this canvas for everyone. It stays in the audit history.'}
+                confirmLabel="Delete comment"
+                loading={deleting}
+                onConfirm={() => void deleteThread()}
+            />
         </div>
     );
+}
+
+function firstLabelError(errors: Record<string, string | undefined>): string | undefined {
+    const key = Object.keys(errors).find((name) => name.startsWith('labels') || name.startsWith('label_colors'));
+    return key ? errors[key] : undefined;
 }
 
 export function NumberBadge({ thread }: { thread: ReviewThread }) {
@@ -1296,94 +1540,35 @@ export function threadAsPrompt(thread: ReviewThread, siteUrl: string | null): st
 }
 
 /**
- * Copies a link that opens this comment: the canvas short link + /comment/{id} for people who manage
- * sharing, otherwise this page's own address with ?thread=. Website comments also keep their page.
+ * A link that opens this comment: the canvas short link + /comment/{id} for people who manage sharing,
+ * otherwise this page's own address with ?thread=. Website comments also keep their page.
  */
-function CopyCommentLinkButton({
-    thread,
-    canvasId,
-    isGuest,
-    siteUrl,
-}: {
-    thread: ReviewThread;
-    canvasId: string;
-    isGuest: boolean;
-    siteUrl: string | null;
-}) {
-    const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'failed'>('idle');
+async function commentLink(thread: ReviewThread, canvasId: string, isGuest: boolean, siteUrl: string | null): Promise<string> {
     const path = thread.anchor.route.path ?? '';
     const pageHash = siteUrl && path.startsWith('/') && !path.startsWith('//') ? `#${path}` : '';
-
-    async function linkFor(): Promise<string> {
-        const own = new URL(window.location.href);
-        own.searchParams.set('thread', thread.id);
-        // Guests on a short link get the same tidy /l/{code}/comment/{id} form as the team.
-        const fallback = /^\/l\/[0-9A-Za-z]{10}$/.test(own.pathname)
-            ? `${own.origin}${own.pathname}/comment/${thread.id}${pageHash}`
-            : `${own.origin}${own.pathname}${own.search}${pageHash}`;
-        if (isGuest) return fallback;
-        try {
-            const response = await fetch(route('canvases.share-links.current', canvasId), {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
-                },
-            });
-            const body = (await response.json().catch(() => ({}))) as { url?: string };
-            if (response.ok && body.url) return `${body.url}/comment/${thread.id}${pageHash}`;
-        } catch {
-            // Fall back to this page's address below.
-        }
-        return fallback;
+    const own = new URL(window.location.href);
+    own.searchParams.set('thread', thread.id);
+    // Guests on a short link get the same tidy /l/{code}/comment/{id} form as the team.
+    const fallback = /^\/l\/[0-9A-Za-z]{10}$/.test(own.pathname)
+        ? `${own.origin}${own.pathname}/comment/${thread.id}${pageHash}`
+        : `${own.origin}${own.pathname}${own.search}${pageHash}`;
+    if (isGuest) return fallback;
+    try {
+        const response = await fetch(route('canvases.share-links.current', canvasId), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '',
+            },
+        });
+        const body = (await response.json().catch(() => ({}))) as { url?: string };
+        if (response.ok && body.url) return `${body.url}/comment/${thread.id}${pageHash}`;
+    } catch {
+        // Fall back to this page's address below.
     }
-
-    async function copy() {
-        setState('copying');
-        try {
-            await navigator.clipboard.writeText(await linkFor());
-            setState('copied');
-        } catch {
-            setState('failed');
-        }
-        window.setTimeout(() => setState('idle'), 2000);
-    }
-
-    return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="mr-1 ml-auto h-7 gap-1 px-2 text-[13px] text-[#6b6661]"
-            onClick={() => void copy()}
-            disabled={state === 'copying'}
-            aria-label="Copy link to this comment"
-            title="Copy link to this comment"
-        >
-            {state === 'copied' ? <Check className="size-4 text-teal-600" /> : <Link2 className="size-4" />}
-            <span aria-live="polite">{state === 'copied' ? 'Copied' : state === 'failed' ? "Couldn't copy" : ''}</span>
-        </Button>
-    );
-}
-
-function CopyAsPromptButton({ thread, siteUrl }: { thread: ReviewThread; siteUrl: string | null }) {
-    const [copied, setCopied] = useState(false);
-    return (
-        <button
-            type="button"
-            className="shrink-0 text-[12px] font-medium text-[#0F766E] hover:underline"
-            onClick={() =>
-                navigator.clipboard?.writeText(threadAsPrompt(thread, siteUrl)).then(() => {
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 2000);
-                })
-            }
-        >
-            {copied ? 'Copied' : 'Copy as prompt'}
-        </button>
-    );
+    return fallback;
 }
 
 type ThreadActivityItem = { id: string; actor: string; isYou: boolean; text: string; createdAt: string | null };
@@ -1411,34 +1596,40 @@ function ThreadActivity({ threadId, refreshKey }: { threadId: string; refreshKey
     }, [threadId, refreshKey, open]);
 
     return (
-        <section className="grid gap-1.5" aria-labelledby={`activity-${threadId}`}>
+        <section className="grid gap-2.5 border-t border-[#e7e5e4] px-2.5 py-3" aria-labelledby={`activity-${threadId}`}>
             <button
                 type="button"
                 id={`activity-${threadId}`}
                 aria-expanded={open}
                 onClick={() => setOpen((value) => !value)}
-                className="flex items-center justify-between text-[12px] font-medium text-[#6b6661] hover:text-[#242424]"
+                className="flex items-center justify-between rounded focus-visible:ring-2 focus-visible:ring-[#0F766E]/30 focus-visible:outline-none"
             >
-                <span>Activity</span>
-                <ChevronDown className={cn('size-3.5 transition-transform', !open && '-rotate-90')} aria-hidden="true" />
+                <span className="flex items-center gap-1.5">
+                    <List className="size-4 text-[#78716c]" aria-hidden="true" />
+                    <span className="text-[14px] font-semibold text-[#44403c]">Activity</span>
+                </span>
+                <ChevronUp className={cn('size-4 text-[#a8a29e] transition-transform', !open && 'rotate-180')} aria-hidden="true" />
             </button>
             {open &&
                 (failed ? (
                     <p className="text-[12px] text-red-600">Activity could not be loaded.</p>
                 ) : items === null ? (
-                    <p className="text-[12px] text-[#8a847e]">Loading…</p>
+                    <p className="text-[12px] text-[#78716c]">Loading…</p>
                 ) : items.length === 0 ? (
-                    <p className="text-[12px] text-[#8a847e]">No activity yet.</p>
+                    <p className="text-[12px] text-[#78716c]">No activity yet.</p>
                 ) : (
-                    <ol className="grid max-h-48 gap-1.5 overflow-y-auto pr-1">
+                    <ol className="grid max-h-56 gap-2 overflow-y-auto pr-1">
                         {items.map((item) => (
-                            <li key={item.id} className="flex items-start justify-between gap-2 text-[12px] leading-snug">
-                                <span className="min-w-0 text-[#3f3b37]">
-                                    <span className="font-medium text-[#242424]">{item.isYou ? 'You' : item.actor}</span> {item.text}
-                                </span>
-                                <time dateTime={item.createdAt ?? undefined} className="shrink-0 text-[#8a847e]">
-                                    {item.createdAt ? relativeTime(item.createdAt) : ''}
-                                </time>
+                            <li key={item.id} className="flex items-start gap-2">
+                                <InitialsAvatar name={item.actor} size={16} className="mt-0.5" />
+                                <div className="flex min-w-0 flex-1 items-start justify-between gap-2">
+                                    <span className="min-w-0 text-[13px] leading-5 text-[#57534e]">
+                                        {item.isYou ? 'You' : item.actor} {item.text}
+                                    </span>
+                                    <time dateTime={item.createdAt ?? undefined} className="shrink-0 pt-0.5 text-[12px] text-[#78716c]">
+                                        {item.createdAt ? relativeTime(item.createdAt) : ''}
+                                    </time>
+                                </div>
                             </li>
                         ))}
                     </ol>

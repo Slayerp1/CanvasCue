@@ -235,8 +235,8 @@ test.describe('Realtime collaboration', () => {
             const guestSidebar = guestPage.getByRole('complementary', { name: 'Comments' });
             await expect(guestSidebar.getByText(commentBody, { exact: true }).first()).toBeVisible();
             await expect(guestSidebar.getByRole('button', { name: 'Reply' })).toBeVisible();
-            await expect(guestSidebar.getByRole('combobox')).toHaveCount(0);
-            await expect(guestSidebar.getByRole('textbox', { name: 'Add label' })).toHaveCount(0);
+            await expect(guestSidebar.getByRole('button', { name: /^(Status|Assignee): / })).toHaveCount(0);
+            await expect(guestSidebar.getByRole('button', { name: 'Add label' })).toHaveCount(0);
             await guestSidebar.getByRole('button', { name: 'Back' }).click();
             await guestSidebar.getByRole('button', { name: 'Close comments' }).click();
 

@@ -3,7 +3,7 @@ import { statusFilterDefault } from '@/components/review/review-sidebar';
 import { Button } from '@/components/ui/button';
 import { type CanvasAssetSource, type CanvasReview, type ViewportPreset } from '@/types';
 import { Head, Link, router } from '@inertiajs/react';
-import { ArrowLeft, MousePointer2, Smartphone } from 'lucide-react';
+import { ArrowLeft, Monitor, MousePointer2, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 
 interface CanvasCompareProps {
@@ -151,9 +151,10 @@ export default function CanvasCompare({ canvas, baseVersion, compareVersion }: C
                             viewport === 'mobile' ? 'bg-gray-100 text-gray-900' : 'bg-white text-gray-700'
                         }`}
                         onClick={() => setViewport(viewport === 'mobile' ? 'desktop' : 'mobile')}
-                        aria-label="Mobile preview"
+                        aria-label={viewport === 'mobile' ? 'Switch to desktop view' : 'Switch to mobile view'}
+                        title={viewport === 'mobile' ? 'Back to desktop' : 'Preview on mobile'}
                     >
-                        <Smartphone className="size-4" />
+                        {viewport === 'mobile' ? <Monitor className="size-4" /> : <Smartphone className="size-4" />}
                     </Button>
                 </div>
             </header>

@@ -27,7 +27,9 @@ class UpdateCommentThreadTriageRequest extends FormRequest
             'assigned_to_user_id' => ['nullable', 'string', Rule::exists('users', 'public_id')],
             'priority' => ['required', 'string', Rule::in(UpdateCommentThreadTriage::PRIORITIES)],
             'labels' => ['nullable', 'array', 'max:10'],
-            'labels.*' => ['string', 'max:50'],
+            'labels.*' => ['string', 'max:40'],
+            'label_colors' => ['nullable', 'array', 'max:10'],
+            'label_colors.*' => ['string', Rule::in(UpdateCommentThreadTriage::LABEL_COLORS)],
         ];
     }
 }

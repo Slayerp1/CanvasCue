@@ -33,7 +33,17 @@ class UpdateCommentThreadTriage
         self::PRIORITY_URGENT,
     ];
 
-    public function handle(CommentThread $thread, User $actor, ?User $assignee, string $priority, array $labels = []): CommentThread
+    /** Swatches offered when creating a label (soft pastels; the label text stays dark for contrast). */
+    public const LABEL_COLORS = [
+        '#fecaca', '#fed7aa', '#fef08a', '#d9f99d', '#a7f3d0', '#a5f3fc',
+        '#bae6fd', '#c7d2fe', '#ddd6fe', '#f5d0fe', '#fbcfe8', '#e7e5e4',
+    ];
+
+    /**
+     * @param  list<string>  $labels
+     * @param  array<string, string>  $labelColors  colour for labels created by this change, keyed by label name
+     */
+    public function handle(CommentThread $thread, User $actor, ?User $assignee, string $priority, array $labels = [], array $labelColors = []): CommentThread
     {
         if (! in_array($priority, self::PRIORITIES, true)) {
             throw new InvalidArgumentException('Unsupported comment thread priority.');
@@ -50,9 +60,12 @@ class UpdateCommentThreadTriage
 
         $normalizedLabels = array_values(array_unique(array_filter(array_map(static fn (string $label): string => trim($label), $labels))));
         foreach ($normalizedLabels as $label) {
+            $color = $labelColors[$label] ?? null;
             WorkspaceLabel::query()->firstOrCreate([
                 'workspace_id' => $thread->workspace_id,
                 'name' => $label,
+            ], [
+                'color' => in_array($color, self::LABEL_COLORS, true) ? $color : null,
             ]);
         }
 

@@ -4,6 +4,7 @@ use App\Models\Canvas;
 use App\Models\Comment;
 use App\Models\CommentThread;
 use App\Models\User;
+use App\Models\WorkspaceLabel;
 use App\Models\WorkspaceMember;
 
 test('authorized workspace user can reply to a comment thread', function () {
@@ -394,6 +395,42 @@ test('triage rejects assignees outside the workspace and unsupported priorities'
         ])
         ->assertRedirect(route('canvases.review', $canvas->public_id))
         ->assertSessionHasErrors('priority');
+});
+
+test('new labels keep the colour chosen when they are created; unknown colours are rejected', function () {
+    [, , $canvas, $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create([
+        'workspace_id' => $canvas->workspace_id,
+        'project_id' => $canvas->project_id,
+        'canvas_id' => $canvas->id,
+        'created_by_user_id' => $owner->id,
+    ]);
+    WorkspaceLabel::query()->create(['workspace_id' => $canvas->workspace_id, 'name' => 'Copy', 'color' => '#bae6fd']);
+
+    $this
+        ->actingAs($owner)
+        ->post(route('review.comment-threads.triage.update', $thread->public_id), [
+            'priority' => 'normal',
+            'labels' => ['Copy', 'Image update'],
+            'label_colors' => ['Copy' => '#fecaca', 'Image update' => '#fbcfe8'],
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect($thread->refresh()->labels)->toBe(['Copy', 'Image update'])
+        ->and(WorkspaceLabel::query()->where('name', 'Image update')->value('color'))->toBe('#fbcfe8')
+        // An existing label keeps its colour.
+        ->and(WorkspaceLabel::query()->where('name', 'Copy')->value('color'))->toBe('#bae6fd');
+
+    $this
+        ->actingAs($owner)
+        ->post(route('review.comment-threads.triage.update', $thread->public_id), [
+            'priority' => 'normal',
+            'labels' => ['Odd'],
+            'label_colors' => ['Odd' => 'red; background:url(x)'],
+        ])
+        ->assertSessionHasErrors('label_colors.Odd');
+
+    expect(WorkspaceLabel::query()->where('name', 'Odd')->exists())->toBeFalse();
 });
 
 test('outsider cannot reply to or update another workspace thread', function () {
