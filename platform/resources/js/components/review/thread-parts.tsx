@@ -533,7 +533,7 @@ export function firstAttachmentError(errors: Record<string, string | undefined>)
 }
 
 /** A "Suggest text changes" proposal: the page's text struck through, the new text highlighted. */
-function TextSuggestion({ suggestion }: { suggestion: { original: string; suggested: string } }) {
+export function TextSuggestion({ suggestion }: { suggestion: { original: string; suggested: string } }) {
     const [copied, setCopied] = useState(false);
     return (
         <div className="mt-2 rounded-md border border-[#cdeae4] bg-white p-2.5 text-[13px]" aria-label="Suggested text change">

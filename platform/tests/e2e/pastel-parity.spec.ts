@@ -196,15 +196,15 @@ test.describe('Review screen', () => {
         await page.keyboard.press('j');
         const side = page.getByRole('complementary', { name: 'Comments' });
         await expect(side.getByRole('button', { name: 'Back' })).toBeVisible();
-        const status = side.getByRole('combobox').first();
-        const was = await status.inputValue();
+        const status = side.getByRole('button', { name: /^Status: / });
+        const wasResolved = (await status.getAttribute('aria-label')) === 'Status: Resolved';
         await page.keyboard.press('r');
-        await expect(status).toHaveValue(was === 'resolved' ? 'open' : 'resolved');
+        await expect(status).toHaveAttribute('aria-label', wasResolved ? 'Status: Active' : 'Status: Resolved');
         // A second R is ignored while the first change is still saving; wait for it to finish.
         await expect(status).toBeEnabled();
         await page.waitForLoadState('networkidle');
         await page.keyboard.press('r');
-        await expect(status).toHaveValue(was === 'resolved' ? 'resolved' : 'open');
+        await expect(status).toHaveAttribute('aria-label', wasResolved ? 'Status: Resolved' : 'Status: Active');
         await page.keyboard.press('Escape');
         await expect(side.getByRole('button', { name: 'Back' })).toHaveCount(0);
     });
@@ -230,7 +230,7 @@ test.describe('Review screen', () => {
     test('footer: comments, responsive preview, versions, Browse/Comment, finish review, export, share', async ({ page }) => {
         await openReview(page);
         await expect(page.getByRole('button', { name: /^\d+ comments?$/ }).first()).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Responsive preview' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Switch to mobile view' })).toBeVisible();
         await expect(page.getByRole('button', { name: /^Version 1/ })).toBeVisible();
         await expect(page.getByRole('button', { name: /Finish review/ })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Share' }).last()).toBeVisible();
@@ -251,7 +251,9 @@ test.describe('Review screen', () => {
 
     test('responsive preview: phone/tablet, exact width, device presets, drag handle', async ({ page }) => {
         await openReview(page);
-        await page.getByRole('button', { name: 'Responsive preview' }).click();
+        await page.getByRole('button', { name: 'Switch to mobile view' }).click();
+        // In phone/tablet view the same footer button shows a desktop icon and switches back.
+        await expect(page.getByRole('button', { name: 'Switch to desktop view' })).toBeVisible();
         const toolbar = page.getByRole('toolbar', { name: 'Responsive preview' });
         await expect(toolbar.getByLabel('Phone width')).toBeVisible();
         await expect(toolbar.getByLabel('Tablet width')).toBeVisible();
@@ -333,8 +335,24 @@ test.describe('Review screen', () => {
         await expect(side.getByText('Comment left on')).toBeVisible();
         await expect(side.getByText('Labels', { exact: true })).toBeVisible();
         await expect(side.getByRole('button', { name: 'Activity' })).toBeVisible();
-        await expect(side.getByRole('button', { name: 'Copy as prompt' })).toBeVisible();
+        await expect(side.getByRole('button', { name: /^Status: Active/ })).toBeVisible();
+        await expect(side.getByRole('button', { name: /^Assignee: / })).toBeVisible();
         await expect(side.getByPlaceholder(/Add a reply/)).toBeVisible();
+        await expect(side.getByRole('radiogroup', { name: 'Seen by' })).toBeVisible();
+        // Copy link / Copy as prompt / visibility / delete live in the comment's More actions menu.
+        await side.getByRole('button', { name: 'More actions' }).click();
+        await expect(page.getByRole('menuitem', { name: 'Copy as prompt' })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Copy link' })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        // Labels: search, create with a colour, then the chip appears on the comment.
+        await side.getByRole('button', { name: 'Add label' }).click();
+        await expect(page.getByRole('textbox', { name: 'Search labels' })).toBeVisible();
+        await page.getByRole('button', { name: 'Create a new label' }).click();
+        await page.getByRole('textbox', { name: 'Label name' }).fill('Parity label');
+        await page.getByRole('radio', { name: 'Colour #fbcfe8' }).click();
+        await page.getByRole('button', { name: 'Create label' }).click();
+        await expect(side.getByRole('button', { name: 'Remove label Parity label' })).toBeVisible();
     });
 
     test('bulk actions: select comments, change status, assign, visibility, delete', async ({ page }) => {
