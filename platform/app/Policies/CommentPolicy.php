@@ -16,7 +16,8 @@ class CommentPolicy
             && $comment->thread->canvas->archived_at === null
             && $comment->thread->canvas->project?->archived_at === null
             && (
-                $comment->author_user_id === $user->id
+                // Authors edit their own comments only while they can still see the canvas.
+                ($comment->author_user_id === $user->id && $user->can('view', $comment->thread->canvas))
                 || $user->can('update', $comment->thread->canvas)
             );
     }

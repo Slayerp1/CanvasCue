@@ -38,7 +38,8 @@ class CreateProject
             $memberIds = $data['member_ids'] ?? [];
 
             // Convert public IDs to internal user IDs
-            $userIds = empty($memberIds) ? [] : User::whereIn('public_id', $memberIds)->pluck('id')->toArray();
+            $userIds = empty($memberIds) ? [] : // Only people in this workspace can be project members.
+                User::whereIn('public_id', $memberIds)->whereHas('workspaceMemberships', fn ($query) => $query->where('workspace_id', $workspace->id))->pluck('id')->toArray();
             if ($parent !== null && empty($memberIds) && $parent->visibility === Project::VISIBILITY_RESTRICTED) {
                 $userIds = $parent->members()->pluck('users.id')->all();
             }

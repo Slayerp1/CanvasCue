@@ -41,7 +41,8 @@ class UpdateProject
                     $memberIds = $data['member_ids'] ?? [];
 
                     // Convert public IDs to internal user IDs
-                    $userIds = empty($memberIds) ? [] : User::whereIn('public_id', $memberIds)->pluck('id')->toArray();
+                    $userIds = empty($memberIds) ? [] : // Only people in this workspace can be project members.
+                        User::whereIn('public_id', $memberIds)->whereHas('workspaceMemberships', fn ($query) => $query->where('workspace_id', $project->workspace_id))->pluck('id')->toArray();
 
                     // Always ensure the creator maintains access
                     if (! in_array($project->created_by_user_id, $userIds, true)) {

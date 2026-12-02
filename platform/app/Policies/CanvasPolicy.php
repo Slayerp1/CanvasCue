@@ -45,7 +45,9 @@ class CanvasPolicy
         }
 
         // A canvas's own author may always manage it (for example, make it "Only me").
-        if ($canvas->created_by_user_id === $user->id && $canvas->project?->archived_at === null && $user->belongsToWorkspace($canvas->workspace)) {
+        // Authors keep control only while they can still see the canvas (a restricted or private project can
+        // exclude them later; security review 2026-12-02).
+        if ($canvas->created_by_user_id === $user->id && $canvas->project?->archived_at === null && $user->belongsToWorkspace($canvas->workspace) && $this->view($user, $canvas)) {
             return true;
         }
 
