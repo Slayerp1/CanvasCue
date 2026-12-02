@@ -1,7 +1,12 @@
 <?php
 
 use App\Domain\Activity\Actions\RecordActivity;
+use App\Domain\Canvases\Actions\RevokeCanvasInvitation;
+use App\Domain\Canvases\Services\GuestReminderLink;
+use App\Jobs\SendCanvasReminderJob;
 use App\Models\Canvas;
+use App\Models\CanvasInvitation;
+use App\Models\CanvasReminder;
 use App\Models\CanvasShareLink;
 use App\Models\Comment;
 use App\Models\CommentThread;
@@ -9,6 +14,7 @@ use App\Models\Project;
 use App\Models\User;
 use App\Models\WorkspaceMember;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
@@ -114,4 +120,33 @@ test('project members can only be people in the workspace', function () {
 
     $members = $project->fresh()->members()->pluck('users.id')->all();
     expect($members)->toContain($owner->id)->not->toContain($outsider->id);
+});
+
+test('a revoked guest does not get a working link back through reminders or the nudge button', function () {
+    Mail::fake();
+    [, , $canvas, , $owner] = createCommentableCanvas();
+    $canvas->forceFill(['guest_access_mode' => Canvas::GUEST_ACCESS_INVITED, 'feedback_deadline_at' => now()->addDays(3)])->save();
+    $invitation = CanvasInvitation::query()->create([
+        'canvas_id' => $canvas->id, 'email' => 'Client@Example.test', 'token_hash' => hash('sha256', 'invite-token'),
+        'invited_by_user_id' => $owner->id, 'expires_at' => now()->addDays(7),
+    ]);
+    $pending = CanvasReminder::query()->create([
+        'canvas_id' => $canvas->id, 'email' => 'client@example.test', 'send_at' => now()->addDay(), 'created_by_user_id' => $owner->id,
+    ]);
+
+    app(RevokeCanvasInvitation::class)->handle($invitation, $owner);
+
+    expect($pending->fresh()->cancelled_at)->not->toBeNull()
+        ->and(app(GuestReminderLink::class)->forEmail($canvas, 'client@example.test', $owner))->toBeNull()
+        ->and(CanvasInvitation::query()->where('canvas_id', $canvas->id)->whereNull('revoked_at')->count())->toBe(0);
+
+    // A reminder created after the revoke (the nudge button sends one immediately) is cancelled, not mailed.
+    $nudge = CanvasReminder::query()->create([
+        'canvas_id' => $canvas->id, 'email' => 'client@example.test', 'send_at' => now(), 'created_by_user_id' => $owner->id,
+    ]);
+    (new SendCanvasReminderJob($nudge))->handle();
+
+    expect($nudge->fresh()->cancelled_at)->not->toBeNull();
+    Mail::assertNothingSent();
+    $this->get('/guest/c/invite-token')->assertNotFound();
 });
