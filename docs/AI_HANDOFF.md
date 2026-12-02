@@ -2,9 +2,16 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main` at `0e32015`. PRs chetan3460/CanvasCue#1–#6 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main`. Open: `feat/ops-readiness` (Phase 9 operations, security fixes, legal drafts; see the 2026-12-02 entry). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
+
+**2026-12-02: Phase 9 operations, internal security review and fixes** (branch `feat/ops-readiness`). User decisions: hosting not decided yet; Sentry; nightly backups kept 30 days; deleted data purged after 30 days; alerts by email to one owner; legal texts drafted for a lawyer; internal security review (no load tests or incident plan yet).
+- Operations: Sentry (off until `SENTRY_LARAVEL_DSN`, personal data stripped by `App\Support\SentryScrubber`); `canvascue:health-alert` emails `OPS_ALERT_EMAIL` when `/health` changes; `canvascue:backup` nightly 02:30 and before each deploy (deploy.yml), off-site copy, 30-day retention; `canvascue:purge-deleted` 03:00 (workspaces, projects, canvases deleted 30+ days ago; deleted comments lose text and attachments; files go in prune-storage). Docs: `docs/BACKUP_AND_RESTORE.md`, `docs/DEPLOYMENT_PRODUCTION.md` (provider-neutral, launch checklist).
+- Security review (`docs/security/SECURITY_REVIEW_2026-12-02.md`): no cross-workspace leak. Fixed: critical stored XSS through `/_proxy/resource` (SVG/XML on the app origin); legacy proxy preview unsandboxed; IP filter gaps (IPv4-mapped IPv6, NAT64, 6to4, CGNAT incl. 100.100.100.200); renderer browser could reach internal addresses (now an egress proxy with DNS pinning); no rate limit on guest passwords and other endpoints; no anti-framing headers; revoked guests re-invited by reminders; authors keeping control after losing access; activity feed leaking restricted/private items; guest links ignoring "Only me"; `/_testing` guarded only by APP_ENV; CSV formula injection; Markdown links via names in emails; sessions surviving a password change; renderer logging query strings. Deferred with reasons in the review doc (public thumbnails, move-vs-create rule, renderer-set asset fields, proxy host lifetime, internal user id in `auth.user`, full script CSP).
+- Bug found by the new tests: deleting a project that had canvases returned a 500 and left them live (`Project` delete hook called `DeleteCanvas` without its actor). Fixed.
+- Legal: `docs/legal/{PRIVACY_POLICY,TERMS_OF_SERVICE,SUBPROCESSORS}_DRAFT.md`, marked DRAFT - NOT LEGAL ADVICE, not published.
+- Checks: Pest 707; Pint, Prettier, ESLint, tsc, build; composer and npm audits 0; renderer 46; Playwright fixtures+matrix 11, bridge/workspace 6, a11y 7, realtime suites 15, laravel-review + pastel-parity 32 (3 skipped), extension e2e 21/21.
 
 **2026-12-02: Colour contrast and compatibility telemetry** (chetan3460/CanvasCue#5, merged as `5a741fe`). CI's first run failed on the new telemetry tests only: MySQL reorders stored JSON keys, so they now compare contents (`toEqual`); run database-sensitive tests on MySQL before pushing.
 - An axe colour-contrast scan of 17 pages plus the comment, share and new-canvas dialogs found failing text: `#8a847e` / `#8c8782` greys (3.2-3.7:1; 58 uses in 17 files now `#6b6661`) and 7 of 8 comment-avatar colours with white initials (palette darkened to 4.6-6.3:1). Decorative homepage mock-ups (aria-hidden pictures) are exempt and unchanged. `tests/e2e/color-contrast.spec.ts` requires zero failures; it fails on the old colours.
@@ -1069,10 +1076,11 @@ State of the plans:
 - The four items that were "next" on the `docs/PASTEL_GAP_ANALYSIS.md` list are built: outgoing webhooks (`app/Domain/Webhooks`, Settings → Integrations, "Send to webhook"), per-thread activity history (`review.comment-threads/{id}/activity`), "Only me" canvases (`is_private`), and the broken-link scanner (`app/Domain/LinkScanner`, `canvases.link-scan.*`). Check that document for anything still open before choosing new Pastel work.
 
 Recommended next, in order:
-1. ~~Review and merge the `feat/review-polish-and-hardening` PR~~ Merged 2026-12-02 as chetan3460/CanvasCue#4 (`db3f9ed`); both CI jobs passed on GitHub.
-2. Phase 9 items that need the user or real infrastructure (not started): a production deployment and rollback runbook (needs the production host from ADR-006), error tracking (needs a service such as Sentry and its DSN), alert routing and an on-call owner, a backup schedule with RPO/RTO and off-site storage, privacy policy / terms / subprocessor list / abuse workflow (legal), an incident response plan, a security review or penetration test, load tests against a production-like environment, support/admin tools, and purging soft-deleted workspaces, projects and canvases (needs a retention period; deleted canvases keep their files today).
-3. Phase 8 remainders (compatibility telemetry is done, 2026-12-02): a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`). Running the extension's authenticated-site e2e in CI is done (2026-12-02, chetan3460/CanvasCue#6; 21/21 in GitHub CI): it runs headless after the build, against `php artisan serve`, via `CANVASCUE_APP_URL`.
-4. ~~Light grey text contrast~~ Done 2026-12-02 for the pages and dialogs in `color-contrast.spec.ts`; add new pages and dialogs to that test as they are built.
+1. Review and merge the `feat/ops-readiness` PR.
+2. Before launch, work through the sign-off checklist in `docs/DEPLOYMENT_PRODUCTION.md` §6: choose hosting, create the Sentry project and off-site backup bucket, set `OPS_ALERT_EMAIL`, run the restore drill on staging and production, have a lawyer finish `docs/legal/*`, arrange an external penetration test, name the on-call owner.
+3. Deferred security items in `docs/security/SECURITY_REVIEW_2026-12-02.md`: move website thumbnails off the public disk (needs a data migration), decide the move-vs-create rule, build renderer thumbnail assets server-side, shorten proxy host lifetime, stop exposing the internal user id, add a nonce-based script CSP.
+4. Not started by user choice: load tests and an incident response plan.
+5. Optional: shared anchor/bridge package for the app and extension.
 
 Waiting on the user: Google sign-in is built and needs the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports were skipped by decision; revisit only if a team asks for one.
 
