@@ -723,6 +723,8 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
         window.addEventListener('message', handleMessage);
 
         return () => window.removeEventListener('message', handleMessage);
+        // Re-subscribe only when the frame or mode changes, not on every bridge message (the handler reads the latest state through setters).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [frameSrc, mode, canRenderTargetFrame, frameUsesProxy, proxyMessageOrigin, proxyTargetOrigin, pinStore]);
 
     // Pins on the current page, sent to the bridge so it can report their live on-screen positions.

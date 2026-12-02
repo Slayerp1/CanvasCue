@@ -19,9 +19,13 @@ test.describe('Search palette', () => {
         const fixture = (await setup.json()) as { canvas_id: string };
         try {
             await page.goto(`${appBaseUrl}/dashboard`);
-            await page.keyboard.press('ControlOrMeta+KeyK');
+            await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
             const input = page.getByPlaceholder('Search canvases, projects, comments, and people...');
-            await expect(input).toBeVisible();
+            // The shortcut listener attaches after hydration; press again until the palette opens.
+            await expect(async () => {
+                await page.keyboard.press('ControlOrMeta+KeyK');
+                await expect(input).toBeVisible({ timeout: 1_000 });
+            }).toPass({ timeout: 10_000 });
 
             await input.fill('R');
             await expect(page.getByText('Type at least 2 characters to search.')).toBeVisible();

@@ -88,6 +88,9 @@ jobs:
       - name: Frontend formatting
         run: npm run format:check
 
+      - name: Frontend lint
+        run: npm run lint:check
+
       - name: TypeScript check
         run: npx tsc --noEmit
 

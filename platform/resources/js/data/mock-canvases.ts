@@ -22,9 +22,10 @@ export interface MockCanvas {
         inProgress: number;
         inReview: number;
     };
-    projectId: string;
-    projectName: string;
-    projectColor: string | null;
+    /** Empty for canvases that are not in a project. */
+    projectId?: string;
+    projectName?: string;
+    projectColor?: string | null;
     canArchive?: boolean;
     canRestore?: boolean;
     canUpdate?: boolean;

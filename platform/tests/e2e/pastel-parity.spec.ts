@@ -5,9 +5,12 @@ import { expect, test, type Page } from '@playwright/test';
  * behaviour observed in Pastel on 2026-11-19, implemented in CanvasCue's own way. Features CanvasCue does
  * not have yet are `test.fixme` with a "GAP:" title, so the report lists them.
  *
- * Needs the local dev server on http://127.0.0.1:8000 (APP_ENV=local for the /_testing fixtures).
+ * Needs a local app server (APP_ENV=local for the /_testing fixtures): http://127.0.0.1:8000 by default, or set CANVASCUE_APP_URL.
  */
-test.use({ baseURL: 'http://127.0.0.1:8000', viewport: { width: 1440, height: 900 } });
+// The local dev app by default; CANVASCUE_APP_URL points the suite at another running server.
+const appBaseUrl = process.env.CANVASCUE_APP_URL ?? 'http://127.0.0.1:8000';
+
+test.use({ baseURL: appBaseUrl, viewport: { width: 1440, height: 900 } });
 
 type Fixture = { canvas_id: string; owner_id: string; reviewer_id: string; guest_token: string; guest_password: string };
 
@@ -167,8 +170,8 @@ test.describe('Sharing', () => {
         expect(response?.status()).toBe(403);
     });
 
-    test('guests open the link, give a name, and can comment', async ({ page, browser }) => {
-        const guest = await browser.newPage({ baseURL: 'http://127.0.0.1:8000' });
+    test('guests open the link, give a name, and can comment', async ({ browser }) => {
+        const guest = await browser.newPage({ baseURL: appBaseUrl });
         await guest.goto(`/guest/c/${fx.guest_token}`);
         await expect(guest.getByRole('textbox').first()).toBeVisible();
         await guest.close();

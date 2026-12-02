@@ -1,7 +1,7 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
-import { type BreadcrumbItem, type CanvasDetail } from '@/types';
+import { type CanvasDetail } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 interface CanvasShowProps {
@@ -9,17 +9,6 @@ interface CanvasShowProps {
 }
 
 export default function CanvasShow({ canvas }: CanvasShowProps) {
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: 'Dashboard',
-            href: '/dashboard',
-        },
-        {
-            title: canvas.title,
-            href: route('canvases.show', canvas.id),
-        },
-    ];
-
     const finishForm = useForm();
     const reopenForm = useForm();
 

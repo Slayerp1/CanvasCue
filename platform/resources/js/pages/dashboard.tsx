@@ -5,7 +5,7 @@ import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { EmptyState } from '@/components/empty-state';
 import { MoveCanvasDialog } from '@/components/move-canvas-dialog';
 import { NewCanvasDialog } from '@/components/new-canvas-dialog';
-import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
+import { ProjectSettingsDialog, type ProjectSettingsProject } from '@/components/project-settings-dialog';
 import { SkeletonCardGrid } from '@/components/skeleton-card';
 import {
     DropdownMenu,
@@ -15,6 +15,7 @@ import {
     DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { type MockCanvas } from '@/data/mock-canvases';
 import { canvasDomain } from '@/lib/canvas-type';
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
@@ -145,7 +146,7 @@ export default function Dashboard() {
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
     const [newCanvasKind, setNewCanvasKind] = useState<'website' | 'file'>('website');
 
-    const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
+    const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<MockCanvas | null>(null);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [isBulkMoveOpen, setIsBulkMoveOpen] = useState(false);
     const [bulkMessage, setBulkMessage] = useState('');
@@ -172,8 +173,8 @@ export default function Dashboard() {
         router.get(route('dashboard'), query, { preserveState: true, preserveScroll: true, replace: true });
     };
     const filtersActive = canvasTypeFilter !== 'all' || createdFilter !== 'any';
-    const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
-    const [projectToDelete, setProjectToDelete] = useState<any | null>(null);
+    const [projectToEdit, setProjectToEdit] = useState<ProjectSettingsProject | null>(null);
+    const [projectToDelete, setProjectToDelete] = useState<ProjectSettingsProject | null>(null);
 
     const archivedProjects = projects
         .filter((p) => p.archivedAt !== null)
@@ -470,7 +471,7 @@ export default function Dashboard() {
                                                 return (
                                                     <CanvasCard
                                                         key={canvas.id}
-                                                        canvas={augmentedCanvas as any}
+                                                        canvas={augmentedCanvas}
                                                         onOpen={(c) => window.open(route('canvases.review', c.id), '_blank')}
                                                         onMove={(c) => setSelectedCanvasForMove(c)}
                                                         onArchive={(c) => router.post(route('canvases.archive', c.id))}
@@ -543,7 +544,7 @@ export default function Dashboard() {
                                                     return (
                                                         <CanvasCard
                                                             key={canvas.id}
-                                                            canvas={augmentedCanvas as any}
+                                                            canvas={augmentedCanvas}
                                                             onOpen={(c) => window.open(route('canvases.review', c.id), '_blank')}
                                                             onMove={(c) => setSelectedCanvasForMove(c)}
                                                             onArchive={(c) => router.post(route('canvases.archive', c.id))}

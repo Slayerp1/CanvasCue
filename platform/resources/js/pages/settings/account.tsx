@@ -8,13 +8,11 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import SettingsLayout from '@/layouts/settings/layout';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
-import { type BreadcrumbItem, type SharedData } from '@/types';
+import { type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AlertTriangle } from 'lucide-react';
 import { FormEventHandler } from 'react';
-
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Account settings', href: '/settings/account' }];
 
 interface Member {
     id: string;

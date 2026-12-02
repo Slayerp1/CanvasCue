@@ -41,7 +41,7 @@ export function NavUser() {
                         align="end"
                         side={isMobile ? 'bottom' : state === 'collapsed' ? 'left' : 'bottom'}
                     >
-                        <UserMenuContent user={auth.user} />
+                        <UserMenuContent />
                     </DropdownMenuContent>
                 </DropdownMenu>
             </SidebarMenuItem>

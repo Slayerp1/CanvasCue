@@ -8,6 +8,7 @@
         "format": "prettier --write resources/",
         "format:check": "prettier --check resources/",
         "lint": "eslint . --fix",
+        "lint:check": "eslint .",
         "test:e2e": "playwright test",
         "test:e2e:workspaces": "playwright test tests/e2e/workspace-flow.spec.ts",
         "test:e2e:review-fixtures": "playwright test tests/e2e/review-fixtures.spec.ts",

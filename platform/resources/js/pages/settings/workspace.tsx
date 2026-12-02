@@ -7,33 +7,26 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import SettingsLayout from '@/layouts/settings/layout';
-import { type BreadcrumbItem, type SharedData } from '@/types';
+import { type SharedData, type Workspace } from '@/types';
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { MoreHorizontal, RefreshCw, Settings, Trash2 } from 'lucide-react';
 import { FormEventHandler, useState } from 'react';
 
-const breadcrumbs: BreadcrumbItem[] = [{ title: 'Workspace settings', href: '/settings/workspace' }];
-
-interface WorkspaceProps {
-    workspaceName: string;
-    planCode?: string;
-}
-
-export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: WorkspaceProps) {
+export default function WorkspaceSettings() {
     const { auth, currentWorkspace } = usePage<SharedData>().props;
-    const ownedWorkspacesCount = auth.workspaces?.filter((ws: any) => ws.role === 'owner').length || 0;
+    const ownedWorkspacesCount = auth.workspaces?.filter((ws) => ws.role === 'owner').length || 0;
     const [createWorkspaceOpen, setCreateWorkspaceOpen] = useState(false);
     const workspaceForm = useForm({ name: '' });
 
     const [renameOpen, setRenameOpen] = useState(false);
-    const [renameWorkspace, setRenameWorkspace] = useState<any>(null);
+    const [renameWorkspace, setRenameWorkspace] = useState<Workspace | null>(null);
     const renameForm = useForm({ name: '' });
 
     const [deleteOpen, setDeleteOpen] = useState(false);
-    const [deleteWorkspace, setDeleteWorkspace] = useState<any>(null);
+    const [deleteWorkspace, setDeleteWorkspace] = useState<Workspace | null>(null);
     const deleteForm = useForm({});
 
-    const triggerRename = (ws: any) => {
+    const triggerRename = (ws: Workspace) => {
         setRenameWorkspace(ws);
         renameForm.setData('name', ws.name);
         setRenameOpen(true);
@@ -51,7 +44,7 @@ export default function WorkspaceSettings({ workspaceName, planCode = 'free' }: 
         });
     };
 
-    const triggerDelete = (ws: any) => {
+    const triggerDelete = (ws: Workspace) => {
         setDeleteWorkspace(ws);
         setDeleteOpen(true);
     };

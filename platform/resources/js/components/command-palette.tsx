@@ -1,4 +1,5 @@
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { type SharedData } from '@/types';
 import { router, usePage } from '@inertiajs/react';
 import { FileImage, Folder, MessageSquare, UserRound } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -23,7 +24,7 @@ type SearchResponse = {
 const EMPTY_RESULTS: SearchResponse = { projects: [], canvases: [], comment_threads: [], members: [] };
 
 export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
-    const { currentWorkspace } = usePage<any>().props;
+    const { currentWorkspace } = usePage<SharedData>().props;
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<SearchResponse>(EMPTY_RESULTS);
     const [loading, setLoading] = useState(false);
