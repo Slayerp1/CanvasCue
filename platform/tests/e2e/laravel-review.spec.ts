@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ baseURL: 'http://127.0.0.1:8000' });
+// The local dev app by default; CANVASCUE_APP_URL points the suite at another running server.
+const appBaseUrl = process.env.CANVASCUE_APP_URL ?? 'http://127.0.0.1:8000';
+
+test.use({ baseURL: appBaseUrl });
 
 test.describe('Laravel Review Surface', () => {
     let canvasId: string;

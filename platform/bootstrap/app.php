@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureActiveWorkspace;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
         health: '/up',
+        // Readiness for uptime monitors, outside the web group so a ping creates no session or cookies.
+        then: function () {
+            Route::get('/health', HealthController::class)->middleware('throttle:60,1')->name('health');
+        },
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->web(append: [

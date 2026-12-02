@@ -1,7 +1,7 @@
 import { AppSidebarShell } from '@/components/app-sidebar-shell';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
-import { type BreadcrumbItem, type CanvasDetail } from '@/types';
+import { type CanvasDetail } from '@/types';
 import { Head, Link, useForm } from '@inertiajs/react';
 
 interface CanvasShowProps {
@@ -9,17 +9,6 @@ interface CanvasShowProps {
 }
 
 export default function CanvasShow({ canvas }: CanvasShowProps) {
-    const breadcrumbs: BreadcrumbItem[] = [
-        {
-            title: 'Dashboard',
-            href: '/dashboard',
-        },
-        {
-            title: canvas.title,
-            href: route('canvases.show', canvas.id),
-        },
-    ];
-
     const finishForm = useForm();
     const reopenForm = useForm();
 
@@ -34,7 +23,7 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                         <p className="text-muted-foreground text-sm font-medium">{canvas.project?.name ?? 'No project'}</p>
                         <h1 className="text-2xl font-semibold tracking-normal">{canvas.title}</h1>
                         <p className="text-muted-foreground max-w-3xl text-sm">
-                            Review surface placeholder. Target loading, Browse/Comment modes, and annotation overlay come next.
+                            Canvas details, sharing and preview jobs. Open the review to browse the site and leave pinned comments.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -47,7 +36,7 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                                 }}
                             >
                                 <Button type="submit" variant="secondary" disabled={reopenForm.processing}>
-                                    Reopen Review
+                                    Reopen review
                                 </Button>
                             </form>
                         ) : (
@@ -58,12 +47,12 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                                 }}
                             >
                                 <Button type="submit" variant="secondary" disabled={finishForm.processing}>
-                                    Finish Review
+                                    Finish review
                                 </Button>
                             </form>
                         )}
                         <Button asChild>
-                            <Link href={route('canvases.review', canvas.id)}>Open review shell</Link>
+                            <Link href={route('canvases.review', canvas.id)}>Open review</Link>
                         </Button>
                         <Button asChild variant="outline">
                             <Link href={route('dashboard')}>Back to dashboard</Link>
@@ -91,20 +80,20 @@ export default function CanvasShow({ canvas }: CanvasShowProps) {
                         <h2 className="text-lg font-semibold">Target website</h2>
                         <div className="mt-4 grid gap-3 text-sm">
                             <div>
-                                <div className="text-muted-foreground font-medium">Normalized URL</div>
+                                <div className="text-muted-foreground font-medium">Review address</div>
                                 <div className="mt-1 break-all">{canvas.normalizedUrl}</div>
                             </div>
                             <div>
-                                <div className="text-muted-foreground font-medium">Original URL</div>
+                                <div className="text-muted-foreground font-medium">Address as entered</div>
                                 <div className="mt-1 break-all">{canvas.sourceUrl}</div>
                             </div>
                         </div>
 
-                        <div className="border-sidebar-border/70 mt-6 rounded-md border border-dashed p-6 text-sm">
-                            <div className="font-medium">Review surface not loaded yet</div>
-                            <p className="text-muted-foreground mt-1">
-                                This placeholder avoids embedding or proxying target websites until the renderer/review surface is ready.
-                            </p>
+                        <div className="border-sidebar-border/70 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 text-sm">
+                            <p className="text-muted-foreground">Browse this website and pin comments to the exact spot.</p>
+                            <Button asChild size="sm">
+                                <Link href={route('canvases.review', canvas.id)}>Open review</Link>
+                            </Button>
                         </div>
                     </section>
 

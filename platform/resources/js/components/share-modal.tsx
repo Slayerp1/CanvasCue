@@ -29,8 +29,30 @@ function timeAgo(iso: string): string {
     return '';
 }
 
+/** The canvas fields the share dialog reads; callers may pass a fuller canvas. */
+interface ShareModalCanvas {
+    id: string;
+    guestAccessMode?: string | null;
+    guestCommentingEnabled?: boolean;
+    feedbackDeadlineAt?: string | null;
+    isPrivate?: boolean;
+}
+
+/** One scheduled reminder, as CanvasReminderController::index returns it. */
+interface ScheduledReminder {
+    id: string;
+    canvas_id: string;
+    email: string;
+    send_at: string;
+    status: 'pending' | 'sent' | 'cancelled';
+    sent_at: string | null;
+    cancelled_at: string | null;
+    created_by: string | null;
+    created_at: string;
+}
+
 interface ShareModalProps {
-    canvas: any;
+    canvas: ShareModalCanvas;
     children?: React.ReactNode;
 }
 
@@ -62,7 +84,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 .toLowerCase()
                 .replace(/\s+/g, '');
             return `${datePart} at ${timePart}`;
-        } catch (e) {
+        } catch {
             return '';
         }
     };
@@ -75,7 +97,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 day: 'numeric',
                 year: 'numeric',
             });
-        } catch (e) {
+        } catch {
             return '';
         }
     };
@@ -86,7 +108,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 new Date().toLocaleTimeString(undefined, { timeZoneName: 'long' }).split(' ').slice(2).join(' ') ||
                 Intl.DateTimeFormat().resolvedOptions().timeZone
             );
-        } catch (e) {
+        } catch {
             return Intl.DateTimeFormat().resolvedOptions().timeZone;
         }
     };
@@ -102,7 +124,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                 hour: 'numeric',
                 minute: '2-digit',
             });
-        } catch (e) {
+        } catch {
             return '';
         }
     };
@@ -124,7 +146,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     const [reminderTime, setReminderTime] = useState('');
     const [reminderDatesList, setReminderDatesList] = useState<string[]>([]);
     const [isSendingReminders, setIsSendingReminders] = useState(false);
-    const [reminders, setReminders] = useState<any[]>([]);
+    const [reminders, setReminders] = useState<ScheduledReminder[]>([]);
     const [isLoadingReminders, setIsLoadingReminders] = useState(false);
     const [remindersError, setRemindersError] = useState('');
 
@@ -210,11 +232,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         };
     }, [isOpen, canvas?.id]);
 
-    const {
-        data: settingsData,
-        setData: setSettingsData,
-        post: postSettings,
-    } = useForm({
+    const { data: settingsData, setData: setSettingsData } = useForm({
         guest_access_mode: initialAccessMode,
         guest_commenting_enabled: canvas.guestCommentingEnabled !== false,
         feedback_deadline_at: canvas.feedbackDeadlineAt || '',
@@ -305,7 +323,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     const toServerSettings = (data: Record<string, unknown>) =>
         data.guest_access_mode === 'private' ? { ...data, guest_access_mode: 'disabled', private: true } : { ...data, private: false };
 
-    const updateSettings = (overrideData: any = {}, onSuccessCallback?: () => void) => {
+    const updateSettings = (overrideData: Record<string, unknown> = {}, onSuccessCallback?: () => void) => {
         router.post(route('canvases.settings.update', canvas.id), toServerSettings({ ...settingsData, ...overrideData }), {
             preserveScroll: true,
             preserveState: true,
@@ -358,11 +376,6 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
     const sendInvites = () => {
         if (!inviteData.email.trim()) return;
 
-        const emailsArray = inviteData.email
-            .split(',')
-            .map((e) => e.trim())
-            .filter((e) => e);
-
         postInvite(route('canvases.invitations.store', canvas.id), {
             preserveScroll: true,
             preserveState: true,
@@ -389,6 +402,8 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         if (isOpen) {
             fetchReminders();
         }
+        // Refetch when the dialog, view or tab changes; fetchReminders is recreated every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, view, reminderTab]);
 
     const handleAddReminderDate = () => {
@@ -408,7 +423,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
 
     const handleScheduleReminder = async () => {
         setRemindersError('');
-        let finalEmails = [...reminderEmails];
+        const finalEmails = [...reminderEmails];
         if (emailInput.trim()) {
             const cleaned = emailInput.trim();
             const parts = cleaned.split(/[\s,]+/).filter(Boolean);
@@ -421,14 +436,16 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
         }
 
         // Auto-add current date/time values to list if not yet added
-        let finalDates = [...reminderDatesList];
+        const finalDates = [...reminderDatesList];
         if (reminderDate && reminderTime) {
             try {
                 const dateTimeStr = new Date(`${reminderDate}T${reminderTime}`).toISOString();
                 if (!finalDates.includes(dateTimeStr)) {
                     finalDates.push(dateTimeStr);
                 }
-            } catch (err) {}
+            } catch {
+                // A date that cannot be parsed is skipped.
+            }
         }
 
         if (finalEmails.length === 0 || finalDates.length === 0) {
@@ -449,23 +466,13 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
             setReminderTime('');
             await fetchReminders();
             setReminderTab('queue');
-        } catch (e: any) {
+        } catch (e) {
             console.error('Failed to schedule reminder:', e);
-            const errorMsg = e.response?.data?.message || 'Failed to schedule reminder.';
+            const errorMsg = (axios.isAxiosError<{ message?: string }>(e) ? e.response?.data?.message : undefined) || 'Failed to schedule reminder.';
             setRemindersError(errorMsg);
         } finally {
             setIsSendingReminders(false);
         }
-    };
-
-    const handleDeleteReminder = (reminderId: number) => {
-        router.delete(route('canvases.reminders.destroy', reminderId), {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-                fetchReminders();
-            },
-        });
     };
 
     const renderMainView = () => (
@@ -531,7 +538,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                     <h3 className="mb-3 text-[13px] font-medium text-[#1a1a1a]">Previously viewed</h3>
                     <div className="custom-scrollbar max-h-[140px] overflow-y-auto pr-2">
                         <div className="grid grid-cols-2 gap-y-4">
-                            {viewers.map((viewer: any) => (
+                            {viewers.map((viewer) => (
                                 <div key={viewer.id} className="flex items-center gap-3">
                                     <div
                                         className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-medium text-white"
@@ -542,7 +549,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                     <div className="flex flex-col">
                                         <span
                                             className="w-[120px] truncate text-[13px] leading-tight font-medium text-[#1a1a1a]"
-                                            title={viewer.email}
+                                            title={viewer.email ?? undefined}
                                         >
                                             {viewer.name}
                                         </span>
@@ -680,7 +687,9 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                 e.target.type = 'date';
                                 try {
                                     e.target.showPicker();
-                                } catch (err) {}
+                                } catch {
+                                    // showPicker() is not supported everywhere; the date field still opens normally.
+                                }
                             }}
                             onBlur={(e) => {
                                 if (!e.target.value) e.target.type = 'text';
@@ -699,7 +708,9 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                 e.target.type = 'time';
                                 try {
                                     e.target.showPicker();
-                                } catch (err) {}
+                                } catch {
+                                    // showPicker() is not supported everywhere; the date field still opens normally.
+                                }
                             }}
                             onBlur={(e) => {
                                 if (!e.target.value) e.target.type = 'text';
@@ -883,7 +894,9 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                 e.target.type = 'date';
                                                 try {
                                                     e.target.showPicker();
-                                                } catch (err) {}
+                                                } catch {
+                                                    // showPicker() is not supported everywhere; the date field still opens normally.
+                                                }
                                             }}
                                             onBlur={(e) => {
                                                 if (!e.target.value) e.target.type = 'text';
@@ -902,7 +915,9 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                                 e.target.type = 'time';
                                                 try {
                                                     e.target.showPicker();
-                                                } catch (err) {}
+                                                } catch {
+                                                    // showPicker() is not supported everywhere; the date field still opens normally.
+                                                }
                                             }}
                                             onBlur={(e) => {
                                                 if (!e.target.value) e.target.type = 'text';
@@ -991,7 +1006,7 @@ export function ShareModal({ canvas, children }: ShareModalProps) {
                                             },
                                             {} as Record<string, typeof reminders>,
                                         ),
-                                    ) as any[][]
+                                    ) as ScheduledReminder[][]
                                 ).map((group) => {
                                     const primaryRem = group[0];
                                     const status: 'pending' | 'sent' | 'cancelled' = primaryRem.status ?? 'pending';

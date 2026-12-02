@@ -57,8 +57,6 @@ export function CanvasCard({
     canvas,
     onOpen,
     onCopyLink,
-    onShare,
-    onSettings,
     onMove,
     onArchive,
     onUnarchive,
@@ -67,14 +65,14 @@ export function CanvasCard({
     selectionActive = false,
     onSelectChange,
 }: CanvasCardProps) {
-    const [isCopied, setIsCopied] = useState(false);
+    const [, setIsCopied] = useState(false);
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
     // settings form state
     const [title, setTitle] = useState(canvas.title);
-    const [sourceUrl, setSourceUrl] = useState(canvas.normalizedUrl || canvas.source_url || '');
+    const [sourceUrl] = useState(canvas.normalizedUrl || canvas.source_url || '');
     const [ownerId, setOwnerId] = useState('');
     const [notificationPreference, setNotificationPreference] = useState('all');
 
@@ -88,7 +86,7 @@ export function CanvasCard({
 
     // locally displayed state to prevent page reloads from unmounting the dialog
     const [displayedTitle, setDisplayedTitle] = useState(canvas.title);
-    const [displayedDomain, setDisplayedDomain] = useState((canvas as any).domain || '');
+    const [displayedDomain, setDisplayedDomain] = useState(canvas.domain || '');
 
     const [members, setMembers] = useState<Array<{ id: string; name: string; email: string; role: string; avatar?: string }>>([]);
     const [isLoadingDetails, setIsLoadingDetails] = useState(false);
@@ -144,6 +142,8 @@ export function CanvasCard({
                 .catch(() => setErrorMsg('Failed to load canvas details.'))
                 .finally(() => setIsLoadingDetails(false));
         }
+        // Load the settings once per opening; the title and URL are read at that moment on purpose.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isSettingsOpen, canvas.id]);
 
     const handleSaveSettings = async (e: React.FormEvent) => {

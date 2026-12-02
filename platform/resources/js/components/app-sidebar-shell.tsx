@@ -1,6 +1,6 @@
 import { CommandPalette } from '@/components/command-palette';
 import { FlashToast } from '@/components/flash-toast';
-import { ProjectSettingsDialog } from '@/components/project-settings-dialog';
+import { ProjectSettingsDialog, type ProjectSettingsProject } from '@/components/project-settings-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -64,8 +64,8 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
     const [isCreatingProjectInline, setIsCreatingProjectInline] = useState(false);
     const [newProjectName, setNewProjectName] = useState('New project');
     const [isInlineSubmitting, setIsInlineSubmitting] = useState(false);
-    const [projectToDelete, setProjectToDelete] = useState<any | null>(null);
-    const [projectToEdit, setProjectToEdit] = useState<any | null>(null);
+    const [projectToDelete, setProjectToDelete] = useState<ProjectSettingsProject | null>(null);
+    const [projectToEdit, setProjectToEdit] = useState<ProjectSettingsProject | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const projectForm = useForm({ name: '', description: '' });
 
@@ -560,7 +560,7 @@ export function AppSidebarShell({ activePage, children, projects = [], fullHeigh
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end" side="top" className="w-52 bg-white p-1 text-[#262626] shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
-                            <UserMenuContent user={auth.user} />
+                            <UserMenuContent />
                         </DropdownMenuContent>
                     </DropdownMenu>
                 ) : (
@@ -777,13 +777,4 @@ function SidebarNavItem({
             )}
         </Link>
     );
-}
-
-function initials(name: string) {
-    return name
-        .split(' ')
-        .map((part) => part[0])
-        .join('')
-        .slice(0, 2)
-        .toUpperCase();
 }

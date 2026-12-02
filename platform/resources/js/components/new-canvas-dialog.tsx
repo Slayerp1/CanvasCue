@@ -22,7 +22,7 @@ type NewCanvasForm = {
 const ACCEPTED_FILES = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.eml,message/rfc822,.zip,application/zip,.html,.htm,text/html';
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-export function NewCanvasDialog({ open, onClose, projects, initialKind = 'website', project = null }: NewCanvasDialogProps) {
+export function NewCanvasDialog({ open, onClose, initialKind = 'website', project = null }: NewCanvasDialogProps) {
     const currentWorkspace = usePage().props.currentWorkspace as { id: string } | null;
     const [kind, setKind] = useState<'website' | 'file'>(initialKind);
     useEffect(() => {

@@ -9,9 +9,10 @@ import { SkeletonCardGrid } from '@/components/skeleton-card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { type MockCanvas } from '@/data/mock-canvases';
 import { canvasDomain } from '@/lib/canvas-type';
 import { type ProjectDetail } from '@/types';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import {
     Archive,
     ChevronRight,
@@ -37,64 +38,23 @@ interface ProjectShowProps {
 }
 
 // ---------------------------------------------------------------------------
-// EmailReminderPreview – shows a static preview of the reminder email
 // ---------------------------------------------------------------------------
-function EmailReminderPreview({ projectName, canvasTitle, deadlineAt }: { projectName: string; canvasTitle: string; deadlineAt: string | null }) {
-    const deadline = deadlineAt ? new Date(deadlineAt) : null;
-    const daysLeft = deadline ? Math.max(0, Math.ceil((deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24))) : 15;
-    const deadlineDateStr = deadline
-        ? deadline.toLocaleDateString('en-US', {
-              month: 'short',
-              day: 'numeric',
-              year: 'numeric',
-              hour: '2-digit',
-              minute: '2-digit',
-          })
-        : 'Dec 10, 2024 at 6:52 am';
-
-    return (
-        <div className="mt-6">
-            <p className="mb-3 text-center text-[11px] font-medium tracking-wider text-[#8c8782] uppercase">Example email reminder</p>
-            <div className="rounded-xl border border-[#ece8e4] bg-white p-5 text-[13px] leading-relaxed text-[#4b4642] shadow-sm">
-                <p className="mb-3">Hey there,</p>
-                <p className="mb-4">
-                    Just a quick reminder! <strong className="font-medium text-[#111]">{projectName}</strong> is waiting for your feedback on{' '}
-                    <span className="underline">{canvasTitle}</span>. You have{' '}
-                    <strong className="font-medium text-[#111]">
-                        {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left
-                    </strong>{' '}
-                    before commenting is paused on {deadlineDateStr}.
-                </p>
-                <div className="mb-5">
-                    <span className="inline-block rounded bg-[#111] px-4 py-2 text-[13px] font-medium text-white">Leave feedback</span>
-                </div>
-                <p className="mb-0.5 text-[#4b4642]">Cheers,</p>
-                <p className="mb-4 text-[#4b4642]">Team CanvasCue</p>
-                <div className="flex items-center gap-2 border-t border-[#ece8e4] pt-4">
-                    <div className="flex size-6 items-center justify-center rounded-full bg-[#0F766E] text-[10px] font-bold text-white">C</div>
-                    <span className="text-[13px] font-medium text-[#111]">CanvasCue</span>
-                </div>
-            </div>
-        </div>
-    );
-}
 
 export default function ProjectShow({ project, canvasFilter }: ProjectShowProps) {
-    const { auth } = usePage().props as any;
     const [isNewCanvasOpen, setIsNewCanvasOpen] = useState(false);
     const [newCanvasKind, setNewCanvasKind] = useState<'website' | 'file'>('website');
     const openNewCanvas = (kind: 'website' | 'file') => {
         setNewCanvasKind(kind);
         setIsNewCanvasOpen(true);
     };
-    const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<any | null>(null);
+    const [selectedCanvasForMove, setSelectedCanvasForMove] = useState<MockCanvas | null>(null);
     const [localCanvasFilter, setLocalCanvasFilter] = useState(canvasFilter);
     const [isLoadingCanvases, setIsLoadingCanvases] = useState(false);
 
     useEffect(() => {
         setIsLoadingCanvases(false);
     }, [project.canvases]);
-    const [canvasToDelete, setCanvasToDelete] = useState<any | null>(null);
+    const [canvasToDelete, setCanvasToDelete] = useState<MockCanvas | null>(null);
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [selectedEmails, setSelectedEmails] = useState<string[]>([]);
     const [shareEmailInput, setShareEmailInput] = useState('');
@@ -202,165 +162,6 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
         return t === 'deadlines' || t === 'edit' ? t : 'edit';
     });
     const [selectedCanvasIdForDeadline, setSelectedCanvasIdForDeadline] = useState<string | null>(() => getQueryParam('canvas_id'));
-    const [deadlineDate, setDeadlineDate] = useState('');
-    const [deadlineTime, setDeadlineTime] = useState('');
-    const [isSavingDeadline, setIsSavingDeadline] = useState(false);
-    const [isRemindersExpanded, setIsRemindersExpanded] = useState(false);
-    const [reminder24h, setReminder24h] = useState(true);
-    const [reminder1h, setReminder1h] = useState(false);
-
-    // Reminders Sub-view States
-    const [showRemindersSubView, setShowRemindersSubView] = useState(false);
-    const [remindersTab, setRemindersTab] = useState<'new' | 'queue'>('new');
-    const [reminderEmails, setReminderEmails] = useState<string[]>([]);
-    const [emailInput, setEmailInput] = useState('');
-    const [reminderDate, setReminderDate] = useState('');
-    const [reminderTime, setReminderTime] = useState('');
-    const [reminderDatesList, setReminderDatesList] = useState<string[]>([]);
-    const [canvasReminders, setCanvasReminders] = useState<any[]>([]);
-    const [remindersError, setRemindersError] = useState<string | null>(null);
-
-    const fetchReminders = (canvasId: string) => {
-        fetch(`/canvases/${canvasId}/reminders`)
-            .then((res) => res.json())
-            .then((data) => {
-                setCanvasReminders(data);
-            })
-            .catch((err) => console.error('Failed to fetch reminders', err));
-    };
-
-    useEffect(() => {
-        if (selectedCanvasIdForDeadline) {
-            fetchReminders(selectedCanvasIdForDeadline);
-        }
-    }, [selectedCanvasIdForDeadline]);
-
-    const handleDeleteReminder = (reminderId: number) => {
-        router.delete(`/canvases/reminders/${reminderId}`, {
-            preserveScroll: true,
-            preserveState: true,
-            onSuccess: () => {
-                if (selectedCanvasIdForDeadline) {
-                    fetchReminders(selectedCanvasIdForDeadline);
-                }
-            },
-        });
-    };
-
-    const handleCreateReminders = () => {
-        if (reminderEmails.length === 0) {
-            setRemindersError('Please enter at least one recipient email.');
-            return;
-        }
-        if (reminderDatesList.length === 0) {
-            setRemindersError('Please select and add at least one reminder date.');
-            return;
-        }
-
-        router.post(
-            `/canvases/${selectedCanvasIdForDeadline}/reminders`,
-            {
-                emails: reminderEmails,
-                send_ats: reminderDatesList,
-            },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                onSuccess: () => {
-                    setReminderEmails([]);
-                    setReminderDatesList([]);
-                    setRemindersError(null);
-                    setRemindersTab('queue');
-                    if (selectedCanvasIdForDeadline) {
-                        fetchReminders(selectedCanvasIdForDeadline);
-                    }
-                },
-                onError: (errors) => {
-                    const firstErr = Object.values(errors)[0];
-                    setRemindersError(typeof firstErr === 'string' ? firstErr : 'Failed to schedule reminders.');
-                },
-            },
-        );
-    };
-
-    const handleAddReminderDate = () => {
-        if (!reminderDate || !reminderTime) {
-            setRemindersError('Please select both day and time.');
-            return;
-        }
-
-        const [year, month, day] = reminderDate.split('-');
-        const [hours, minutes] = reminderTime.split(':');
-        const localDate = new Date(Number(year), Number(month) - 1, Number(day), Number(hours), Number(minutes));
-
-        if (localDate.getTime() <= Date.now()) {
-            setRemindersError('Reminder dates should be in the future.');
-            return;
-        }
-
-        const isoStr = localDate.toISOString();
-        if (reminderDatesList.includes(isoStr)) {
-            setRemindersError('This date/time has already been added.');
-            return;
-        }
-
-        setReminderDatesList([...reminderDatesList, isoStr]);
-        setReminderDate('');
-        setReminderTime('');
-        setRemindersError(null);
-    };
-
-    const getDaysLeft = (reminderDateStr?: string) => {
-        const canvas = project.canvases.find((c) => c.id === selectedCanvasIdForDeadline);
-        if (!canvas?.feedbackDeadlineAt) return 'X';
-
-        const deadline = new Date(canvas.feedbackDeadlineAt);
-        const baseline = reminderDateStr ? new Date(reminderDateStr) : new Date();
-        const diffTime = deadline.getTime() - baseline.getTime();
-        const diffDays = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-        return diffDays;
-    };
-
-    const formatEmailPreviewDeadline = () => {
-        const canvas = project.canvases.find((c) => c.id === selectedCanvasIdForDeadline);
-        if (!canvas?.feedbackDeadlineAt) return 'Dec 10, 2024 at 6:52am';
-        const d = new Date(canvas.feedbackDeadlineAt);
-        const month = d.toLocaleDateString('en-US', { month: 'short' });
-        const day = d.getDate();
-        const year = d.getFullYear();
-        const hours12 = d.getHours() % 12 || 12;
-        const ampm = d.getHours() >= 12 ? 'pm' : 'am';
-        const minutes = String(d.getMinutes()).padStart(2, '0');
-        return `${month} ${day}, ${year} at ${hours12}:${minutes}${ampm}`;
-    };
-
-    const formatReminderDateTime = (dateStr: string) => {
-        try {
-            const d = new Date(dateStr);
-            const month = d.toLocaleDateString('en-US', { month: 'short' });
-            const day = d.getDate();
-            const year = d.getFullYear();
-            const hours12 = d.getHours() % 12 || 12;
-            const ampm = d.getHours() >= 12 ? 'pm' : 'am';
-            const minutes = String(d.getMinutes()).padStart(2, '0');
-            return `${month} ${day}, ${year} at ${hours12}:${minutes}${ampm}`;
-        } catch (e) {
-            return dateStr;
-        }
-    };
-
-    const formatCreationText = (createdAtStr: string) => {
-        try {
-            const d = new Date(createdAtStr);
-            const hours12 = d.getHours() % 12 || 12;
-            const ampm = d.getHours() >= 12 ? 'pm' : 'am';
-            const minutes = String(d.getMinutes()).padStart(2, '0');
-            return `on ${hours12}:${minutes} ${ampm.toUpperCase()}`;
-        } catch (e) {
-            return '';
-        }
-    };
-
     const updateUrlParams = (open: boolean, canvasId: string | null, tab: string) => {
         if (typeof window === 'undefined') return;
         const url = new URL(window.location.href);
@@ -409,70 +210,6 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
         return () => window.removeEventListener('popstate', handlePopState);
     }, []);
 
-    const getTimezoneName = () => {
-        try {
-            return (
-                new Intl.DateTimeFormat('en-US', { timeZoneName: 'long' }).formatToParts(new Date()).find((part) => part.type === 'timeZoneName')
-                    ?.value ?? 'Local Time'
-            );
-        } catch (e) {
-            return 'Local Time';
-        }
-    };
-
-    const getTodayDateString = () => {
-        const today = new Date();
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-        return `${yyyy}-${mm}-${dd}`;
-    };
-
-    const formatDeadlineText = (dateStr: string, timeStr: string) => {
-        if (!dateStr || !timeStr) return '';
-        try {
-            const [year, month, day] = dateStr.split('-');
-            const [hours, minutes] = timeStr.split(':');
-            const d = new Date(Number(year), Number(month) - 1, Number(day), Number(hours), Number(minutes));
-            const monthName = d.toLocaleDateString('en-US', { month: 'long' });
-            const dayNum = d.getDate();
-            const yearNum = d.getFullYear();
-            let suffix = 'th';
-            if (dayNum === 1 || dayNum === 21 || dayNum === 31) suffix = 'st';
-            else if (dayNum === 2 || dayNum === 22) suffix = 'nd';
-            else if (dayNum === 3 || dayNum === 23) suffix = 'rd';
-            const hours12 = d.getHours() % 12 || 12;
-            const ampm = d.getHours() >= 12 ? 'pm' : 'am';
-            const minutesStr = String(d.getMinutes()).padStart(2, '0');
-            return `${monthName} ${dayNum}${suffix} ${yearNum} at ${hours12}:${minutesStr}${ampm}`;
-        } catch (e) {
-            return '';
-        }
-    };
-
-    const formatToastText = (dateStr: string, timeStr: string) => {
-        if (!dateStr || !timeStr) return '';
-        try {
-            const [year, month, day] = dateStr.split('-');
-            const [hours, minutes] = timeStr.split(':');
-            const d = new Date(Number(year), Number(month) - 1, Number(day), Number(hours), Number(minutes));
-            const weekday = d.toLocaleDateString('en-US', { weekday: 'long' });
-            const monthName = d.toLocaleDateString('en-US', { month: 'long' });
-            const dayNum = d.getDate();
-            const yearNum = d.getFullYear();
-            let suffix = 'th';
-            if (dayNum === 1 || dayNum === 21 || dayNum === 31) suffix = 'st';
-            else if (dayNum === 2 || dayNum === 22) suffix = 'nd';
-            else if (dayNum === 3 || dayNum === 23) suffix = 'rd';
-            const hours12 = d.getHours() % 12 || 12;
-            const ampm = d.getHours() >= 12 ? 'pm' : 'am';
-            const minutesStr = String(d.getMinutes()).padStart(2, '0');
-            return `${weekday}, ${monthName} ${dayNum}${suffix} ${yearNum}, at ${hours12}:${minutesStr}${ampm}`;
-        } catch (e) {
-            return '';
-        }
-    };
-
     const updateForm = useForm({
         name: project.name,
         description: project.description ?? '',
@@ -480,29 +217,13 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
     });
 
     useEffect(() => {
-        if (selectedCanvasIdForDeadline) {
-            const canvas = project.canvases.find((c) => c.id === selectedCanvasIdForDeadline);
-            if (canvas) {
-                if (canvas.feedbackDeadlineAt) {
-                    const d = new Date(canvas.feedbackDeadlineAt);
-                    const dateStr = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                    const timeStr = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-                    setDeadlineDate(dateStr);
-                    setDeadlineTime(timeStr);
-                } else {
-                    setDeadlineDate('');
-                    setDeadlineTime('');
-                }
-            }
-        }
-    }, [selectedCanvasIdForDeadline, project.canvases]);
-
-    useEffect(() => {
         updateForm.setData({
             name: project.name,
             description: project.description ?? '',
             redirect_back: true,
         });
+        // Sync the form when the saved project changes; updateForm is a new object every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [project.name, project.description]);
 
     const handleNameSave = () => {
@@ -527,93 +248,6 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
         updateForm.patch(route('projects.update', project.id), {
             preserveScroll: true,
         });
-    };
-
-    const handleSettingsProjectSave = (e: React.FormEvent) => {
-        e.preventDefault();
-        updateForm.patch(route('projects.update', project.id), {
-            preserveScroll: true,
-            onSuccess: () => {
-                setIsProjectSettingsOpen(false);
-            },
-        });
-    };
-
-    const handleSaveDeadline = (e: React.FormEvent) => {
-        e.preventDefault();
-        const canvas = project.canvases.find((c) => c.id === selectedCanvasIdForDeadline);
-        if (!canvas) return;
-
-        let combinedIso: string | null = null;
-        if (deadlineDate && deadlineTime) {
-            const [year, month, day] = deadlineDate.split('-');
-            const [hours, minutes] = deadlineTime.split(':');
-            const localDate = new Date(Number(year), Number(month) - 1, Number(day), Number(hours), Number(minutes));
-            combinedIso = localDate.toISOString();
-        }
-
-        router.post(
-            route('canvases.settings.update', canvas.id),
-            {
-                guest_access_mode: canvas.guestAccessMode ?? 'disabled',
-                guest_commenting_enabled: canvas.guestCommentingEnabled ?? false,
-                feedback_deadline_at: combinedIso,
-                timezone_name: getTimezoneName(),
-                timezone_identifier: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            },
-            {
-                preserveScroll: true,
-                preserveState: () => true,
-                onStart: () => setIsSavingDeadline(true),
-                onFinish: () => setIsSavingDeadline(false),
-            },
-        );
-    };
-
-    const handleDeleteDeadline = () => {
-        const canvas = project.canvases.find((c) => c.id === selectedCanvasIdForDeadline);
-        if (!canvas) return;
-
-        router.post(
-            route('canvases.settings.update', canvas.id),
-            {
-                guest_access_mode: canvas.guestAccessMode ?? 'disabled',
-                guest_commenting_enabled: canvas.guestCommentingEnabled ?? false,
-                feedback_deadline_at: null,
-                timezone_name: getTimezoneName(),
-                timezone_identifier: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            },
-            {
-                preserveScroll: true,
-                preserveState: () => true,
-                onSuccess: () => {
-                    setDeadlineDate('');
-                    setDeadlineTime('');
-                },
-            },
-        );
-    };
-
-    const handleSaveReminders = () => {
-        const canvas = project.canvases.find((c) => c.id === selectedCanvasIdForDeadline);
-        if (!canvas) return;
-
-        router.post(
-            route('canvases.settings.update', canvas.id),
-            {
-                guest_access_mode: canvas.guestAccessMode ?? 'disabled',
-                guest_commenting_enabled: canvas.guestCommentingEnabled ?? false,
-                feedback_deadline_at: canvas.feedbackDeadlineAt,
-                reminders_updated: true,
-            },
-            {
-                preserveScroll: true,
-                preserveState: () => true,
-                onSuccess: () => {
-                    setIsRemindersExpanded(false);
-                },
-            },
-        );
     };
 
     const archiveForm = useForm({});
@@ -953,7 +587,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         source_url: canvas.normalizedUrl,
                                         thumbnailUrl: canvas.thumbnailUrl ?? undefined,
                                         domain: canvasDomain(canvas),
-                                        commentsCount: 0,
+                                        commentsCount: canvas.commentsCount ?? 0,
                                         createdAt: canvas.createdAt ?? '',
                                     }}
                                     onOpen={() => router.visit(route('canvases.review', canvas.id))}

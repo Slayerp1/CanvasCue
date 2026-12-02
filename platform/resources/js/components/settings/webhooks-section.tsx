@@ -125,14 +125,14 @@ export function WebhooksSection({
                 />
             )}
 
-            <form onSubmit={create} className="grid gap-3 rounded-lg border p-4">
+            <form onSubmit={create} className="grid min-w-0 gap-3 rounded-lg border p-4">
                 <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
                     Endpoint URL (HTTPS)
                     <input
                         value={url}
                         onChange={(event) => setUrl(event.target.value)}
                         placeholder="https://hooks.example.com/canvascue"
-                        className="h-9 rounded-md border border-[#c9c5c0] px-2.5 text-[14px] font-normal"
+                        className="h-9 w-full min-w-0 rounded-md border border-[#c9c5c0] px-2.5 text-[14px] font-normal"
                         required
                     />
                 </label>
@@ -140,10 +140,10 @@ export function WebhooksSection({
                     <legend className="mb-1 text-[13px] font-medium text-[#242424]">Events</legend>
                     <div className="grid gap-1.5 2xl:grid-cols-2">
                         {Object.entries(events).map(([value, label]) => (
-                            <label key={value} className="flex items-center gap-2 text-[13px] text-[#3f3b37]">
+                            <label key={value} className="flex items-start gap-2 text-[13px] text-[#3f3b37]">
                                 <input
                                     type="checkbox"
-                                    className="size-4 accent-[#0F766E]"
+                                    className="mt-0.5 size-4 shrink-0 accent-[#0F766E]"
                                     checked={selected.includes(value)}
                                     onChange={(event) =>
                                         setSelected((current) =>
@@ -151,7 +151,10 @@ export function WebhooksSection({
                                         )
                                     }
                                 />
-                                {label} <code className="text-[11px] text-[#8a847e]">{value}</code>
+                                <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+                                    <span>{label}</span>
+                                    <code className="text-[11px] break-all text-[#6b6661]">{value}</code>
+                                </span>
                             </label>
                         ))}
                     </div>

@@ -263,6 +263,8 @@ function PdfPages(props: InnerProps & { rootWidth: number }) {
             cancelled = true;
             loaded?.destroy();
         };
+        // Reload the PDF only when its file changes; the thumbnail flags are read when it loads.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [asset.url]);
 
     if (error) return <Notice error>This PDF could not be opened. Try reloading the page.</Notice>;

@@ -1,14 +1,9 @@
 import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { type User } from '@/types';
 import { Link } from '@inertiajs/react';
 import { Bot, Briefcase, CircleHelp, LogOut, Puzzle, Settings, UserRound } from 'lucide-react';
 
-interface UserMenuContentProps {
-    user: User;
-}
-
-export function UserMenuContent({ user: _user }: UserMenuContentProps) {
+export function UserMenuContent() {
     const cleanup = useMobileNavigation();
 
     return (

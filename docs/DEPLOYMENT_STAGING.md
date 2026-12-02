@@ -202,6 +202,11 @@ The server must be able to `git fetch` the repository. For a private repo, add a
 6. Restarts the queue workers, Reverb and the renderer, after building the renderer.
 7. Checks `STAGING_URL/up` for up to a minute.
 
+### Monitoring the running app
+
+- `/up` (Laravel) only says PHP answers. Point uptime monitors at `/health` instead: it checks the database, cache, storage and job queue, and returns `{"status": "ok" | "degraded" | "down"}`, with HTTP 503 only for `down`. `degraded` means queued jobs are waiting longer than `CANVASCUE_HEALTH_QUEUE_BACKLOG_MINUTES` (default 10) or jobs failed within `CANVASCUE_HEALTH_FAILED_JOBS_WINDOW` minutes (default 60), usually a stopped queue worker.
+- Set `CANVASCUE_HEALTH_TOKEN` to a long random value and send it as the `X-Health-Token` header (or `?token=`) to get each check's status, message and timing. Without it the endpoint returns only the overall status. Failures are logged as `Health check failed` with the check name.
+
 ---
 
 ## 6. Checking a release on staging

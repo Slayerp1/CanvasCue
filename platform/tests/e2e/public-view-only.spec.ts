@@ -56,3 +56,56 @@ test.describe('Public project, no guest link', () => {
         }
     });
 });
+
+test.describe('Guest link while guest commenting is paused', () => {
+    test.skip(
+        process.env.CANVASCUE_RUN_REALTIME_E2E !== '1' && !process.env.CANVASCUE_APP_URL,
+        'Requires a Laravel app server (realtime E2E configuration or CANVASCUE_APP_URL).',
+    );
+
+    test('the guest can read and finish, but sees no comment, reply or reaction controls', async ({ browser, page }) => {
+        const setup = await page.request.post(`${appBaseUrl}/_testing/setup-realtime-canvas`, { form: { guest_commenting: 'off' } });
+        expect(setup.ok()).toBeTruthy();
+        const fixture = (await setup.json()) as { canvas_id: string; guest_token: string; guest_password: string };
+        const comment = await page.request.post(`${appBaseUrl}/_testing/canvases/${fixture.canvas_id}/comment`, {
+            data: { body: 'Feedback from the team.' },
+        });
+        expect(comment.status()).toBe(204);
+
+        const guestContext = await browser.newContext();
+        try {
+            const guest = await guestContext.newPage();
+            const refused: string[] = [];
+            guest.on('response', (response) => {
+                if (response.url().startsWith(appBaseUrl) && response.status() >= 400)
+                    refused.push(`${response.status()} ${new URL(response.url()).pathname}`);
+            });
+
+            await guest.goto(`${appBaseUrl}/guest/c/${fixture.guest_token}`);
+            await guest.getByLabel('Password').fill(fixture.guest_password);
+            await guest.getByRole('button', { name: 'Unlock' }).click();
+            await expect(guest.getByRole('heading', { name: 'Realtime E2E Canvas' })).toBeVisible();
+
+            await expect(guest.getByTestId('view-only-notice')).toHaveText('Commenting is paused for this review');
+            await expect(guest.getByRole('button', { name: 'Toggle browse and comment mode' })).toHaveCount(0);
+            // Finishing the review is still allowed while commenting is paused.
+            await expect(guest.getByRole('button', { name: 'Finish review' })).toBeVisible();
+
+            await guest.keyboard.press('Alt+KeyC');
+            await expect(guest.getByTestId('comment-overlay')).toHaveCount(0);
+
+            await guest.getByRole('button', { name: '1 comment' }).click();
+            const sidebar = guest.getByRole('complementary', { name: 'Comments' });
+            await sidebar.getByText('Feedback from the team.', { exact: true }).first().click();
+            await expect(sidebar.getByText('Feedback from the team.', { exact: true }).first()).toBeVisible();
+            await expect(sidebar.getByRole('textbox', { name: 'Reply' })).toHaveCount(0);
+            await expect(sidebar.getByRole('button', { name: 'Add reaction' })).toHaveCount(0);
+
+            await guest.waitForTimeout(1_000);
+            expect(refused).toEqual([]);
+        } finally {
+            await guestContext.close();
+            await page.request.delete(`${appBaseUrl}/_testing/realtime-canvas/${fixture.canvas_id}`);
+        }
+    });
+});

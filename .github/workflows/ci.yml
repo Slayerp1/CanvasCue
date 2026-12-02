@@ -88,6 +88,9 @@ jobs:
       - name: Frontend formatting
         run: npm run format:check
 
+      - name: Frontend lint
+        run: npm run lint:check
+
       - name: TypeScript check
         run: npx tsc --noEmit
 
@@ -106,3 +109,35 @@ jobs:
 
       - name: Build assets
         run: npm run build
+
+  services:
+    # The renderer, MCP server and browser extension have their own tests; run them on every change.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/renderer/package-lock.json
+
+      - name: Renderer install
+        working-directory: services/renderer
+        run: npm ci
+
+      - name: Renderer type check and build
+        working-directory: services/renderer
+        run: npm run build
+
+      - name: Renderer tests
+        working-directory: services/renderer
+        run: npm test
+
+      - name: MCP server tests
+        working-directory: services/mcp
+        run: npm test
+
+      - name: Browser extension tests
+        working-directory: services/browser-extension
+        run: npm test

@@ -289,3 +289,21 @@ test('guest writes revalidate password and share-link revocation on every reques
 
     expect($canvas->commentThreads()->count())->toBe(0);
 });
+
+test('the guest review page reports the same comment rule the endpoints enforce', function (array $canvasState, bool $canComment, ?string $reason) {
+    [$canvas] = createGuestCommentCanvas('rule-token');
+    $canvas->forceFill($canvasState)->save();
+
+    $this->get('/guest/c/rule-token')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('canvas.review.guest.canComment', $canComment)
+            ->where('canvas.review.guest.commentBlockReason', $reason)
+            ->where('canvas.review.guest.viewOnly', false));
+})->with([
+    'open' => [[], true, null],
+    'paused' => [['guest_commenting_enabled' => false], false, 'paused'],
+    'deadline elapsed' => [['feedback_deadline_at' => now()->subDay()], false, 'deadline'],
+    'review finished' => [['status' => Canvas::STATUS_REVIEW_FINISHED, 'review_finished_at' => now()], false, 'closed'],
+    'archived' => [['archived_at' => now()], false, 'closed'],
+]);

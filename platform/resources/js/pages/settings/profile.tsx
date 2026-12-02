@@ -1,4 +1,4 @@
-import { type BreadcrumbItem, type SharedData } from '@/types';
+import { type SharedData } from '@/types';
 import { Transition } from '@headlessui/react';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useRef, useState } from 'react';
@@ -18,13 +18,6 @@ import SettingsLayout from '@/layouts/settings/layout';
 import { avatarColor, avatarInitials } from '@/lib/avatar';
 import { cn } from '@/lib/utils';
 import { Camera } from 'lucide-react';
-
-const breadcrumbs: BreadcrumbItem[] = [
-    {
-        title: 'Profile settings',
-        href: '/settings/profile',
-    },
-];
 
 type NotificationPreferences = {
     email_notifications_enabled: boolean;

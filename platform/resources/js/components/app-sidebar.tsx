@@ -89,7 +89,7 @@ const footerNavItems: NavItem[] = [
 export function AppSidebar() {
     const { currentWorkspace, auth } = usePage<SharedData>().props;
     const workspaces = auth.workspaces || [];
-    const ownedWorkspacesCount = workspaces.filter((ws: any) => ws.role === 'owner').length;
+    const ownedWorkspacesCount = workspaces.filter((ws) => ws.role === 'owner').length;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -114,7 +114,7 @@ export function AppSidebar() {
                                 <button className="hover:text-foreground text-xs">Switch</button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="w-48">
-                                {workspaces.map((ws: any) => (
+                                {workspaces.map((ws) => (
                                     <DropdownMenuItem key={ws.id} asChild>
                                         <Link href={`/workspaces/${ws.id}/switch`} method="post" as="button" className="w-full text-left">
                                             {ws.name} {currentWorkspace?.id === ws.id ? ' (Current)' : ''}

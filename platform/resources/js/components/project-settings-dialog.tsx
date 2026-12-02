@@ -26,7 +26,8 @@ type Reminder = {
     created_by: string;
 };
 
-type Project = {
+/** The project fields the settings dialog reads; callers may pass a fuller project. */
+export type ProjectSettingsProject = {
     id: string;
     public_id?: string;
     name: string;
@@ -35,7 +36,7 @@ type Project = {
     archivedAt?: string | null;
 };
 
-export function ProjectSettingsDialog({ project, open, onClose }: { project: Project | null; open: boolean; onClose: () => void }) {
+export function ProjectSettingsDialog({ project, open, onClose }: { project: ProjectSettingsProject | null; open: boolean; onClose: () => void }) {
     const updateForm = useForm({
         name: '',
         description: '',
@@ -89,6 +90,8 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
             // Fetch canvases if we open the dialog
             fetchCanvases();
         }
+        // Reset the form only when the dialog opens for a project: updateForm and fetchCanvases change every render.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [project, open]);
 
     const fetchCanvases = async () => {
@@ -134,7 +137,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                 hour: 'numeric',
                 minute: '2-digit',
             });
-        } catch (e) {
+        } catch {
             return '';
         }
     };
@@ -148,7 +151,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                 hour: 'numeric',
                 minute: '2-digit',
             });
-        } catch (e) {
+        } catch {
             return '';
         }
     };
@@ -161,7 +164,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                 day: 'numeric',
                 year: 'numeric',
             });
-        } catch (e) {
+        } catch {
             return '';
         }
     };
@@ -300,24 +303,24 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
             setReminderEmails([]);
             setReminderDatesList([]);
             setRemindersTab('queue');
-        } catch (e: any) {
-            setRemindersError(e.response?.data?.message || 'Failed to create reminders.');
+        } catch (e) {
+            const message = axios.isAxiosError<{ message?: string }>(e) ? e.response?.data?.message : undefined;
+            setRemindersError(message || 'Failed to create reminders.');
         } finally {
             setIsSendingReminders(false);
         }
     };
 
-    const handleDeleteReminder = async (reminderId: string) => {
-        try {
-            await axios.delete(route('canvases.reminders.destroy', reminderId));
-            setCanvasReminders(canvasReminders.filter((r) => r.id !== reminderId));
-        } catch (e) {
-            console.error(e);
-        }
-    };
-
     // Helper component for the preview
-    const EmailReminderPreview = ({ projectName, canvasTitle, deadlineAt }: any) => {
+    const EmailReminderPreview = ({
+        projectName,
+        canvasTitle,
+        deadlineAt,
+    }: {
+        projectName?: string;
+        canvasTitle?: string;
+        deadlineAt?: string | null;
+    }) => {
         const previewDateStr = deadlineAt ? new Date(deadlineAt).toLocaleDateString() : 'Dec 31, 2025';
         return (
             <div className="mt-8 rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -762,7 +765,9 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                     e.target.type = 'date';
                                                                     try {
                                                                         e.target.showPicker();
-                                                                    } catch (err) {}
+                                                                    } catch {
+                                                                        // showPicker() is not supported everywhere; the date field still opens normally.
+                                                                    }
                                                                 }}
                                                                 onBlur={(e) => {
                                                                     if (!e.target.value) e.target.type = 'text';
@@ -782,7 +787,9 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                     e.target.type = 'time';
                                                                     try {
                                                                         e.target.showPicker();
-                                                                    } catch (err) {}
+                                                                    } catch {
+                                                                        // showPicker() is not supported everywhere; the date field still opens normally.
+                                                                    }
                                                                 }}
                                                                 onBlur={(e) => {
                                                                     if (!e.target.value) e.target.type = 'text';
