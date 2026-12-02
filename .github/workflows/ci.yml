@@ -147,6 +147,10 @@ jobs:
         working-directory: services/renderer
         run: npm run build
 
+      - name: Renderer browser for the egress tests
+        working-directory: services/renderer
+        run: npx playwright install --with-deps chromium
+
       - name: Renderer tests
         working-directory: services/renderer
         run: npm test
