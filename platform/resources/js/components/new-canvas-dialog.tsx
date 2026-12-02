@@ -229,7 +229,7 @@ export function NewCanvasDialog({ open, onClose, initialKind = 'website', projec
                             />
                         </label>
                         <Label htmlFor="nc-file-title" className="mt-4 mb-1.5 block text-[13px] font-medium text-gray-900">
-                            Canvas name <span className="font-normal text-[#8a847e]">(optional)</span>
+                            Canvas name <span className="font-normal text-[#6b6661]">(optional)</span>
                         </Label>
                         <input
                             id="nc-file-title"

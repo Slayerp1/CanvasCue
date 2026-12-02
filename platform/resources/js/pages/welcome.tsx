@@ -418,7 +418,7 @@ export default function Welcome() {
                                 }
                             />
                         </div>
-                        <div className="mt-12 flex flex-col-reverse gap-3 border-t border-[#ecebea] pt-6 text-[13px] text-[#8a847e] sm:flex-row sm:items-center sm:justify-between">
+                        <div className="mt-12 flex flex-col-reverse gap-3 border-t border-[#ecebea] pt-6 text-[13px] text-[#6b6661] sm:flex-row sm:items-center sm:justify-between">
                             <p>© {new Date().getFullYear()} CanvasCue</p>
                             <a href="#top" className="w-fit transition-colors hover:text-[#111]">
                                 Back to top ↑

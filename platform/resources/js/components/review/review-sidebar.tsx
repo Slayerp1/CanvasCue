@@ -486,13 +486,13 @@ function ReviewSidebarPanel(props: ReviewSidebarProps) {
                                                     onClick={() => toggleStatus(status)}
                                                     className={cn(
                                                         'flex h-8 items-center gap-1.5 rounded-md border px-2 text-[13px] transition-colors',
-                                                        selected ? 'bg-white shadow-xs' : 'border-transparent bg-[#f1f0ee] text-[#8a847e]',
+                                                        selected ? 'bg-white shadow-xs' : 'border-transparent bg-[#f1f0ee] text-[#6b6661]',
                                                     )}
                                                     style={selected ? { borderColor: STATUS_META[status].color } : undefined}
                                                 >
                                                     <span className="size-2 rounded-full" style={{ backgroundColor: STATUS_META[status].color }} />
                                                     <span className="truncate">{STATUS_META[status].label}</span>
-                                                    <span className="ml-auto text-[12px] text-[#8a847e]">{counts[status]}</span>
+                                                    <span className="ml-auto text-[12px] text-[#6b6661]">{counts[status]}</span>
                                                     {tracksReads && unreadByStatus[status] > 0 && (
                                                         <span
                                                             className="size-1.5 rounded-full bg-[#ef4444]"
@@ -829,7 +829,7 @@ function ThreadCard({ thread, onSelect }: { thread: ReviewThread; onSelect: (id:
                 <span className="flex items-center gap-1.5 text-[13px]">
                     {thread.unread && <span className="size-2 shrink-0 rounded-full bg-[#ef4444]" aria-label="Unread" />}
                     <span className="truncate font-semibold text-[#242424]">{thread.creator.name}</span>
-                    <span className="shrink-0 text-[#8a847e]">{shortDate(thread.createdAt)}</span>
+                    <span className="shrink-0 text-[#6b6661]">{shortDate(thread.createdAt)}</span>
                     {thread.visibility === 'team' && <TeamOnlyBadge />}
                     <DeviceIcon className="ml-auto size-3.5 shrink-0 text-[#a8a29e]" aria-label={deviceLabel(thread)} />
                 </span>
@@ -842,7 +842,7 @@ function ThreadCard({ thread, onSelect }: { thread: ReviewThread; onSelect: (id:
                     {thread.firstComment?.body || thread.title || 'No comment text'}
                 </span>
                 {thread.replyCount > 0 && (
-                    <span className="mt-1 block text-[12px] text-[#8a847e]">
+                    <span className="mt-1 block text-[12px] text-[#6b6661]">
                         {thread.replyCount} {thread.replyCount === 1 ? 'reply' : 'replies'}
                     </span>
                 )}
@@ -1464,7 +1464,7 @@ function EmptyState({ title, body, action }: { title: string; body: string; acti
         <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
             <MessageSquare className="size-8 text-[#d1ccc8]" strokeWidth={1.5} aria-hidden="true" />
             <p className="text-[13px] font-medium text-[#4b4642]">{title}</p>
-            <p className="text-[12px] text-[#8c8782]">{body}</p>
+            <p className="text-[12px] text-[#6b6661]">{body}</p>
             {action}
         </div>
     );

@@ -27,7 +27,7 @@ export function EmptyState({ icon: Icon, title, description, action, className }
                 className,
             )}
         >
-            <div className="mx-auto grid size-14 place-items-center rounded-2xl border-2 border-dashed border-[#c4c0bb] bg-white text-[#8c8782] shadow-sm">
+            <div className="mx-auto grid size-14 place-items-center rounded-2xl border-2 border-dashed border-[#c4c0bb] bg-white text-[#6b6661] shadow-sm">
                 <Icon className="size-6" strokeWidth={1.5} />
             </div>
             <h2 className="mt-5 text-[18px] font-medium text-[#111]">{title}</h2>

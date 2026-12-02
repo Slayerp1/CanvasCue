@@ -48,7 +48,7 @@ const CommandInput = React.forwardRef<
     <CommandPrimitive.Input
       ref={ref}
       className={cn(
-        "flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[#8c8782] focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50 text-[#111]",
+        "flex h-11 w-full rounded-md bg-transparent py-3 text-sm outline-none placeholder:text-[#6b6661] focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50 text-[#111]",
         className
       )}
       {...props}

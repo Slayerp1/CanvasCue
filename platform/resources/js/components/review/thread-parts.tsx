@@ -215,7 +215,7 @@ export function CommentReactions({ comment, guestToken }: { comment: ReviewThrea
                         aria-label="Add reaction"
                         aria-expanded={pickerOpen}
                         onClick={() => setPickerOpen((open) => !open)}
-                        className="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-[#8a847e] hover:border-[#e7e5e2] hover:bg-white"
+                        className="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-[#6b6661] hover:border-[#e7e5e2] hover:bg-white"
                     >
                         <SmilePlus className="size-3.5" aria-hidden="true" />
                     </button>
@@ -431,7 +431,7 @@ export function AttachmentList({ attachments, guestToken }: { attachments: Revie
                             >
                                 <FileText className="size-3.5 shrink-0" aria-hidden="true" />
                                 <span className="truncate">{attachment.name}</span>
-                                <span className="shrink-0 text-[#8a847e]">{formatBytes(attachment.size)}</span>
+                                <span className="shrink-0 text-[#6b6661]">{formatBytes(attachment.size)}</span>
                             </a>
                         )}
                     </li>
@@ -507,7 +507,7 @@ export function AttachmentPicker({ files, onChange, compact = false }: { files: 
                                         type="button"
                                         aria-label={`Remove ${file.name}`}
                                         onClick={() => onChange(files.filter((_, i) => i !== index))}
-                                        className="text-[#8a847e] hover:text-[#242424]"
+                                        className="text-[#6b6661] hover:text-[#242424]"
                                     >
                                         ×
                                     </button>

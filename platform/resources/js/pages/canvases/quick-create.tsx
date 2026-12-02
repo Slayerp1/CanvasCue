@@ -104,7 +104,7 @@ export default function QuickCreate() {
                                     {existing.length > 0 ? 'Or create a new canvas' : 'Create a canvas'}
                                 </h2>
                                 <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
-                                    Canvas name <span className="font-normal text-[#8a847e]">(optional)</span>
+                                    Canvas name <span className="font-normal text-[#6b6661]">(optional)</span>
                                     <input
                                         value={form.data.title}
                                         maxLength={160}
