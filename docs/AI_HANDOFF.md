@@ -2,11 +2,11 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main`. Open: `feat/ops-readiness` (Phase 9 operations, security fixes, legal drafts; see the 2026-12-02 entry). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main` at `7eee4f5`. PRs chetan3460/CanvasCue#1–#7 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
 
-**2026-12-02: Phase 9 operations, internal security review and fixes** (branch `feat/ops-readiness`). User decisions: hosting not decided yet; Sentry; nightly backups kept 30 days; deleted data purged after 30 days; alerts by email to one owner; legal texts drafted for a lawyer; internal security review (no load tests or incident plan yet).
+**2026-12-02: Phase 9 operations, internal security review and fixes** (chetan3460/CanvasCue#7, merged as `7eee4f5`; CI's first run failed only on CI setup: an empty Sentry DSN and no browser for the renderer egress test, both fixed). User decisions: hosting not decided yet; Sentry; nightly backups kept 30 days; deleted data purged after 30 days; alerts by email to one owner; legal texts drafted for a lawyer; internal security review (no load tests or incident plan yet).
 - Operations: Sentry (off until `SENTRY_LARAVEL_DSN`, personal data stripped by `App\Support\SentryScrubber`); `canvascue:health-alert` emails `OPS_ALERT_EMAIL` when `/health` changes; `canvascue:backup` nightly 02:30 and before each deploy (deploy.yml), off-site copy, 30-day retention; `canvascue:purge-deleted` 03:00 (workspaces, projects, canvases deleted 30+ days ago; deleted comments lose text and attachments; files go in prune-storage). Docs: `docs/BACKUP_AND_RESTORE.md`, `docs/DEPLOYMENT_PRODUCTION.md` (provider-neutral, launch checklist).
 - Security review (`docs/security/SECURITY_REVIEW_2026-12-02.md`): no cross-workspace leak. Fixed: critical stored XSS through `/_proxy/resource` (SVG/XML on the app origin); legacy proxy preview unsandboxed; IP filter gaps (IPv4-mapped IPv6, NAT64, 6to4, CGNAT incl. 100.100.100.200); renderer browser could reach internal addresses (now an egress proxy with DNS pinning); no rate limit on guest passwords and other endpoints; no anti-framing headers; revoked guests re-invited by reminders; authors keeping control after losing access; activity feed leaking restricted/private items; guest links ignoring "Only me"; `/_testing` guarded only by APP_ENV; CSV formula injection; Markdown links via names in emails; sessions surviving a password change; renderer logging query strings. Deferred with reasons in the review doc (public thumbnails, move-vs-create rule, renderer-set asset fields, proxy host lifetime, internal user id in `auth.user`, full script CSP).
 - Bug found by the new tests: deleting a project that had canvases returned a 500 and left them live (`Project` delete hook called `DeleteCanvas` without its actor). Fixed.
@@ -1076,7 +1076,7 @@ State of the plans:
 - The four items that were "next" on the `docs/PASTEL_GAP_ANALYSIS.md` list are built: outgoing webhooks (`app/Domain/Webhooks`, Settings → Integrations, "Send to webhook"), per-thread activity history (`review.comment-threads/{id}/activity`), "Only me" canvases (`is_private`), and the broken-link scanner (`app/Domain/LinkScanner`, `canvases.link-scan.*`). Check that document for anything still open before choosing new Pastel work.
 
 Recommended next, in order:
-1. Review and merge the `feat/ops-readiness` PR.
+1. ~~Review and merge the `feat/ops-readiness` PR~~ Merged 2026-12-02 (#7).
 2. Before launch, work through the sign-off checklist in `docs/DEPLOYMENT_PRODUCTION.md` §6: choose hosting, create the Sentry project and off-site backup bucket, set `OPS_ALERT_EMAIL`, run the restore drill on staging and production, have a lawyer finish `docs/legal/*`, arrange an external penetration test, name the on-call owner.
 3. Deferred security items in `docs/security/SECURITY_REVIEW_2026-12-02.md`: move website thumbnails off the public disk (needs a data migration), decide the move-vs-create rule, build renderer thumbnail assets server-side, shorten proxy host lifetime, stop exposing the internal user id, add a nonce-based script CSP.
 4. Not started by user choice: load tests and an incident response plan.
