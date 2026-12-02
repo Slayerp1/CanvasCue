@@ -2,11 +2,11 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main`. Open: `fix/contrast-and-compat-telemetry` (colour contrast and compatibility telemetry; see the 2026-12-02 entry). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main` at `5a741fe`. PRs chetan3460/CanvasCue#1–#5 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
 
-**2026-12-02: Colour contrast and compatibility telemetry** (branch `fix/contrast-and-compat-telemetry`).
+**2026-12-02: Colour contrast and compatibility telemetry** (chetan3460/CanvasCue#5, merged as `5a741fe`). CI's first run failed on the new telemetry tests only: MySQL reorders stored JSON keys, so they now compare contents (`toEqual`); run database-sensitive tests on MySQL before pushing.
 - An axe colour-contrast scan of 17 pages plus the comment, share and new-canvas dialogs found failing text: `#8a847e` / `#8c8782` greys (3.2-3.7:1; 58 uses in 17 files now `#6b6661`) and 7 of 8 comment-avatar colours with white initials (palette darkened to 4.6-6.3:1). Decorative homepage mock-ups (aria-hidden pictures) are exempt and unchanged. `tests/e2e/color-contrast.spec.ts` requires zero failures; it fails on the old colours.
 - Phase 8 compatibility telemetry: each direct-iframe check made for a member records `review_compatibility_checked` with only state, a fixed reason code and scope (no URL, host, headers, body or error text), under the existing product-analytics rules. `tests/Feature/Analytics/ReviewCompatibilityTelemetryTest.php` (7); documented in `fixtures/REVIEW_SURFACE_FIXTURES.md`.
 - Checks: Pest 651; Pint, Prettier, ESLint, tsc, build; Playwright fixtures 11, bridge/workspace 6, accessibility 7, realtime suites incl. contrast 15, laravel-review + pastel-parity 32 (3 skipped).
