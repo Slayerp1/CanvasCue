@@ -21,6 +21,14 @@ return [
         'failed_jobs_window_minutes' => (int) env('CANVASCUE_HEALTH_FAILED_JOBS_WINDOW', 60),
     ],
 
+    /*
+     * Operations alerts: the owner who is emailed when production health changes or a backup fails.
+     * Unset, no alert email is sent.
+     */
+    'ops' => [
+        'alert_email' => env('OPS_ALERT_EMAIL'),
+    ],
+
     'link_scanner' => [
         'auto' => filter_var(env('CANVASCUE_LINK_SCAN_AUTO', true), FILTER_VALIDATE_BOOL),
         'auto_cooldown_minutes' => (int) env('CANVASCUE_LINK_SCAN_COOLDOWN', 30),
