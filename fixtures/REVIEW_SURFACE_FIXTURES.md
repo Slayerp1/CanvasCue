@@ -1,44 +1,60 @@
-# Review Surface Fixture Plan
+# Review Surface Fixtures and Compatibility Matrix
 
-**Status:** Phase 3 planning contract; first local fixture server implemented in `fixtures/review-surface/`.
+**Status (2026-12-02):** the fixture server (`fixtures/review-surface/`) and the compatibility matrix
+below are in place and tested in CI. Fixtures contain synthetic content only.
 
-CanvasCue must prove review-surface behavior against deterministic local targets before embedding arbitrary user websites. These fixtures must contain synthetic content only.
+CanvasCue proves review-surface behaviour against these deterministic local pages before claiming it for
+real websites. It never claims universal compatibility: a site that cannot be framed is reviewed through
+the separate-origin proxy (ADR-007), and a private or logged-in site through the browser extension.
 
-## Required fixtures before direct iframe is enabled
+Start the fixture server with `node fixtures/review-surface/bin/server.mjs` (port 8787); Playwright
+starts it automatically.
 
-| Fixture | Purpose | Expected review behavior |
-|---|---|---|
-| `static-basic` | Plain HTML with headings, links, forms, and long scroll content | Browse mode can navigate and scroll; Comment mode overlay can intercept clicks |
-| `static-frame-allowed` | Static page without `X-Frame-Options` or restrictive CSP | Direct iframe compatibility can be marked candidate |
-| `x-frame-deny` | Page with `X-Frame-Options: DENY` | Direct iframe compatibility must be blocked with a safe diagnostic |
-| `x-frame-sameorigin` | Page with `X-Frame-Options: SAMEORIGIN` | Direct iframe compatibility must be blocked when reviewed from CanvasCue origin |
-| `csp-frame-deny` | Page with `Content-Security-Policy: frame-ancestors 'none'` | Direct iframe compatibility must be blocked with a CSP diagnostic |
-| `csp-frame-other-origin` | Page with `frame-ancestors` excluding CanvasCue origin | Direct iframe compatibility must be blocked |
-| `spa-history` | Small SPA using `history.pushState` and nested routes | Browse mode route observation can capture URL/path changes |
-| `responsive-layout` | Same content with desktop/tablet/mobile breakpoints | Viewport presets render consistent dimensions |
-| `slow-page` | Delayed response | Loading and timeout states are shown without freezing UI |
-| `redirect-chain` | Two safe redirects before final HTML | Existing redirect revalidation remains enforced |
-| `auth-required` | Login-like page with no credentials | Unsupported/auth-required fallback is shown; no credentials are requested or stored |
+## Compatibility matrix
 
-## Non-goals for the first fixture pass
+"Direct iframe" is the server-side check (`DirectIframeCompatibility`); "Real browser" is Chromium
+framing the page from another origin. The two must agree. Both columns are asserted by
+`tests/Unit/Canvases/FixtureCompatibilityMatrixTest.php` and
+`tests/e2e/fixture-compatibility-matrix.spec.ts`, which also checks the headers the fixture really sends.
 
-- Controlled rewrite proxy.
-- Authenticated private-site support.
-- Browser extension integration.
-- Real target website compatibility claims.
+| Fixture | Frame headers | Direct iframe | Real browser | Through the proxy | Other coverage |
+| --- | --- | --- | --- | --- | --- |
+| `static-basic` | none | candidate | framed | framed | page used by the responsive and search e2e shells |
+| `static-frame-allowed` | none | candidate | framed | framed | `ProbeDirectIframeCompatibilityTest`, `CanvasShowTest`, `RefreshLocalFixtureIframeCompatibilityTest` |
+| `slow-page` | none (answers after 1.2 s) | candidate | framed (waits) | framed | matrix e2e waits up to 10 s |
+| `auth-required` | none | candidate | framed (shows a sign-in page) | framed, signed out | logged-in sites use the extension (below) |
+| `x-frame-deny` | `X-Frame-Options: DENY` | blocked | refused | framed: the proxy sends its own `frame-ancestors` | `review-fixtures.spec.ts`, `ProbeDirectIframeCompatibilityTest` |
+| `x-frame-sameorigin` | `X-Frame-Options: SAMEORIGIN` | blocked | refused | framed | matrix tests |
+| `csp-frame-deny` | `frame-ancestors 'none'` | blocked | refused | framed | `review-fixtures.spec.ts`, `ProbeDirectIframeCompatibilityTest` |
+| `csp-frame-other-origin` | `frame-ancestors https://example.invalid` | blocked | refused | framed | matrix tests |
+| `bridge-target`, `live-bridge-target` | none | candidate | framed | framed, with the injected bridge | `target-bridge-live.spec.ts`, `review-live-pins.spec.ts`, realtime suites |
+| `/redirect-chain` → `/redirect-step-two` → `/static-frame-allowed` | n/a | redirects revalidated | n/a | same-origin redirects passed to the frame | `TargetHttpClientTest`, `SeparateOriginProxyTest` |
 
-## Acceptance criteria for enabling direct iframe attempt
+Proxy behaviour is covered by `tests/Feature/Canvases/SeparateOriginProxyTest.php`,
+`ProxyPreviewTest.php` and `ResourceProxyControllerTest.php`: it serves pages with CanvasCue's own
+`frame-ancestors`, refuses form submissions and other writes, and never fetches private, loopback,
+link-local or metadata (169.254.169.254) addresses, including through redirects.
 
-1. Fixture server starts locally through documented commands.
-2. Feature, unit, or browser tests cover allowed, X-Frame-Options blocked, and CSP blocked pages.
-3. Review shell displays loading, allowed, blocked, and unsupported states.
-4. Comment mode overlay can intercept clicks on fixture content without activating target links.
-5. Browse mode lets pointer events reach fixture content.
-6. No target body, cookies, credentials, or sensitive query parameters are stored in CanvasCue logs or database records.
+**Logged-in and private sites:** the browser extension, tested end to end against a cookie-login fixture
+site by `services/browser-extension/test/e2e/authenticated-site.e2e.mjs` (21/21, run by hand because it
+needs a visible Chrome with the extension loaded and a running app). Its unit tests run in CI.
 
-## Current implementation status
+## Acceptance criteria for direct iframe attempts
 
-- Local fixture server exists.
-- Pure direct iframe compatibility detector exists.
-- Safe header-probe wiring is still pending.
-- Browser-level iframe load verification is still pending.
+1. Fixture server starts locally through documented commands. **Met.**
+2. Tests cover allowed, `X-Frame-Options` blocked and CSP blocked pages, in the server-side check and in
+   a real browser. **Met** (matrix tests).
+3. Review shell displays loading, allowed, blocked and unsupported states. **Met** (`review-fixtures.spec.ts`).
+4. Comment mode intercepts clicks on fixture content without activating target links. **Met**
+   (`target-bridge-live.spec.ts`).
+5. Browse mode lets pointer events reach fixture content. **Met** (`target-bridge-live.spec.ts`).
+6. No target body, cookies, credentials or sensitive query parameters are stored in CanvasCue logs or
+   records. **Covered** by the proxy and privacy tests; re-check when adding telemetry.
+
+## Not covered yet
+
+- `spa-history` and `responsive-layout` fixture pages do not exist; SPA route changes are covered on the
+  live bridge fixture, and responsive presets by the review page e2e tests.
+- Complex real sites (dynamically imported assets, client-side navigation the proxy cannot rewrite) can
+  still fall outside the proxy; the extension is the fallback.
+- No compatibility telemetry yet (which canvases end up direct, proxied or blocked); see the handoff.
