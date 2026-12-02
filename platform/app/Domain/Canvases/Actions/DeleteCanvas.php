@@ -15,7 +15,8 @@ class DeleteCanvas
         private readonly RecordActivity $recordActivity
     ) {}
 
-    public function handle(Canvas $canvas, User $actor): bool
+    /** Without an actor (console, queue, or a project's own delete hook outside a request) no activity is recorded. */
+    public function handle(Canvas $canvas, ?User $actor = null): bool
     {
         return DB::transaction(function () use ($canvas, $actor) {
             $workspaceId = $canvas->workspace_id;
@@ -23,7 +24,9 @@ class DeleteCanvas
 
             if ($deleted) {
                 $this->quotaService->releaseCanvas($canvas->workspace);
+            }
 
+            if ($deleted && $actor !== null) {
                 $this->recordActivity->handle(
                     $workspaceId,
                     $actor,

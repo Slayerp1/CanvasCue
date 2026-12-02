@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
@@ -210,4 +211,16 @@ test('outsider cannot delete a project', function () {
     $this->assertDatabaseHas('projects', [
         'id' => $project->id,
     ]);
+});
+
+test('deleting a project with canvases deletes them too and records who did it', function () {
+    [$workspace, $project, $canvas, , $owner] = createCommentableCanvas();
+
+    $this->actingAs($owner)
+        ->delete(route('projects.destroy', $project->public_id))
+        ->assertRedirect();
+
+    expect($project->fresh()->trashed())->toBeTrue()
+        ->and($canvas->fresh()->trashed())->toBeTrue()
+        ->and(Activity::query()->where('workspace_id', $workspace->id)->where('event_type', 'canvas.deleted')->count())->toBe(1);
 });

@@ -50,10 +50,17 @@ class Project extends Model
         });
 
         static::deleted(function (Project $project): void {
-            // Use the DeleteCanvas action to ensure quotas are released properly
+            // A permanent purge removes the canvases through the database cascade; nothing to release.
+            if ($project->isForceDeleting()) {
+                return;
+            }
+
+            // Use the DeleteCanvas action to ensure quotas are released properly. It used to be called
+            // without the actor it requires, so deleting a project with canvases failed with a 500.
             $action = app(DeleteCanvas::class);
+            $actor = auth()->user();
             foreach ($project->canvases()->get() as $canvas) {
-                $action->handle($canvas);
+                $action->handle($canvas, $actor instanceof User ? $actor : null);
             }
         });
 

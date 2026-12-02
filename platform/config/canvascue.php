@@ -34,6 +34,15 @@ return [
      * do not back up on a schedule. `path` must be outside storage/app, which the backup itself archives.
      * `disk` names a filesystem disk (for example an encrypted S3 bucket) that receives an off-site copy.
      */
+    /*
+     * Deleted workspaces, projects and canvases stay restorable for this many days, then
+     * canvascue:purge-deleted removes them permanently (their files follow in canvascue:prune-storage).
+     * Deleted comments keep their row for numbering but lose their text and attachments.
+     */
+    'retention' => [
+        'deleted_days' => (int) env('CANVASCUE_DELETED_RETENTION_DAYS', 30),
+    ],
+
     'backups' => [
         'enabled' => filter_var(env('CANVASCUE_BACKUPS_ENABLED', false), FILTER_VALIDATE_BOOL),
         'path' => env('CANVASCUE_BACKUPS_PATH', dirname(base_path()).'/backups'),
