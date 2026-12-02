@@ -2,9 +2,14 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main` at `db3f9ed`. PRs chetan3460/CanvasCue#1–#4 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main`. Open: `fix/contrast-and-compat-telemetry` (colour contrast and compatibility telemetry; see the 2026-12-02 entry). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
+
+**2026-12-02: Colour contrast and compatibility telemetry** (branch `fix/contrast-and-compat-telemetry`).
+- An axe colour-contrast scan of 17 pages plus the comment, share and new-canvas dialogs found failing text: `#8a847e` / `#8c8782` greys (3.2-3.7:1; 58 uses in 17 files now `#6b6661`) and 7 of 8 comment-avatar colours with white initials (palette darkened to 4.6-6.3:1). Decorative homepage mock-ups (aria-hidden pictures) are exempt and unchanged. `tests/e2e/color-contrast.spec.ts` requires zero failures; it fails on the old colours.
+- Phase 8 compatibility telemetry: each direct-iframe check made for a member records `review_compatibility_checked` with only state, a fixed reason code and scope (no URL, host, headers, body or error text), under the existing product-analytics rules. `tests/Feature/Analytics/ReviewCompatibilityTelemetryTest.php` (7); documented in `fixtures/REVIEW_SURFACE_FIXTURES.md`.
+- Checks: Pest 651; Pint, Prettier, ESLint, tsc, build; Playwright fixtures 11, bridge/workspace 6, accessibility 7, realtime suites incl. contrast 15, laravel-review + pastel-parity 32 (3 skipped).
 
 **2026-12-02: Review polish, lint, CI and production-readiness groundwork** (branch `feat/review-polish-and-hardening`).
 - Guests on a share link no longer see comment, reply or reaction controls while guest commenting is paused, past its deadline or the review is closed; the notice says why and Finish review stays (`GuestReviewAccess::guestCommentBlockReason`, payload `commentBlockReason`).
@@ -1066,8 +1071,8 @@ State of the plans:
 Recommended next, in order:
 1. ~~Review and merge the `feat/review-polish-and-hardening` PR~~ Merged 2026-12-02 as chetan3460/CanvasCue#4 (`db3f9ed`); both CI jobs passed on GitHub.
 2. Phase 9 items that need the user or real infrastructure (not started): a production deployment and rollback runbook (needs the production host from ADR-006), error tracking (needs a service such as Sentry and its DSN), alert routing and an on-call owner, a backup schedule with RPO/RTO and off-site storage, privacy policy / terms / subprocessor list / abuse workflow (legal), an incident response plan, a security review or penetration test, load tests against a production-like environment, support/admin tools, and purging soft-deleted workspaces, projects and canvases (needs a retention period; deleted canvases keep their files today).
-3. Phase 8 remainders: compatibility telemetry (which canvases end up direct, proxied or blocked; privacy-safe events only), a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`), and running the extension's authenticated-site e2e in CI (needs a headed Chrome with the extension).
-4. Many light greys (`#8a847e`, `#a8a29e`) remain in the UI; the accessibility suite passes on its journeys, but small text in those colours fails WCAG AA contrast and should be reviewed page by page.
+3. Phase 8 remainders (compatibility telemetry is done, 2026-12-02): a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`), and running the extension's authenticated-site e2e in CI (needs a headed Chrome with the extension).
+4. ~~Light grey text contrast~~ Done 2026-12-02 for the pages and dialogs in `color-contrast.spec.ts`; add new pages and dialogs to that test as they are built.
 
 Waiting on the user: Google sign-in is built and needs the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports were skipped by decision; revisit only if a team asks for one.
 

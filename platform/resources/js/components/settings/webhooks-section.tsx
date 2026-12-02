@@ -253,7 +253,7 @@ export function WebhooksSection({
                             )}
                             {log[hook.id] && (
                                 <ol className="grid gap-1 rounded-md bg-[#fafaf9] p-2 text-[12px]" aria-label="Recent deliveries">
-                                    {log[hook.id]!.length === 0 && <li className="text-[#8a847e]">No deliveries yet.</li>}
+                                    {log[hook.id]!.length === 0 && <li className="text-[#6b6661]">No deliveries yet.</li>}
                                     {log[hook.id]!.map((delivery) => (
                                         <li key={delivery.id} className="flex flex-wrap justify-between gap-2">
                                             <span>
@@ -272,7 +272,7 @@ export function WebhooksSection({
                                                 {delivery.responseStatus ? ` · HTTP ${delivery.responseStatus}` : ''}
                                                 {delivery.error ? ` · ${delivery.error}` : ''}
                                             </span>
-                                            <span className="text-[#8a847e]">{when(delivery.createdAt)}</span>
+                                            <span className="text-[#6b6661]">{when(delivery.createdAt)}</span>
                                         </li>
                                     ))}
                                 </ol>

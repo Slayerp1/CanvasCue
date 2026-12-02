@@ -120,7 +120,7 @@ export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: strin
                     Reviewers
                 </h3>
                 {data.reviewers.length === 0 ? (
-                    <p className="text-[13px] text-[#8a847e]">No reviewers yet. Use Share to invite people or create a link.</p>
+                    <p className="text-[13px] text-[#6b6661]">No reviewers yet. Use Share to invite people or create a link.</p>
                 ) : (
                     <ul className="grid gap-2">
                         {data.reviewers.map((reviewer) => {
@@ -130,7 +130,7 @@ export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: strin
                                     <span className="min-w-0 flex-1">
                                         <span className="block truncate text-[13px] text-[#242424]">{reviewer.name}</span>
                                         {reviewer.email && reviewer.email !== reviewer.name && (
-                                            <span className="block truncate text-[11px] text-[#8a847e]">{reviewer.email}</span>
+                                            <span className="block truncate text-[11px] text-[#6b6661]">{reviewer.email}</span>
                                         )}
                                     </span>
                                     <span className="shrink-0 text-right">
@@ -138,7 +138,7 @@ export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: strin
                                             {style.label}
                                         </span>
                                         {reviewer.lastSeenAt && (
-                                            <span className="block text-[11px] text-[#8a847e]">{relativeTime(reviewer.lastSeenAt)}</span>
+                                            <span className="block text-[11px] text-[#6b6661]">{relativeTime(reviewer.lastSeenAt)}</span>
                                         )}
                                     </span>
                                 </li>
@@ -161,7 +161,7 @@ export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: strin
                                 <Circle className="size-4 shrink-0 text-[#c4bfba]" aria-label="Not done" />
                             )}
                             {suggestion.done ? (
-                                <span className="text-[#8a847e] line-through">{suggestion.label}</span>
+                                <span className="text-[#6b6661] line-through">{suggestion.label}</span>
                             ) : (
                                 <button
                                     type="button"
@@ -180,7 +180,7 @@ export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: strin
                         {nudge.message}
                     </p>
                 )}
-                <p className="mt-2 text-[11px] text-[#8a847e]">Deadlines, reminders and passwords are set from Share.</p>
+                <p className="mt-2 text-[11px] text-[#6b6661]">Deadlines, reminders and passwords are set from Share.</p>
             </section>
 
             <section className="px-3 py-3" aria-labelledby="next-steps-activity">
@@ -188,14 +188,14 @@ export function NextStepsPanel({ canvasId, onShowLinkIssues }: { canvasId: strin
                     Activity
                 </h3>
                 {data.activity.length === 0 ? (
-                    <p className="text-[13px] text-[#8a847e]">No activity yet.</p>
+                    <p className="text-[13px] text-[#6b6661]">No activity yet.</p>
                 ) : (
                     <ol className="grid gap-2">
                         {data.activity.map((item) => (
                             <li key={item.id} className="text-[12px] leading-snug">
                                 <span className="font-medium text-[#242424]">{item.actor}</span>{' '}
                                 <span className="text-[#4b4642]">{item.label.charAt(0).toLowerCase() + item.label.slice(1)}</span>
-                                <span className="block text-[11px] text-[#8a847e]">{relativeTime(item.at)}</span>
+                                <span className="block text-[11px] text-[#6b6661]">{relativeTime(item.at)}</span>
                             </li>
                         ))}
                     </ol>

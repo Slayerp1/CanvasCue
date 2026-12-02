@@ -57,4 +57,13 @@ needs a visible Chrome with the extension loaded and a running app). Its unit te
   live bridge fixture, and responsive presets by the review page e2e tests.
 - Complex real sites (dynamically imported assets, client-side navigation the proxy cannot rewrite) can
   still fall outside the proxy; the extension is the fallback.
-- No compatibility telemetry yet (which canvases end up direct, proxied or blocked); see the handoff.
+
+## Compatibility telemetry
+
+Each compatibility check made for a member records a `review_compatibility_checked` product analytics
+event with only `state` (`candidate`, `blocked`, `unreachable`), a fixed `reason` code
+(`headers_allow_direct_iframe_candidate`, `x_frame_options_deny`, `x_frame_options_sameorigin`,
+`csp_frame_ancestors`, `target_http_status`, `unsafe_url`, `probe_failed`) and `scope` (`public_url`,
+`local_fixture`). Never the URL, host, headers or page content. Like all product analytics it is off unless
+`CANVASCUE_PRODUCT_ANALYTICS_ENABLED=true`, respects a workspace's opt-out and expires after the retention
+period. Tests: `tests/Feature/Analytics/ReviewCompatibilityTelemetryTest.php`.

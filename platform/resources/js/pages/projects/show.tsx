@@ -273,7 +273,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                 )}
 
                 {/* Breadcrumb */}
-                <nav className="flex items-center gap-2 text-[13px] text-[#8c8782]" aria-label="Breadcrumb">
+                <nav className="flex items-center gap-2 text-[13px] text-[#6b6661]" aria-label="Breadcrumb">
                     {isArchived ? (
                         <>
                             <div className="flex items-center gap-1">
@@ -367,7 +367,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             </p>
                         )}
                         <div className="mt-3 flex items-center gap-1.5 text-[14px] text-[#6f6964]">
-                            <FolderLock className="size-4 text-[#8c8782]" strokeWidth={1.5} />
+                            <FolderLock className="size-4 text-[#6b6661]" strokeWidth={1.5} />
                             <span>
                                 Viewable to{' '}
                                 {shareAccess === 'Only my team' ? 'your team' : shareAccess === 'Only me' ? 'only you' : 'anyone with a secure link'}.
@@ -477,21 +477,21 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         onClick={() => openNewCanvas('website')}
                                         className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                     >
-                                        <Globe className="size-4 text-[#8c8782]" />
+                                        <Globe className="size-4 text-[#6b6661]" />
                                         Website
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         onClick={() => openNewCanvas('file')}
                                         className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                     >
-                                        <ImageIcon className="size-4 text-[#8c8782]" />
+                                        <ImageIcon className="size-4 text-[#6b6661]" />
                                         PDF / Images
                                     </DropdownMenuItem>
                                     <DropdownMenuItem
                                         onClick={() => openNewCanvas('file')}
                                         className="cursor-pointer gap-3 py-2 text-[14px] text-[#262626] focus:bg-[#f5f4f2] focus:text-[#111]"
                                     >
-                                        <Mail className="size-4 text-[#8c8782]" />
+                                        <Mail className="size-4 text-[#6b6661]" />
                                         Email (.eml)
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -523,7 +523,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                             </Link>
                         ))}
                     </div>
-                    <span className="text-[13px] text-[#8c8782]">
+                    <span className="text-[13px] text-[#6b6661]">
                         {project.canvases.length} result{project.canvases.length !== 1 ? 's' : ''}
                     </span>
                 </div>
@@ -531,7 +531,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                 {/* Sub-projects */}
                 {(project.children ?? []).length > 0 && (
                     <section className="mt-6" aria-labelledby="subprojects-heading">
-                        <h2 id="subprojects-heading" className="mb-2 text-[12px] font-semibold tracking-wide text-[#8c8782] uppercase">
+                        <h2 id="subprojects-heading" className="mb-2 text-[12px] font-semibold tracking-wide text-[#6b6661] uppercase">
                             Sub-projects ({project.children!.length})
                         </h2>
                         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -543,7 +543,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                     >
                                         <FolderPlus className="size-4 text-[#6f6964]" aria-hidden="true" />
                                         <span className="truncate font-medium">{child.name}</span>
-                                        <span className="text-[#8c8782]">({child.canvasCount})</span>
+                                        <span className="text-[#6b6661]">({child.canvasCount})</span>
                                     </Link>
                                 </li>
                             ))}
@@ -654,7 +654,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                                 className="flex items-center gap-1 rounded bg-[#f0efed] px-2 py-0.5 text-[13px] text-[#111]"
                                             >
                                                 {email}
-                                                <button type="button" onClick={() => removeEmail(email)} className="text-[#8c8782] hover:text-[#111]">
+                                                <button type="button" onClick={() => removeEmail(email)} className="text-[#6b6661] hover:text-[#111]">
                                                     <X className="size-3" />
                                                 </button>
                                             </span>
@@ -665,7 +665,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                             value={shareEmailInput}
                                             onChange={(e) => setShareEmailInput(e.target.value)}
                                             onKeyDown={handleEmailKeyDown}
-                                            className="min-w-[120px] flex-1 border-none bg-transparent px-1.5 py-1 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:ring-0 focus:outline-none"
+                                            className="min-w-[120px] flex-1 border-none bg-transparent px-1.5 py-1 text-[14px] text-[#111] placeholder:text-[#6b6661] focus:ring-0 focus:outline-none"
                                         />
                                     </div>
                                     <button
@@ -719,7 +719,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         value={shareMessage}
                                         onChange={(e) => setShareMessage(e.target.value)}
                                         rows={3}
-                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#8c8782] focus:border-[#0F766E] focus:ring-1 focus:ring-[#0F766E] focus:outline-none"
+                                        className="w-full rounded-lg border border-[#dedbd8] bg-white px-3.5 py-2.5 text-[14px] text-[#111] placeholder:text-[#6b6661] focus:border-[#0F766E] focus:ring-1 focus:ring-[#0F766E] focus:outline-none"
                                     />
                                 </div>
                             )}

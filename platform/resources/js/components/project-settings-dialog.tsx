@@ -468,15 +468,15 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                             <div className="space-y-4">
                                 {loadingCanvases ? (
                                     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] py-12 text-center">
-                                        <LoaderCircle className="size-5 animate-spin text-[#8c8782]" />
-                                        <p className="mt-3 text-[13px] text-[#8c8782]">Loading canvases...</p>
+                                        <LoaderCircle className="size-5 animate-spin text-[#6b6661]" />
+                                        <p className="mt-3 text-[13px] text-[#6b6661]">Loading canvases...</p>
                                     </div>
                                 ) : canvases.length === 0 ? (
                                     <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#dedbd8] bg-[#fbfaf9] py-12 text-center">
-                                        <div className="grid size-10 place-items-center rounded-lg border border-dashed border-[#c4c0bb] text-[#8c8782]">
+                                        <div className="grid size-10 place-items-center rounded-lg border border-dashed border-[#c4c0bb] text-[#6b6661]">
                                             <Calendar className="size-5" />
                                         </div>
-                                        <p className="mt-3 text-[13px] text-[#8c8782]">No canvases in this project.</p>
+                                        <p className="mt-3 text-[13px] text-[#6b6661]">No canvases in this project.</p>
                                     </div>
                                 ) : (
                                     <div>
@@ -498,13 +498,13 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                             className="h-10 w-16 rounded border border-[#ece8e4] object-cover"
                                                         />
                                                     ) : (
-                                                        <div className="grid h-10 w-16 place-items-center rounded border border-[#ece8e4] bg-[#fbfaf9] text-[#8c8782]">
+                                                        <div className="grid h-10 w-16 place-items-center rounded border border-[#ece8e4] bg-[#fbfaf9] text-[#6b6661]">
                                                             <Globe className="size-5" />
                                                         </div>
                                                     )}
                                                     <div className="min-w-0 flex-1">
                                                         <h4 className="truncate text-sm font-medium text-[#111]">{c.title}</h4>
-                                                        <p className="mt-0.5 flex items-center gap-1 text-sm text-[#8c8782]">
+                                                        <p className="mt-0.5 flex items-center gap-1 text-sm text-[#6b6661]">
                                                             <span>
                                                                 {c.createdAt
                                                                     ? new Date(c.createdAt).toLocaleDateString('en-US', {
@@ -559,7 +559,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                         className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                                                         required
                                                     />
-                                                    <Calendar className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8c8782]" />
+                                                    <Calendar className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#6b6661]" />
                                                 </div>
                                                 <div className="relative min-w-[140px] flex-1">
                                                     <input
@@ -569,11 +569,11 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                         className="w-full rounded-lg border border-[#dedbd8] bg-white py-2 pr-10 pl-3.5 text-[14px] text-[#111] transition focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20 focus:outline-none"
                                                         required
                                                     />
-                                                    <Clock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#8c8782]" />
+                                                    <Clock className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-[#6b6661]" />
                                                 </div>
                                             </div>
 
-                                            <p className="text-[12px] text-[#8c8782]">{getTimezoneName()}</p>
+                                            <p className="text-[12px] text-[#6b6661]">{getTimezoneName()}</p>
 
                                             {deadlineDate && deadlineTime && (
                                                 <p className="rounded-lg border border-[#d1e7dd] bg-[#f8fffb] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#0f5132]">
@@ -645,7 +645,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                     </button>
                                                 </div>
                                             ) : (
-                                                <p className="text-[12px] text-[#8c8782] italic">
+                                                <p className="text-[12px] text-[#6b6661] italic">
                                                     You can add a reminder once a feedback deadline has been set above.
                                                 </p>
                                             )}
@@ -875,7 +875,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                 </div>
 
                                                 {canvasReminders.length === 0 ? (
-                                                    <p className="py-4 text-center text-[13px] text-[#8c8782]">No active reminders in the queue.</p>
+                                                    <p className="py-4 text-center text-[13px] text-[#6b6661]">No active reminders in the queue.</p>
                                                 ) : (
                                                     <div className="max-h-[300px] divide-y divide-[#ece8e4] overflow-y-auto rounded-xl border border-[#ece8e4] bg-white pr-1">
                                                         {Object.values(
@@ -917,7 +917,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                             <p className="mt-1 text-[13px] leading-relaxed text-[#111]">
                                                                                 on {formatReminderDateTime(primaryRem.send_at)}, {getTimezoneName()}
                                                                             </p>
-                                                                            <p className="text-[11px] text-[#8c8782]">
+                                                                            <p className="text-[11px] text-[#6b6661]">
                                                                                 Created {formatCreationText(primaryRem.created_at)} by{' '}
                                                                                 {primaryRem.created_by}
                                                                             </p>
@@ -926,7 +926,7 @@ export function ProjectSettingsDialog({ project, open, onClose }: { project: Pro
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setGroupToDelete(group)}
-                                                                        className="shrink-0 rounded-lg p-1.5 text-[#8c8782] transition-colors hover:bg-red-50 hover:text-red-600"
+                                                                        className="shrink-0 rounded-lg p-1.5 text-[#6b6661] transition-colors hover:bg-red-50 hover:text-red-600"
                                                                     >
                                                                         <Trash2 className="size-4" />
                                                                     </button>

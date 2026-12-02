@@ -66,7 +66,7 @@ export function NewVersionDialog({
                         </DialogDescription>
                     </div>
                     <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
-                        Version name <span className="font-normal text-[#8a847e]">(optional)</span>
+                        Version name <span className="font-normal text-[#6b6661]">(optional)</span>
                         <input
                             value={name}
                             maxLength={120}
@@ -78,7 +78,7 @@ export function NewVersionDialog({
                     </label>
                     {asset && (
                         <label className="grid gap-1 text-[13px] font-medium text-[#242424]">
-                            Replacement {kind} <span className="font-normal text-[#8a847e]">(optional; keeps the current file if empty)</span>
+                            Replacement {kind} <span className="font-normal text-[#6b6661]">(optional; keeps the current file if empty)</span>
                             <input
                                 type="file"
                                 accept={

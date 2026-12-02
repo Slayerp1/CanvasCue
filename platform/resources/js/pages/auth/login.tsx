@@ -99,7 +99,7 @@ export default function Login({ status, canResetPassword, googleSignIn = false }
                             onClick={() => setShowPassword((value) => !value)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
                             aria-pressed={showPassword}
-                            className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-[#8a847e] transition-colors hover:text-[#111] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
+                            className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-[#6b6661] transition-colors hover:text-[#111] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                         >
                             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                         </button>

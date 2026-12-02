@@ -150,7 +150,7 @@ class CanvasController extends Controller
                 $isLocalFixture = str_contains($canvas->normalized_url, '127.0.0.1:8787') || str_contains($canvas->normalized_url, 'localhost:8787') || str_contains($canvas->normalized_url, '127.0.0.1:8788') || str_contains($canvas->normalized_url, 'localhost:8788');
 
                 $storeDirectIframeCompatibility = app(StoreDirectIframeCompatibility::class);
-                $canvas = $storeDirectIframeCompatibility->handle($canvas, $appOrigin, $isLocalFixture);
+                $canvas = $storeDirectIframeCompatibility->handle($canvas, $appOrigin, $isLocalFixture, $request->user());
             } catch (\Exception $e) {
                 // Silently fallback so target page unavailability doesn't break review rendering
             }
@@ -404,7 +404,7 @@ class CanvasController extends Controller
         abort_unless($canvas->serverMayFetch(), 404);
 
         try {
-            $storeDirectIframeCompatibility->handle($canvas, $request->getSchemeAndHttpHost());
+            $storeDirectIframeCompatibility->handle($canvas, $request->getSchemeAndHttpHost(), actor: $request->user());
         } catch (UnsafeWebsiteUrlException) {
             throw ValidationException::withMessages([
                 'target_url' => 'This target URL cannot be safely checked for iframe preview.',

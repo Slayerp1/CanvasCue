@@ -26,7 +26,7 @@ export function ProjectNavItem({ project, isActive }: ProjectNavItemProps) {
                 <span className="truncate text-[14px] leading-5 font-medium">{project.name}</span>
             </div>
 
-            <span className="shrink-0 text-[12px] text-[#8c8782] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <span className="shrink-0 text-[12px] text-[#6b6661] opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
                 {project.canvases.length}
             </span>
         </Link>

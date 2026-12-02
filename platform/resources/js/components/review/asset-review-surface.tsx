@@ -178,8 +178,8 @@ function EmailPage(props: InnerProps) {
                 <p className="text-[15px] font-semibold text-[#111]">{subject || '(No subject)'}</p>
                 <p className="mt-0.5 text-[#4b4642]">
                     {email?.fromName ?? email?.fromAddress ?? 'Unknown sender'}
-                    {email?.fromName && email?.fromAddress && <span className="text-[#8a847e]"> &lt;{email.fromAddress}&gt;</span>}
-                    {email?.date && <span className="text-[#8a847e]"> · {new Date(email.date).toLocaleString()}</span>}
+                    {email?.fromName && email?.fromAddress && <span className="text-[#6b6661]"> &lt;{email.fromAddress}&gt;</span>}
+                    {email?.date && <span className="text-[#6b6661]"> · {new Date(email.date).toLocaleString()}</span>}
                 </p>
                 {(email?.blockedImages ?? 0) > 0 && (
                     <p className="mt-1.5 text-[12px] text-[#6b6661]" role="note">
@@ -288,7 +288,7 @@ function PdfPages(props: InnerProps & { rootWidth: number }) {
                         >
                             <PdfCanvas doc={doc} pageNumber={number} displayWidth={displayWidth} label={`Page ${number} of ${asset.name ?? title}`} />
                         </AnnotatedPage>
-                        <span className="text-[12px] text-[#8a847e]">
+                        <span className="text-[12px] text-[#6b6661]">
                             Page {number} of {doc.numPages}
                         </span>
                     </div>

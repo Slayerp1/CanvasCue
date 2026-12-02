@@ -260,7 +260,7 @@ export const ReviewPinLayer = memo(function ReviewPinLayer({
                             >
                                 <div className="flex items-center gap-1.5 text-[12px]">
                                     <span className="font-semibold text-[#242424]">{thread.creator.name}</span>
-                                    <span className="text-[#8a847e]">
+                                    <span className="text-[#6b6661]">
                                         {thread.createdAt
                                             ? new Date(thread.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
                                             : ''}

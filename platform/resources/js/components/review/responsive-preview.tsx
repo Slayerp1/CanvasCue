@@ -88,7 +88,7 @@ export function ResponsiveToolbar({ viewport, onChange }: { viewport: ViewportPr
                     }}
                     className="h-7 w-16 rounded-md border border-[#d6d3cf] bg-white px-1.5 text-center tabular-nums"
                 />
-                <span className="text-[#8a847e]">px</span>
+                <span className="text-[#6b6661]">px</span>
             </label>
             <span className="text-[#c9c5c0]" aria-hidden="true">
                 –
@@ -99,7 +99,7 @@ export function ResponsiveToolbar({ viewport, onChange }: { viewport: ViewportPr
                     className="flex h-7 items-center gap-1 rounded-md border border-[#d6d3cf] bg-white pr-1.5 pl-2 hover:border-[#a8a29e] focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:outline-none"
                 >
                     {matching ? matching.name : 'Custom width'}
-                    <ChevronDown className="size-3.5 text-[#8a847e]" aria-hidden="true" />
+                    <ChevronDown className="size-3.5 text-[#6b6661]" aria-hidden="true" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="w-60">
                     <DropdownMenuRadioGroup
@@ -112,14 +112,14 @@ export function ResponsiveToolbar({ viewport, onChange }: { viewport: ViewportPr
                         <DropdownMenuLabel className="text-[12px] text-[#6b6661]">Phones</DropdownMenuLabel>
                         {DEVICE_PRESETS.filter((device) => device.kind === 'mobile').map((device) => (
                             <DropdownMenuRadioItem key={device.name} value={device.name} className="text-[13px]">
-                                {device.name} <span className="ml-auto pl-3 text-[#8a847e] tabular-nums">{device.width}px</span>
+                                {device.name} <span className="ml-auto pl-3 text-[#6b6661] tabular-nums">{device.width}px</span>
                             </DropdownMenuRadioItem>
                         ))}
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel className="text-[12px] text-[#6b6661]">Tablets</DropdownMenuLabel>
                         {DEVICE_PRESETS.filter((device) => device.kind === 'tablet').map((device) => (
                             <DropdownMenuRadioItem key={device.name} value={device.name} className="text-[13px]">
-                                {device.name} <span className="ml-auto pl-3 text-[#8a847e] tabular-nums">{device.width}px</span>
+                                {device.name} <span className="ml-auto pl-3 text-[#6b6661] tabular-nums">{device.width}px</span>
                             </DropdownMenuRadioItem>
                         ))}
                     </DropdownMenuRadioGroup>

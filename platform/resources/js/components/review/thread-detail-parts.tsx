@@ -32,7 +32,8 @@ export const LABEL_SWATCHES = [
 
 const DEFAULT_LABEL_COLOR = '#e7e5e4';
 
-const AVATAR_COLORS = ['#f97316', '#0ea5e9', '#8b5cf6', '#ec4899', '#14b8a6', '#eab308', '#6366f1', '#ef4444'];
+// Dark enough for white initials (WCAG AA, at least 4.5:1).
+const AVATAR_COLORS = ['#c2410c', '#0369a1', '#7c3aed', '#db2777', '#0f766e', '#a16207', '#4f46e5', '#dc2626'];
 
 export function initialsOf(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
