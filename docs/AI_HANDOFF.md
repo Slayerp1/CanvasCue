@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main`. Open: `feat/review-polish-and-hardening` (polish, lint, CI, health, backups, compatibility matrix; see the 2026-12-02 entry). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main` at `db3f9ed`. PRs chetan3460/CanvasCue#1–#4 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
 
@@ -1064,7 +1064,7 @@ State of the plans:
 - The four items that were "next" on the `docs/PASTEL_GAP_ANALYSIS.md` list are built: outgoing webhooks (`app/Domain/Webhooks`, Settings → Integrations, "Send to webhook"), per-thread activity history (`review.comment-threads/{id}/activity`), "Only me" canvases (`is_private`), and the broken-link scanner (`app/Domain/LinkScanner`, `canvases.link-scan.*`). Check that document for anything still open before choosing new Pastel work.
 
 Recommended next, in order:
-1. Review and merge the `feat/review-polish-and-hardening` PR.
+1. ~~Review and merge the `feat/review-polish-and-hardening` PR~~ Merged 2026-12-02 as chetan3460/CanvasCue#4 (`db3f9ed`); both CI jobs passed on GitHub.
 2. Phase 9 items that need the user or real infrastructure (not started): a production deployment and rollback runbook (needs the production host from ADR-006), error tracking (needs a service such as Sentry and its DSN), alert routing and an on-call owner, a backup schedule with RPO/RTO and off-site storage, privacy policy / terms / subprocessor list / abuse workflow (legal), an incident response plan, a security review or penetration test, load tests against a production-like environment, support/admin tools, and purging soft-deleted workspaces, projects and canvases (needs a retention period; deleted canvases keep their files today).
 3. Phase 8 remainders: compatibility telemetry (which canvases end up direct, proxied or blocked; privacy-safe events only), a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`), and running the extension's authenticated-site e2e in CI (needs a headed Chrome with the extension).
 4. Many light greys (`#8a847e`, `#a8a29e`) remain in the UI; the accessibility suite passes on its journeys, but small text in those colours fails WCAG AA contrast and should be reviewed page by page.
