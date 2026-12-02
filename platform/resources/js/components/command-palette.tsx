@@ -27,6 +27,7 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<SearchResponse>(EMPTY_RESULTS);
     const [loading, setLoading] = useState(false);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() => {
         const down = (e: KeyboardEvent) => {
@@ -41,33 +42,44 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
     }, [setOpen]);
 
     useEffect(() => {
+        setFailed(false);
         if (!query || query.length < 2 || !currentWorkspace) {
             setResults(EMPTY_RESULTS);
+            setLoading(false);
             return;
         }
 
+        // Only the latest query may update the list: typing again cancels the request in flight.
+        const controller = new AbortController();
         const fetchResults = async () => {
             setLoading(true);
             try {
-                const res = await fetch(route('workspaces.search', { workspace: currentWorkspace.id, q: query }));
-                if (res.ok) {
-                    const data: Partial<SearchResponse> = await res.json();
-                    setResults({
-                        projects: data.projects ?? [],
-                        canvases: data.canvases ?? [],
-                        comment_threads: data.comment_threads ?? [],
-                        members: data.members ?? [],
-                    });
-                }
-            } catch (e) {
-                console.error(e);
+                const res = await fetch(route('workspaces.search', { workspace: currentWorkspace.id, q: query }), {
+                    signal: controller.signal,
+                    headers: { Accept: 'application/json' },
+                });
+                if (!res.ok) throw new Error(`Search failed with ${res.status}`);
+                const data: Partial<SearchResponse> = await res.json();
+                setResults({
+                    projects: data.projects ?? [],
+                    canvases: data.canvases ?? [],
+                    comment_threads: data.comment_threads ?? [],
+                    members: data.members ?? [],
+                });
+            } catch {
+                if (controller.signal.aborted) return;
+                setResults(EMPTY_RESULTS);
+                setFailed(true);
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         };
 
         const debounce = setTimeout(fetchResults, 300);
-        return () => clearTimeout(debounce);
+        return () => {
+            clearTimeout(debounce);
+            controller.abort();
+        };
     }, [query, currentWorkspace]);
 
     const navigate = (url: string) => {
@@ -79,7 +91,17 @@ export function CommandPalette({ open, setOpen }: { open: boolean; setOpen: (ope
         <CommandDialog open={open} onOpenChange={setOpen} shouldFilter={false}>
             <CommandInput placeholder="Search canvases, projects, comments, and people..." value={query} onValueChange={setQuery} />
             <CommandList>
-                <CommandEmpty>{loading ? 'Searching...' : 'No results found.'}</CommandEmpty>
+                <CommandEmpty>
+                    {loading ? (
+                        'Searching…'
+                    ) : failed ? (
+                        <span role="alert">Search is unavailable right now. Try again in a moment.</span>
+                    ) : query.trim().length < 2 ? (
+                        'Type at least 2 characters to search.'
+                    ) : (
+                        'No results found.'
+                    )}
+                </CommandEmpty>
                 {results.canvases.length > 0 && (
                     <CommandGroup heading="Canvases">
                         {results.canvases.map((c) => (

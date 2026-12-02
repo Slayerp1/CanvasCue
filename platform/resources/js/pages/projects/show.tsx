@@ -953,7 +953,7 @@ export default function ProjectShow({ project, canvasFilter }: ProjectShowProps)
                                         source_url: canvas.normalizedUrl,
                                         thumbnailUrl: canvas.thumbnailUrl ?? undefined,
                                         domain: canvasDomain(canvas),
-                                        commentsCount: 0,
+                                        commentsCount: canvas.commentsCount ?? 0,
                                         createdAt: canvas.createdAt ?? '',
                                     }}
                                     onOpen={() => router.visit(route('canvases.review', canvas.id))}
