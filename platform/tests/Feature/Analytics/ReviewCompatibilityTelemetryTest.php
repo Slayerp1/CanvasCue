@@ -22,9 +22,10 @@ test('a compatibility check records only its outcome, never the address', functi
 
     refreshCompatibility($this, $canvas, $owner);
 
+    // toEqual: MySQL stores JSON keys in its own order, so compare contents, not key order.
     $event = ProductAnalyticsEvent::query()->sole();
     expect($event->event_name)->toBe(ProductAnalyticsEventName::ReviewCompatibilityChecked->value)
-        ->and($event->properties)->toBe([
+        ->and($event->properties)->toEqual([
             'state' => 'candidate',
             'reason' => 'headers_allow_direct_iframe_candidate',
             'scope' => 'public_url',
@@ -39,7 +40,7 @@ test('blocked sites record the reason code', function (array $headers, string $r
 
     refreshCompatibility($this, $canvas, $owner);
 
-    expect(ProductAnalyticsEvent::query()->sole()->properties)->toBe(['state' => 'blocked', 'reason' => $reason, 'scope' => 'public_url']);
+    expect(ProductAnalyticsEvent::query()->sole()->properties)->toEqual(['state' => 'blocked', 'reason' => $reason, 'scope' => 'public_url']);
 })->with([
     'x-frame-options deny' => [['X-Frame-Options' => 'DENY'], 'x_frame_options_deny'],
     'x-frame-options sameorigin' => [['X-Frame-Options' => 'SAMEORIGIN'], 'x_frame_options_sameorigin'],
@@ -54,7 +55,7 @@ test('an unreachable site records probe_failed and the error still reaches the c
         ->toThrow(ConnectionException::class);
 
     $event = ProductAnalyticsEvent::query()->sole();
-    expect($event->properties)->toBe(['state' => 'unreachable', 'reason' => 'probe_failed', 'scope' => 'public_url'])
+    expect($event->properties)->toEqual(['state' => 'unreachable', 'reason' => 'probe_failed', 'scope' => 'public_url'])
         ->and(json_encode($event->getAttributes()))->not->toContain('internal-host');
 });
 
@@ -65,7 +66,7 @@ test('an unsafe address records unsafe_url', function () {
     expect(fn () => app(StoreDirectIframeCompatibility::class)->handle($canvas, 'http://localhost', actor: $owner))
         ->toThrow(UnsafeWebsiteUrlException::class);
 
-    expect(ProductAnalyticsEvent::query()->sole()->properties)->toBe(['state' => 'unreachable', 'reason' => 'unsafe_url', 'scope' => 'public_url']);
+    expect(ProductAnalyticsEvent::query()->sole()->properties)->toEqual(['state' => 'unreachable', 'reason' => 'unsafe_url', 'scope' => 'public_url']);
 });
 
 test('nothing is recorded when analytics are off, the workspace opted out, or there is no member', function () {
