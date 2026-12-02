@@ -371,7 +371,8 @@ if (app()->environment('local', 'testing')) {
             'workspace_id' => $workspace->id,
             'created_by_user_id' => $owner->id,
             'name' => 'Realtime E2E Project',
-            'visibility' => Project::VISIBILITY_WORKSPACE,
+            // "public" lets anyone with the canvas address read it (view-only tests).
+            'visibility' => $request->input('project_visibility') === 'public' ? Project::VISIBILITY_PUBLIC : Project::VISIBILITY_WORKSPACE,
         ]);
         $guestToken = Str::random(48);
         $guestPassword = 'guest-review-secret';

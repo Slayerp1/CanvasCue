@@ -18,6 +18,7 @@ import {
     MentionSuggestions,
     TeamOnlyToggle,
 } from '@/components/review/thread-parts';
+import { useViewOnly, ViewOnlyContext } from '@/components/review/view-only';
 import { ShareModal } from '@/components/share-modal';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -95,15 +96,20 @@ type BridgePayload = {
 type BridgeEventType = NonNullable<ReviewTargetBridgeState['type']> | 'target:click' | 'target:anchors' | 'target:key';
 
 export default function CanvasReviewPage(props: CanvasReviewProps) {
+    // A public-project visitor without a guest link has no guest identity to comment with.
+    const viewOnly = props.canvas.review.guest?.viewOnly === true || (props.isGuest === true && !props.guestToken);
     return (
-        <GuestNameGate guestToken={props.isGuest ? (props.guestToken ?? null) : null} needsName={props.canvas.review.guest?.needsName === true}>
-            <CanvasReviewSurface {...props} />
-        </GuestNameGate>
+        <ViewOnlyContext.Provider value={viewOnly}>
+            <GuestNameGate guestToken={props.isGuest ? (props.guestToken ?? null) : null} needsName={props.canvas.review.guest?.needsName === true}>
+                <CanvasReviewSurface {...props} />
+            </GuestNameGate>
+        </ViewOnlyContext.Provider>
     );
 }
 
 function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: CanvasReviewProps) {
     const requireGuestName = useRequireGuestName();
+    const viewOnly = useViewOnly();
     const [mode, setMode] = useState<ReviewMode>(canvas.review.mode);
     const [commentsOpen, setCommentsOpen] = useState(false);
     const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -318,6 +324,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
     }, [bridgeState.path]);
 
     function toggleReviewMode() {
+        if (viewOnly) return;
         if (versionClosed && mode === 'browse') return;
         // A guest is asked for their name once, before they can start pinning comments.
         if (mode === 'browse') requireGuestName(switchReviewMode);
@@ -1287,7 +1294,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                                             statusFilter={statusFilter}
                                             activeThreadId={activeThreadId}
                                             draft={draftAnchor}
-                                            canComment={!isFinished}
+                                            canComment={!isFinished && !viewOnly}
                                             onDraft={({ anchor, framePoint }) => {
                                                 setDraftAnchor(anchor);
                                                 setDraftFramePoint(framePoint);
@@ -1727,22 +1734,33 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                 </div>
 
                 <div className="order-first col-span-2 flex items-center justify-center gap-3 text-sm font-semibold xl:absolute xl:left-1/2 xl:order-none xl:-translate-x-1/2">
-                    <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#6f6964]'}>Browse</span>
-                    <button
-                        type="button"
-                        onClick={toggleReviewMode}
-                        className="relative h-8 w-14 rounded-full bg-[#0F766E] p-1 transition focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none"
-                        aria-label="Toggle browse and comment mode"
-                        disabled={versionClosed}
-                        title={versionClosed ? 'Older versions are closed for new comments' : 'Switch between Browse and Comment (Alt+C)'}
-                    >
-                        <span
-                            className={`block size-6 rounded-full bg-white shadow transition ${
-                                mode === 'comment' ? 'translate-x-6' : 'translate-x-0'
-                            }`}
-                        />
-                    </button>
-                    <span className={mode === 'comment' ? 'text-[#0F766E]' : 'text-[#6f6964]'}>Comment</span>
+                    {viewOnly ? (
+                        <p
+                            data-testid="view-only-notice"
+                            className="rounded-full border border-[#e7e5e4] bg-[#fafaf9] px-3 py-1.5 text-[13px] font-medium text-[#57534e]"
+                        >
+                            View only · Ask the canvas owner for a review link to comment
+                        </p>
+                    ) : (
+                        <>
+                            <span className={mode === 'browse' ? 'text-[#242424]' : 'text-[#6f6964]'}>Browse</span>
+                            <button
+                                type="button"
+                                onClick={toggleReviewMode}
+                                className="relative h-8 w-14 rounded-full bg-[#0F766E] p-1 transition focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 focus-visible:outline-none"
+                                aria-label="Toggle browse and comment mode"
+                                disabled={versionClosed}
+                                title={versionClosed ? 'Older versions are closed for new comments' : 'Switch between Browse and Comment (Alt+C)'}
+                            >
+                                <span
+                                    className={`block size-6 rounded-full bg-white shadow transition ${
+                                        mode === 'comment' ? 'translate-x-6' : 'translate-x-0'
+                                    }`}
+                                />
+                            </button>
+                            <span className={mode === 'comment' ? 'text-[#0F766E]' : 'text-[#6f6964]'}>Comment</span>
+                        </>
+                    )}
                 </div>
 
                 <div className="flex min-w-0 items-center justify-end gap-2">
@@ -1802,7 +1820,7 @@ function CanvasReviewSurface({ canvas, isGuest = false, guestToken = null }: Can
                                 </Button>
                             </form>
                         )
-                    ) : (
+                    ) : viewOnly ? null : (
                         <>
                             <Button
                                 type="button"

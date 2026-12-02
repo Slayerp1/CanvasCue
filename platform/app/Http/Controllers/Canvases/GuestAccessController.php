@@ -100,6 +100,7 @@ class GuestAccessController extends Controller
             'name' => $identity !== null && ! $guestAccess->needsName($identity) ? $identity->display_name : null,
             'needsName' => $identity === null || $guestAccess->needsName($identity),
             'canComment' => $canvas->guest_commenting_enabled && $canvas->status !== Canvas::STATUS_REVIEW_FINISHED,
+            'viewOnly' => false,
         ];
 
         return Inertia::render('canvases/review', [

@@ -1,10 +1,16 @@
 # CanvasCue AI Handoff
 
-**Last updated:** 2026-11-20 Asia/Kolkata
+**Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main`
+**Branch:** `feat/review-ux-guest-access-separate-origin-proxy` (not pushed; `main` is the PR base)
 
 ## Outcome
+
+**2026-12-02: Public-project visitors without a guest link get a view-only review.** Anyone opening a canvas in a public project without a guest link (anonymous, or signed in without membership) used to get comment, reply, reaction and Finish review controls that all posted to members-only routes and failed, and screenshot/attachment/activity links that failed too. The user chose view-only (not a public guest identity):
+- Server: `CanvasController::review` sends `review.guest = {name: null, needsName: false, canComment: false, viewOnly: true}` for these visitors and strips `hasScreenshot`, `screenshotVersion` and comment `attachments` from their thread payload; `GuestAccessController` sends `viewOnly: false` for guest-link guests. All write routes were already rejecting them server-side; that is unchanged.
+- UI: `components/review/view-only.tsx` (`ViewOnlyContext`) is set in `pages/canvases/review.tsx`; the Browse/Comment toggle is replaced by a "View only · Ask the canvas owner for a review link to comment" note, Alt+C and Finish review are disabled/hidden, image canvases take no pins, the sidebar hides the reply box (`review-sidebar.tsx`) and reactions are read-only (`thread-parts.tsx`).
+- Tests: 3 new in `tests/Feature/Canvases/GuestReviewPrivacyTest.php` (anonymous and outsider are view-only without file links; members and guest-link guests are not; an outsider's direct POST is still 403); `tests/e2e/public-view-only.spec.ts` (realtime config; `_testing/setup-realtime-canvas` accepts `project_visibility=public`). Pest 624 passed; Playwright realtime + live-pin + bridge + view-only 15/15 (`--workers=1`); Pint, Prettier, tsc clean.
+- Not covered: guest-link guests on canvases with guest commenting turned off still see the composer (`review.guest.canComment` is still unused by the page); the server rejects their posts.
 
 **2026-11-23: Sidebar, Archive and Integrations closer to Pastel.**
 - Sidebar: "New activity (16)" with a pink bell instead of a teal pill; the placeholder "Local alpha / Phase 9+" bar is removed; the account button's chevron points up while its menu is open.
@@ -428,7 +434,7 @@ First UI slice after the freeze, built on backend work that already existed:
   - **Comment attachments:** `comment_attachments` table linked to Assets on the private disk; content-sniffed allowlist; at most 5 files of 10 MB each; authorized downloads with nosniff and a sandbox CSP; guests limited to public comments on their canvas.
   - **Next steps tab:** `canvases.review.next-steps`, update policy; summary, reviewer progress, suggestions, activity. `ActivityLabels` is shared with the Activity page.
   - **Still open:** comment screenshots (renderer capture), image/PDF canvases, the browser extension.
-- **Branding issue found, not changed:** `platform/public/canvascue-logo.svg` draws Pastel's wordmark and logo mark, and `share-modal.tsx` shows "Team Pastel". Both conflict with AGENTS.md; they are waiting on the user's decision.
+- **Branding issue found (since fixed):** `platform/public/canvascue-logo.svg` drew Pastel's wordmark and logo mark, and `share-modal.tsx` showed "Team Pastel". Fixed in `6d5624f` (original CanvasCue mark, later `e8ae970`/`c393926`); see the 2026-11-19 logo entry.
 
 ## Active phase/issue
 
@@ -719,6 +725,12 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 
 ## Tests run and results
 
+- 2026-12-02 full re-run after the commenting work (working tree, including the user's uncommitted edits):
+  - `php artisan test --parallel`: 621 passed. Pint, Prettier (`npm run format:check`) and `npx tsc --noEmit` pass.
+  - Playwright, `--workers=1`: `target-bridge-live` 6/6, `review-live-pins` 3/3, `realtime-collaboration` 5/5 (realtime configuration, Reverb on 8080), `laravel-review` + `pastel-parity` 32 passed and 3 skipped (the `GAP:` fixmes; app on 8000).
+  - Fixed tests, not app code (`7657a69`): the guest journey now fills the "Who's leaving feedback?" name prompt and expects the sidebar to open on the new comment; the live-pin test measures after the scroll to the new comment settles.
+  - `npx eslint resources/js`: 106 errors, 6 warnings, all in files outside the commenting work.
+
 - 2026-11-19 AI agent access:
   - `tests/Feature/Agents/AgentApiTest.php` (5): token scopes, hashing, expiry and opaque ids; unresolved comments with page, element, viewport and client; read-only cannot write; status rules; other token kinds and sessions refused; revocation; cross-workspace and archived comments.
   - `services/mcp` `npm test` (4): real stdio server against a fake API.
@@ -977,7 +989,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Comment screenshots need a reachable public page. Sites that block headless browsers (for example Medium, HTTP 403) and login-only pages produce no screenshot. The capture is of the live page at processing time, not the reviewer's exact DOM state. `jobs/next` has no ordering or fairness between thumbnail and screenshot jobs.
 
 
-- New 2026-11-18 UI: no Playwright coverage yet for the finish-review dialog or the team-only toggles (backend covered by `tests/Feature/Comments/TeamCommentVisibilityTest.php`). Changing a thread's visibility after creation is not supported.
+- New 2026-11-18 UI: the finish-review dialog is now driven by Playwright (`realtime-collaboration.spec.ts`, `pastel-parity.spec.ts`), and `pastel-parity.spec.ts` checks the "Team only" label; toggling a thread's visibility in the browser is still only feature-tested (`tests/Feature/Comments/TeamCommentVisibilityTest.php`). A thread's visibility can be changed after creation (`review.comment-threads.visibility.update`, "Make team-only / Show to everyone" in the comment's ⋯ menu).
 - Live cursors and a visible reconnect-state indicator are not implemented (optional Phase 5 enhancements). Guests do not appear in presence because they cannot join the member-only canvas channel.
 - General canvas changes other than finish/reopen do not yet broadcast Phase 5 events.
 - The repository still contains pre-existing uncommitted Antigravity changes and patch/reject artifacts.
@@ -987,7 +999,7 @@ The seventh Phase 7 slice changes no endpoint, request, or response contract. Ex
 - Search currently uses bounded indexed-scope plus parameterized substring queries. MySQL full-text indexes remain deferred until production-like measurements justify their relevance/storage tradeoffs.
 - Phase 7 automated accessibility and tested keyboard workflows now have zero critical or serious axe findings on the covered pages.
 - A real VoiceOver/Safari or NVDA/Firefox assistive-technology session remains necessary before claiming WCAG conformance; automated semantics checks are only a proxy.
-- The dependency graph has 14 production-audit findings reported by npm, including 2 critical and 7 high findings; remediation and regression testing should be handled as a dedicated dependency-security issue.
+- The dependency graph has 16 production-audit findings reported by npm (`npm audit --omit=dev` in `platform/`, 2026-12-02): 2 critical, 9 high, 4 moderate, 1 low; remediation and regression testing should be handled as a dedicated dependency-security issue.
 - Guest review still uses the direct/bridge-compatible target path because the current controlled proxy endpoint requires an authenticated workspace member. Guest-safe proxy authorization requires a canvas-bound, revocable guest capability rather than exposing the authenticated proxy route.
 - Complex sites can still exceed the proxy MVP's URL rewriting coverage (for example dynamically imported assets or navigation). The browser-extension compatibility layer remains the required fallback rather than weakening sandbox or SSRF controls.
 
@@ -1005,17 +1017,25 @@ Tests:
 - `tests/e2e/target-bridge-live.spec.ts`, which needs only the fixture server;
 - `tests/e2e/review-live-pins.spec.ts`, which needs an app server: `CANVASCUE_APP_URL=http://127.0.0.1:8001` or the realtime E2E configuration.
 
-The fixture server serves `/live-bridge-target` (real bridge) and `/live-bridge-shell`. Not run:
-- `laravel-review.spec.ts` and `pastel-parity.spec.ts`: they hard-code port 8000, which is another project here;
-- `test:e2e:realtime`: port 8080 is held by the dev Reverb.
+The fixture server serves `/live-bridge-target` (real bridge) and `/live-bridge-shell`.
 
-Work through `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 in batch order: A, B and C are done; next is D (dashboard bulk actions, filters, archived-canvas triage, per-canvas client emails). Batches E3 and F need user decisions or ADRs.
+Running the browser suites here (all passed 2026-12-02, see Tests run and results):
+- `laravel-review.spec.ts` and `pastel-parity.spec.ts` hard-code `http://127.0.0.1:8000`, which normally belongs to another local project (screenroot-erp). Run them only while 8000 is free, with CanvasCue started there temporarily (`php artisan serve --port=8000`), and stop it afterwards. They write fixtures into the dev MySQL database.
+- `npm run test:e2e:realtime` needs port 8080 free (stop the dev Reverb first). Run the realtime and live-pin specs with `--workers=1`: parallel workers share one `php artisan serve` process and miss the 1 s delivery budget. The realtime build replaces `public/build`, so run `npm run build` afterwards for the dev app.
 
-Remaining Pastel gaps need the user's input. Google sign-in is built and waits for the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports need to know which tools the team uses, plus OAuth apps for them.
+State of the plans:
+- `docs/PASTEL_FUNCTIONAL_SPEC.md` §9 is finished: batches A–E done (E3 native Jira/Asana/etc. exports skipped by decision; webhooks with Zapier/Make cover them), F1/F3/F4/F5 done (ADR-009/010/011), F2 video not planned (ADR-012).
+- The four items that were "next" on the `docs/PASTEL_GAP_ANALYSIS.md` list are built: outgoing webhooks (`app/Domain/Webhooks`, Settings → Integrations, "Send to webhook"), per-thread activity history (`review.comment-threads/{id}/activity`), "Only me" canvases (`is_private`), and the broken-link scanner (`app/Domain/LinkScanner`, `canvases.link-scan.*`). Check that document for anything still open before choosing new Pastel work.
 
-See `docs/PASTEL_GAP_ANALYSIS.md` (2026-11-19) for the full Pastel comparison and recommended order. Half-built UI, bulk actions and AI agent access are done; next on the gap list: outgoing webhooks, per-thread activity history, "Only me" canvases, broken-link scanner. 
+Recommended next, in order:
+1. PR chetan3460/CanvasCue#1 has the commenting work (`cc9ccf3`), the e2e fixes (`7657a69`) and the public view-only change; get it reviewed and merged. The user's own uncommitted work (homepage, sidebar rebuild, triage label colours) is separate.
+2. ~~Public-project viewers without a guest token see a comment composer that is rejected~~ Done 2026-12-02: they get a view-only page (user's choice over a public guest-identity path).
+3. A dedicated dependency-security issue for the npm audit findings (see Known limitations).
+4. Playwright coverage for changing a thread's visibility (team-only) in the browser.
+5. Optional commenting follow-up: draw pins inside the reviewed frame so they never trail the page by a frame (see `docs/research/PASTEL_COMMENTING_PERFORMANCE_ANALYSIS.md`).
+6. ESLint reports 106 errors and 6 warnings in older files (mostly `no-explicit-any` in `projects/show.tsx`, `share-modal.tsx`, `project-settings-dialog.tsx`, `settings/workspace.tsx`, `dashboard.tsx`); none in the commenting code. Lint is not in the AGENTS.md required checks.
 
-Re-run `npm run test:e2e:realtime` to confirm the guest-control assertions. Public-project viewers without a guest token still see a comment composer that posts to the member route and is rejected; give them a read-only state or a guest-identity path. Then extend the Playwright acceptance chain through the finish-review dialog and team-only comments. Separately, a dedicated dependency-security issue should address the npm audit findings.
+Waiting on the user: Google sign-in is built and needs the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports were skipped by decision; revisit only if a team asks for one.
 
 ## Required handoff format
 

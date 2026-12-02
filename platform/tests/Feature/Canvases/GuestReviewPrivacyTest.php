@@ -1,12 +1,15 @@
 <?php
 
+use App\Models\Asset;
 use App\Models\Canvas;
 use App\Models\CanvasShareLink;
 use App\Models\Comment;
+use App\Models\CommentAttachment;
 use App\Models\CommentThread;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\WorkspaceLabel;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -154,4 +157,93 @@ test('authorized workspace members retain the complete team review payload', fun
             ->has('canvas.review.threads', 2)
             ->has('canvas.review.assignees', 2)
             ->has('canvas.review.mentionSuggestions', 2));
+});
+
+/** A screenshot on the public thread and an attachment on its visible comment. */
+function addScreenshotAndAttachment(array $state): void
+{
+    $workspaceId = $state['workspace']->id;
+    $asset = fn (string $folder, string $name) => Asset::query()->create([
+        'workspace_id' => $workspaceId,
+        'disk' => 'local',
+        'path' => "workspaces/{$workspaceId}/{$folder}/".strtolower((string) Str::ulid()).'.png',
+        'original_name' => $name,
+        'mime_type' => 'image/png',
+        'size_bytes' => 5,
+    ]);
+
+    $state['publicThread']->forceFill(['screenshot_asset_id' => $asset('comment-screenshots', 'shot.png')->id])->save();
+    CommentAttachment::query()->create([
+        'workspace_id' => $workspaceId,
+        'comment_id' => $state['publicThread']->comments()->where('visibility', Comment::VISIBILITY_PUBLIC)->firstOrFail()->id,
+        'asset_id' => $asset('comment-attachments', 'view-only-attachment.png')->id,
+    ]);
+}
+
+function assertViewOnlyReviewResponse(TestResponse $response): void
+{
+    $response
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('isGuest', true)
+            ->where('guestToken', null)
+            ->where('canvas.review.guest.viewOnly', true)
+            ->where('canvas.review.guest.canComment', false)
+            ->where('canvas.review.guest.needsName', false)
+            ->where('canvas.review.threads.0.hasScreenshot', false)
+            ->where('canvas.review.threads.0.screenshotVersion', null)
+            ->where('canvas.review.threads.0.comments.0.attachments', []))
+        ->assertDontSee('view-only-attachment.png');
+}
+
+test('public-project visitors without a guest link get a view-only review without file links', function () {
+    $state = seedGuestReviewPrivacyState(Project::VISIBILITY_PUBLIC);
+    addScreenshotAndAttachment($state);
+
+    assertViewOnlyReviewResponse($this->get(route('canvases.review', $state['canvas']->public_id)));
+    assertViewOnlyReviewResponse($this->actingAs(createOutsider())->get(route('canvases.review', $state['canvas']->public_id)));
+});
+
+test('members and guest-link guests are not view-only on public projects', function () {
+    $state = seedGuestReviewPrivacyState(Project::VISIBILITY_PUBLIC);
+    addScreenshotAndAttachment($state);
+
+    $this->actingAs($state['owner'])
+        ->get(route('canvases.review', $state['canvas']->public_id))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('isGuest', false)
+            ->missing('canvas.review.guest')
+            ->where('canvas.review.threads', function ($threads) use ($state): bool {
+                $thread = collect($threads)->firstWhere('id', $state['publicThread']->public_id);
+
+                return $thread['hasScreenshot'] === true && count($thread['comments'][0]['attachments']) === 1;
+            }));
+
+    $token = 'public-view-only-guest-token';
+    CanvasShareLink::query()->create([
+        'canvas_id' => $state['canvas']->id,
+        'token_hash' => hash('sha256', $token),
+        'created_by_user_id' => $state['owner']->id,
+    ]);
+    auth()->logout();
+
+    $this->get(route('guest.canvases.show', $token))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('canvas.review.guest.viewOnly', false)
+            ->where('canvas.review.guest.canComment', true)
+            ->where('canvas.review.threads.0.hasScreenshot', true));
+});
+
+test('a signed-in outsider still cannot post to a public project canvas', function () {
+    $state = seedGuestReviewPrivacyState(Project::VISIBILITY_PUBLIC);
+    $threads = CommentThread::query()->count();
+
+    $this->actingAs(createOutsider())
+        ->postJson(route('canvases.review.comment-threads.store', $state['canvas']->public_id), [
+            'body' => 'Should not be stored.',
+            'anchor' => ['x' => 0.5, 'y' => 0.5],
+        ])
+        ->assertForbidden();
+
+    expect(CommentThread::query()->count())->toBe($threads);
 });

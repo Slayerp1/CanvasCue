@@ -1,5 +1,6 @@
 import { ConfirmationDialog } from '@/components/confirmation-dialog';
 import { useRequireGuestName } from '@/components/review/guest-name-gate';
+import { useViewOnly } from '@/components/review/view-only';
 import { Button } from '@/components/ui/button';
 import {
     type ReviewCommentAttachment,
@@ -154,9 +155,12 @@ export function CommentReactions({ comment, guestToken }: { comment: ReviewThrea
     const [reactions, setReactions] = useState<ReviewCommentReaction[]>(comment.reactions ?? []);
     const [pickerOpen, setPickerOpen] = useState(false);
     const requireGuestName = useRequireGuestName();
+    // View-only visitors see the counts but cannot react.
+    const viewOnly = useViewOnly();
     useEffect(() => setReactions(comment.reactions ?? []), [comment.reactions]);
 
     function toggle(emoji: string) {
+        if (viewOnly) return;
         setPickerOpen(false);
         requireGuestName(() => void sendToggle(emoji));
     }
@@ -193,6 +197,7 @@ export function CommentReactions({ comment, guestToken }: { comment: ReviewThrea
                     aria-pressed={reaction.reacted}
                     aria-label={`${reaction.emoji} ${reaction.count}${reaction.reacted ? ', you reacted' : ''}`}
                     onClick={() => void toggle(reaction.emoji)}
+                    disabled={viewOnly}
                     className={`inline-flex h-6 items-center gap-1 rounded-full border px-1.5 text-[12px] ${
                         reaction.reacted
                             ? 'border-[#0F766E] bg-[#ECFDF8] text-[#115E59]'
@@ -203,38 +208,40 @@ export function CommentReactions({ comment, guestToken }: { comment: ReviewThrea
                     <span aria-hidden="true">{reaction.count}</span>
                 </button>
             ))}
-            <div className="relative">
-                <button
-                    type="button"
-                    aria-label="Add reaction"
-                    aria-expanded={pickerOpen}
-                    onClick={() => setPickerOpen((open) => !open)}
-                    className="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-[#8a847e] hover:border-[#e7e5e2] hover:bg-white"
-                >
-                    <SmilePlus className="size-3.5" aria-hidden="true" />
-                </button>
-                {pickerOpen && (
-                    <div
-                        role="menu"
-                        aria-label="Choose a reaction"
-                        className="absolute bottom-7 left-0 z-20 flex gap-0.5 rounded-lg border border-[#e7e5e2] bg-white p-1 shadow-lg"
-                        onKeyDown={(event) => event.key === 'Escape' && setPickerOpen(false)}
+            {!viewOnly && (
+                <div className="relative">
+                    <button
+                        type="button"
+                        aria-label="Add reaction"
+                        aria-expanded={pickerOpen}
+                        onClick={() => setPickerOpen((open) => !open)}
+                        className="inline-flex h-6 items-center rounded-full border border-transparent px-1.5 text-[#8a847e] hover:border-[#e7e5e2] hover:bg-white"
                     >
-                        {REACTION_CHOICES.map((emoji) => (
-                            <button
-                                key={emoji}
-                                type="button"
-                                role="menuitem"
-                                aria-label={`React with ${emoji}`}
-                                onClick={() => void toggle(emoji)}
-                                className="grid size-7 place-items-center rounded text-base hover:bg-[#f1f0ee]"
-                            >
-                                {emoji}
-                            </button>
-                        ))}
-                    </div>
-                )}
-            </div>
+                        <SmilePlus className="size-3.5" aria-hidden="true" />
+                    </button>
+                    {pickerOpen && (
+                        <div
+                            role="menu"
+                            aria-label="Choose a reaction"
+                            className="absolute bottom-7 left-0 z-20 flex gap-0.5 rounded-lg border border-[#e7e5e2] bg-white p-1 shadow-lg"
+                            onKeyDown={(event) => event.key === 'Escape' && setPickerOpen(false)}
+                        >
+                            {REACTION_CHOICES.map((emoji) => (
+                                <button
+                                    key={emoji}
+                                    type="button"
+                                    role="menuitem"
+                                    aria-label={`React with ${emoji}`}
+                                    onClick={() => void toggle(emoji)}
+                                    className="grid size-7 place-items-center rounded text-base hover:bg-[#f1f0ee]"
+                                >
+                                    {emoji}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

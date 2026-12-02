@@ -317,6 +317,8 @@ export interface CanvasReview {
             /** The guest has not given a name yet; ask before their first comment. */
             needsName: boolean;
             canComment: boolean;
+            /** Public-project visitor without a guest link: can read, not take part. */
+            viewOnly?: boolean;
         };
         viewportPresets: ViewportPreset[];
     };

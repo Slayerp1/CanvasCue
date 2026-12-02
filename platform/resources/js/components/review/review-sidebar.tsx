@@ -18,6 +18,7 @@ import {
     type ThreadStatusForm,
     type ThreadTriageForm,
 } from '@/components/review/thread-parts';
+import { useViewOnly } from '@/components/review/view-only';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -854,6 +855,8 @@ function ThreadDetail({
     onOpenScreenshot: () => void;
 }) {
     const requireGuestName = useRequireGuestName();
+    // Public-project visitors without a guest link read comments but cannot reply.
+    const viewOnly = useViewOnly();
     const isTeamThread = thread.visibility === 'team';
     const visibilityForm = useForm<{ visibility: 'public' | 'team' }>({ visibility: isTeamThread ? 'public' : 'team' });
 
@@ -1153,47 +1156,49 @@ function ThreadDetail({
                 </div>
             </div>
 
-            <form className="grid gap-2 border-t border-[#e7e5e2] bg-white p-3" onSubmit={submitReply}>
-                <label htmlFor={`reply-${thread.id}`} className="sr-only">
-                    Reply
-                </label>
-                <textarea
-                    id={`reply-${thread.id}`}
-                    value={replyForm.data.body}
-                    onChange={(event) => replyForm.setData('body', event.target.value)}
-                    onKeyDown={(event) => {
-                        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') event.currentTarget.form?.requestSubmit();
-                    }}
-                    rows={2}
-                    placeholder="Add a reply…"
-                    className="w-full resize-none rounded-md border border-[#e2e0dd] px-2.5 py-2 text-[13px] outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
-                />
-                <MentionSuggestions
-                    suggestions={mentionSuggestions}
-                    onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
-                />
-                {replyForm.errors.body && <p className="text-[12px] text-red-600">{replyForm.errors.body}</p>}
-                {firstAttachmentError(replyForm.errors) && (
-                    <p className="text-[12px] text-red-600" role="alert">
-                        {firstAttachmentError(replyForm.errors)}
-                    </p>
-                )}
-                <div className="flex items-center gap-2">
-                    {!guestToken && !isGuest && !isTeamThread && (
-                        <TeamOnlyToggle value={replyForm.data.visibility} onChange={(next) => replyForm.setData('visibility', next)} showLabel />
-                    )}
-                    <AttachmentPicker files={replyForm.data.attachments} onChange={(files) => replyForm.setData('attachments', files)} />
-                    <Button
-                        type="submit"
-                        size="sm"
-                        className="ml-auto h-8 gap-1.5"
-                        disabled={replyForm.processing || replyForm.data.body.trim() === ''}
-                    >
-                        {replyForm.processing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+            {!viewOnly && (
+                <form className="grid gap-2 border-t border-[#e7e5e2] bg-white p-3" onSubmit={submitReply}>
+                    <label htmlFor={`reply-${thread.id}`} className="sr-only">
                         Reply
-                    </Button>
-                </div>
-            </form>
+                    </label>
+                    <textarea
+                        id={`reply-${thread.id}`}
+                        value={replyForm.data.body}
+                        onChange={(event) => replyForm.setData('body', event.target.value)}
+                        onKeyDown={(event) => {
+                            if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') event.currentTarget.form?.requestSubmit();
+                        }}
+                        rows={2}
+                        placeholder="Add a reply…"
+                        className="w-full resize-none rounded-md border border-[#e2e0dd] px-2.5 py-2 text-[13px] outline-none focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/20"
+                    />
+                    <MentionSuggestions
+                        suggestions={mentionSuggestions}
+                        onSelect={(token) => replyForm.setData('body', appendMention(replyForm.data.body, token))}
+                    />
+                    {replyForm.errors.body && <p className="text-[12px] text-red-600">{replyForm.errors.body}</p>}
+                    {firstAttachmentError(replyForm.errors) && (
+                        <p className="text-[12px] text-red-600" role="alert">
+                            {firstAttachmentError(replyForm.errors)}
+                        </p>
+                    )}
+                    <div className="flex items-center gap-2">
+                        {!guestToken && !isGuest && !isTeamThread && (
+                            <TeamOnlyToggle value={replyForm.data.visibility} onChange={(next) => replyForm.setData('visibility', next)} showLabel />
+                        )}
+                        <AttachmentPicker files={replyForm.data.attachments} onChange={(files) => replyForm.setData('attachments', files)} />
+                        <Button
+                            type="submit"
+                            size="sm"
+                            className="ml-auto h-8 gap-1.5"
+                            disabled={replyForm.processing || replyForm.data.body.trim() === ''}
+                        >
+                            {replyForm.processing ? <LoaderCircle className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                            Reply
+                        </Button>
+                    </div>
+                </form>
+            )}
         </div>
     );
 }

@@ -194,11 +194,22 @@ class CanvasController extends Controller
         ];
 
         if ($isGuest) {
-            $guestName = $request->session()->get('guest_name_'.$canvas->id);
+            // Public-project visitors without a guest link (anonymous, or signed in but not a member) have
+            // no guest identity, and every write and file endpoint is members- or guest-token-only. They get
+            // a view-only page: no comment, reply, reaction or finish controls, and no screenshot or
+            // attachment links that would only fail for them.
             $review['guest'] = [
-                'name' => $guestName,
-                'canComment' => $canvas->guest_commenting_enabled && $canvas->status !== Canvas::STATUS_REVIEW_FINISHED,
+                'name' => null,
+                'needsName' => false,
+                'canComment' => false,
+                'viewOnly' => true,
             ];
+            $review['threads'] = array_map(fn (array $thread): array => [
+                ...$thread,
+                'hasScreenshot' => false,
+                'screenshotVersion' => null,
+                'comments' => array_map(fn (array $comment): array => [...$comment, 'attachments' => []], $thread['comments']),
+            ], $review['threads']);
         }
 
         return Inertia::render('canvases/review', [
