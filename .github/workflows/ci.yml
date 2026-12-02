@@ -110,6 +110,23 @@ jobs:
       - name: Build assets
         run: npm run build
 
+      - name: Browser extension end-to-end (authenticated site)
+        # Needs the built assets and a running app; runs the extension headless in Chromium.
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: canvascue_test
+          DB_USERNAME: root
+          DB_PASSWORD: root
+          APP_URL: http://127.0.0.1:8000
+          CANVASCUE_APP_URL: http://127.0.0.1:8000
+        run: |
+          php artisan migrate --force
+          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/serve.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/up > /dev/null && break; sleep 1; done
+          node ../services/browser-extension/test/e2e/authenticated-site.e2e.mjs || { tail -n 50 "$RUNNER_TEMP/serve.log"; exit 1; }
+
   services:
     # The renderer, MCP server and browser extension have their own tests; run them on every change.
     runs-on: ubuntu-latest

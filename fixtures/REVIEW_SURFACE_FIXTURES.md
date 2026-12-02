@@ -36,8 +36,8 @@ Proxy behaviour is covered by `tests/Feature/Canvases/SeparateOriginProxyTest.ph
 link-local or metadata (169.254.169.254) addresses, including through redirects.
 
 **Logged-in and private sites:** the browser extension, tested end to end against a cookie-login fixture
-site by `services/browser-extension/test/e2e/authenticated-site.e2e.mjs` (21/21, run by hand because it
-needs a visible Chrome with the extension loaded and a running app). Its unit tests run in CI.
+site by `services/browser-extension/test/e2e/authenticated-site.e2e.mjs` (21 checks, headless Chromium
+with the extension loaded, against a running app). CI runs it after the build, along with the unit tests.
 
 ## Acceptance criteria for direct iframe attempts
 
