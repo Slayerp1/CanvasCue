@@ -9,6 +9,18 @@ return [
      * Broken-link scanner: scan automatically when a website canvas is created and when a page gets its
      * first comment (at most once per `auto_cooldown_minutes` per canvas), and email the owner new issues.
      */
+    /*
+     * GET /health readiness check for uptime monitors. Without the token it returns only the overall status;
+     * with `?token=` (or the X-Health-Token header) matching CANVASCUE_HEALTH_TOKEN it lists each check.
+     */
+    'health' => [
+        'token' => env('CANVASCUE_HEALTH_TOKEN'),
+        // A queued job still waiting after this many minutes means the workers are not keeping up.
+        'queue_backlog_minutes' => (int) env('CANVASCUE_HEALTH_QUEUE_BACKLOG_MINUTES', 10),
+        // Jobs failing within this window mark the queue as degraded.
+        'failed_jobs_window_minutes' => (int) env('CANVASCUE_HEALTH_FAILED_JOBS_WINDOW', 60),
+    ],
+
     'link_scanner' => [
         'auto' => filter_var(env('CANVASCUE_LINK_SCAN_AUTO', true), FILTER_VALIDATE_BOOL),
         'auto_cooldown_minutes' => (int) env('CANVASCUE_LINK_SCAN_COOLDOWN', 30),
