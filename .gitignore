@@ -5,3 +5,6 @@
 coverage/
 playwright-report/
 test-results/
+
+# Database and storage backups from scripts/ops/backup.sh (never commit these)
+/backups/
