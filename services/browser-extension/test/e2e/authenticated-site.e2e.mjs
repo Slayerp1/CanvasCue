@@ -1,6 +1,7 @@
-// End-to-end: CanvasCue extension on a cookie-authenticated site, against the local dev server.
-// Run from the repo with the dev server up (APP_ENV=local for the /_testing endpoints):
-//   node services/browser-extension/test/e2e/authenticated-site.e2e.mjs
+// End-to-end: CanvasCue extension on a cookie-authenticated site, against a running CanvasCue app
+// (APP_ENV=local or testing, for the /_testing endpoints). Runs headless; CI runs it after the build.
+//   CANVASCUE_APP_URL=http://127.0.0.1:8000 node services/browser-extension/test/e2e/authenticated-site.e2e.mjs
+// The default address is http://127.0.0.1:8000. Run it from any folder.
 const platformDir = new URL('../../../../platform/', import.meta.url).pathname;
 const extensionDir = new URL('../../', import.meta.url).pathname;
 const { chromium } = await import(platformDir + 'node_modules/playwright/index.mjs');
@@ -10,7 +11,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
-const base = 'http://127.0.0.1:8000';
+const base = process.env.CANVASCUE_APP_URL ?? 'http://127.0.0.1:8000';
 const site = 'http://127.0.0.1:8789';
 const out = os.tmpdir() + '/';
 const results = [];
