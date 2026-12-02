@@ -151,9 +151,88 @@ class WebsiteUrlSafety
         return filter_var($host, FILTER_VALIDATE_IP) !== false;
     }
 
+    /**
+     * Non-public IPv4 ranges (RFC 6890 special-purpose and more). PHP's FILTER_FLAG_NO_PRIV_RANGE and
+     * NO_RES_RANGE alone miss several of these, such as carrier-grade NAT, which holds Alibaba Cloud's
+     * metadata service at 100.100.100.200.
+     */
+    private const BLOCKED_IPV4 = [
+        '0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',
+        '192.0.0.0/24', '192.0.2.0/24', '192.88.99.0/24', '192.168.0.0/16', '198.18.0.0/15',
+        '198.51.100.0/24', '203.0.113.0/24', '224.0.0.0/4', '240.0.0.0/4',
+    ];
+
+    /** Non-public IPv6 ranges; addresses that embed an IPv4 address are checked as that IPv4 address. */
+    private const BLOCKED_IPV6 = [
+        '::/128', '::1/128', '100::/64', '2001::/23', '2001:db8::/32', 'fc00::/7', 'fe80::/10', 'fec0::/10', 'ff00::/8',
+    ];
+
     private function isPublicIp(string $ip): bool
     {
+        $binary = @inet_pton($ip);
+        if ($binary === false) {
+            return false;
+        }
+
+        if (strlen($binary) === 16) {
+            $embedded = $this->embeddedIpv4($binary);
+            if ($embedded !== null) {
+                return $this->isPublicIp($embedded);
+            }
+            $blocked = self::BLOCKED_IPV6;
+        } else {
+            $blocked = self::BLOCKED_IPV4;
+        }
+
+        foreach ($blocked as $cidr) {
+            if ($this->inCidr($binary, $cidr)) {
+                return false;
+            }
+        }
+
+        // Belt and braces: PHP's own private and reserved range check must also pass.
         return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
+    }
+
+    /**
+     * The IPv4 address inside IPv4-mapped (::ffff:a.b.c.d), IPv4-compatible (::a.b.c.d), NAT64
+     * (64:ff9b::/96) and 6to4 (2002::/16) addresses; a dual-stack socket would connect to it.
+     */
+    private function embeddedIpv4(string $binary): ?string
+    {
+        $prefix12 = substr($binary, 0, 12);
+        if ($prefix12 === str_repeat("\0", 10)."\xff\xff"
+            || ($prefix12 === str_repeat("\0", 12) && substr($binary, 12) !== "\0\0\0\0" && substr($binary, 12) !== "\0\0\0\1")
+            || $prefix12 === "\0\x64\xff\x9b".str_repeat("\0", 8)) {
+            return (string) inet_ntop(substr($binary, 12, 4));
+        }
+        if (substr($binary, 0, 2) === "\x20\x02") {
+            return (string) inet_ntop(substr($binary, 2, 4));
+        }
+
+        return null;
+    }
+
+    private function inCidr(string $binary, string $cidr): bool
+    {
+        [$network, $bits] = explode('/', $cidr);
+        $networkBinary = inet_pton($network);
+        if ($networkBinary === false || strlen($networkBinary) !== strlen($binary)) {
+            return false;
+        }
+
+        $bits = (int) $bits;
+        $bytes = intdiv($bits, 8);
+        if (substr($binary, 0, $bytes) !== substr($networkBinary, 0, $bytes)) {
+            return false;
+        }
+        $remainder = $bits % 8;
+        if ($remainder === 0) {
+            return true;
+        }
+        $mask = (0xFF << (8 - $remainder)) & 0xFF;
+
+        return (ord($binary[$bytes]) & $mask) === (ord($networkBinary[$bytes]) & $mask);
     }
 
     /**

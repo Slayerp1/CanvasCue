@@ -436,7 +436,10 @@ class CanvasController extends Controller
             ->header('Content-Type', 'text/html; charset=UTF-8')
             ->header('Cache-Control', 'no-store')
             ->header('X-CanvasCue-Proxied-Url', $result->finalUrl)
-            ->header('Content-Security-Policy', "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self';");
+            // The page is the target site's own HTML on the app origin. The CSP sandbox (same flags as the
+            // review iframe, no allow-same-origin) gives it an opaque origin even when opened directly in a
+            // tab, so its scripts can never act with the viewer's CanvasCue session.
+            ->header('Content-Security-Policy', "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'; sandbox allow-scripts allow-forms allow-popups;");
     }
 
     private function proxyErrorHtml(string $safeMessage): string

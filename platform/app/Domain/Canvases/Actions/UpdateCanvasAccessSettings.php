@@ -22,8 +22,9 @@ class UpdateCanvasAccessSettings
         ?bool $private = null,
     ): void {
         $data = [
-            // Private canvases never have guest access.
-            'guest_access_mode' => $private === true ? Canvas::GUEST_ACCESS_DISABLED : $guestAccessMode,
+            // Private canvases never have guest access, including when a request leaves `private` out on a
+            // canvas that is already private (security review 2026-12-02).
+            'guest_access_mode' => ($private ?? (bool) $canvas->is_private) ? Canvas::GUEST_ACCESS_DISABLED : $guestAccessMode,
             'guest_commenting_enabled' => $guestCommentingEnabled,
             'feedback_deadline_at' => $feedbackDeadlineAt,
         ];

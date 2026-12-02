@@ -8,6 +8,7 @@ use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
 use App\Models\CanvasReviewDecision;
 use App\Models\GuestIdentity;
 use App\Models\User;
+use App\Support\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -44,8 +45,8 @@ class CanvasReviewDecisionNotification extends Notification implements ShouldBro
 
         return (new MailMessage)
             ->subject($approved ? 'Canvas review approved' : 'Changes requested on canvas review')
-            ->greeting('Hello '.$notifiable->name.',')
-            ->line(($this->actor instanceof User ? $this->actor->name : $this->actor->display_name)
+            ->greeting('Hello '.MailText::plain($notifiable->name).',')
+            ->line(MailText::plain($this->actor instanceof User ? $this->actor->name : $this->actor->display_name)
                 .($approved ? ' approved the canvas review.' : ' requested changes on the canvas review.'))
             ->action('Open canvas review', route('canvases.review', $this->decision->canvas->public_id));
     }

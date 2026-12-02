@@ -69,6 +69,7 @@ Route::middleware(['auth'])->group(function () {
 
         Route::get('canvases/{canvas:public_id}/review/proxy', [CanvasController::class, 'proxyPreview'])->name('canvases.review.proxy');
         Route::post('canvases/{canvas:public_id}/review/comment-threads', [CanvasController::class, 'storeCommentThread'])
+            ->middleware('throttle:member-comments')
             ->name('canvases.review.comment-threads.store');
         // Realtime events carry only IDs; clients fetch the changed thread here (authorized per request).
         Route::get('review/comment-threads/{commentThread:public_id}', [CanvasController::class, 'showCommentThread'])
@@ -114,6 +115,7 @@ Route::middleware(['auth'])->group(function () {
             ->middleware('throttle:60,1')
             ->name('canvases.review.read-all');
         Route::post('review/comment-threads/{commentThread:public_id}/comments', [CanvasController::class, 'storeCommentReply'])
+            ->middleware('throttle:member-comments')
             ->name('review.comment-threads.comments.store');
         Route::patch('review/comments/{comment:public_id}', [CanvasController::class, 'updateComment'])
             ->name('review.comments.update');
@@ -130,10 +132,10 @@ Route::middleware(['auth'])->group(function () {
             ->name('canvases.review.fixture-iframe.refresh');
         Route::post('canvases/{canvas:public_id}/review/public-iframe', [CanvasController::class, 'refreshPublicIframeCompatibility'])
             ->name('canvases.review.public-iframe.refresh');
-        Route::get('workspaces/{workspace:public_id}/search', WorkspaceSearchController::class)->name('workspaces.search');
+        Route::get('workspaces/{workspace:public_id}/search', WorkspaceSearchController::class)->middleware('throttle:search')->name('workspaces.search');
 
         // Workspace Invitations
-        Route::post('workspaces/{workspace:public_id}/invitations', [WorkspaceInvitationController::class, 'store'])->name('workspaces.invitations.store');
+        Route::post('workspaces/{workspace:public_id}/invitations', [WorkspaceInvitationController::class, 'store'])->middleware('throttle:invitations')->name('workspaces.invitations.store');
         Route::delete('workspaces/{workspace:public_id}/invitations/{invitation:public_id}', [WorkspaceInvitationController::class, 'destroy'])->name('workspaces.invitations.destroy');
         Route::post('workspaces/{workspace:public_id}/invitations/{invitation:public_id}/resend', [WorkspaceInvitationController::class, 'resend'])->name('workspaces.invitations.resend');
 
@@ -186,12 +188,12 @@ Route::middleware(['auth'])->group(function () {
 
         // Canvas Sharing & Approvals
         Route::post('canvases/{canvas:public_id}/settings', [CanvasShareController::class, 'updateSettings'])->name('canvases.settings.update');
-        Route::post('canvases/{canvas:public_id}/share-links', [CanvasShareController::class, 'generateLink'])->name('canvases.share-links.generate');
+        Route::post('canvases/{canvas:public_id}/share-links', [CanvasShareController::class, 'generateLink'])->middleware('throttle:share-links')->name('canvases.share-links.generate');
         Route::post('canvases/{canvas:public_id}/share-links/current', [CanvasShareController::class, 'currentLink'])
             ->middleware('throttle:30,1')
             ->name('canvases.share-links.current');
         Route::delete('share-links/{link:public_id}', [CanvasShareController::class, 'revokeLink'])->name('canvases.share-links.revoke');
-        Route::post('canvases/{canvas:public_id}/invitations', [CanvasShareController::class, 'inviteGuest'])->name('canvases.invitations.store');
+        Route::post('canvases/{canvas:public_id}/invitations', [CanvasShareController::class, 'inviteGuest'])->middleware('throttle:invitations')->name('canvases.invitations.store');
         Route::delete('invitations/{invitation:public_id}', [CanvasShareController::class, 'revokeInvitation'])->name('canvases.invitations.revoke');
 
         // Canvas Reminders
@@ -261,8 +263,8 @@ Route::middleware(['web'])->group(function () {
     Route::post('unsubscribe/c/{canvas:public_id}/{recipient}', [CanvasUnsubscribeController::class, 'store'])
         ->middleware(['signed', 'throttle:30,1'])
         ->name('canvases.unsubscribe.store');
-    Route::post('guest/c/{token}/unlock', [GuestAccessController::class, 'unlock'])->name('guest.canvases.unlock');
-    Route::post('guest/c/{token}/identify', [GuestAccessController::class, 'identify'])->name('guest.canvases.identify');
+    Route::post('guest/c/{token}/unlock', [GuestAccessController::class, 'unlock'])->middleware('throttle:guest-unlock')->name('guest.canvases.unlock');
+    Route::post('guest/c/{token}/identify', [GuestAccessController::class, 'identify'])->middleware('throttle:guest-identify')->name('guest.canvases.identify');
     Route::post('guest/c/{token}/threads', [GuestAccessController::class, 'storeThread'])
         ->middleware('throttle:10,1')
         ->name('guest.canvases.comment-threads.store');

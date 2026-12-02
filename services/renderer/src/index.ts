@@ -3,24 +3,44 @@ import { getNextJob, markJobSuccess, markJobFailed, uploadAsset, RenderJob } fro
 import { chromium, Browser, BrowserContext, Page } from 'playwright';
 import { commentScreenshotFrame } from './clip';
 import { desktopUserAgent, looksBlank } from './capture';
+import { EgressProxy, startEgressProxy } from './egress';
 
 let browser: Browser | null = null;
+let egress: EgressProxy | null = null;
 
 async function getBrowser(): Promise<Browser> {
   if (!browser) {
+    // Every connection the browser makes goes through the egress proxy, which refuses private,
+    // loopback, link-local and metadata addresses (also after redirects) and pins DNS.
+    egress ??= await startEgressProxy({ onBlocked: (host) => console.warn(`Blocked a request to a non-public address (${host})`) });
     browser = await chromium.launch({
       headless: true,
-      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', ...egress.args],
     });
   }
   return browser;
+}
+
+/** Removes query strings from URLs inside a message (browser errors include the failing URL). */
+function withoutQueries(message: string): string {
+  return String(message).replace(/(https?:\/\/[^\s?#'"]+)[?#][^\s'"]*/g, '$1');
+}
+
+/** Host and path only: query strings can carry tokens or other sensitive parameters. */
+function forLog(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return `${parsed.host}${parsed.pathname}`;
+  } catch {
+    return '(invalid url)';
+  }
 }
 
 /** Thrown for pages that load but never show anything; retrying would not help. */
 class BlankPageError extends Error {}
 
 async function processJob(job: RenderJob) {
-  console.log(`[Job ${job.job_id}] Processing ${job.type} for ${job.url}`);
+  console.log(`[Job ${job.job_id}] Processing ${job.type} for ${forLog(job.url)}`);
   const startTime = Date.now();
   let context: BrowserContext | null = null;
 
@@ -40,7 +60,7 @@ async function processJob(job: RenderJob) {
     });
     const page = await context.newPage();
 
-    console.log(`[Job ${job.job_id}] Navigating to ${job.url}...`);
+    console.log(`[Job ${job.job_id}] Navigating to ${forLog(job.url)}...`);
     const response = await page.goto(job.url, {
       waitUntil: 'domcontentloaded',
       timeout: 30000,
@@ -78,10 +98,10 @@ async function processJob(job: RenderJob) {
 
     console.log(`[Job ${job.job_id}] ✅ Success`);
   } catch (error: any) {
-    console.error(`[Job ${job.job_id}] ❌ Failed:`, error.message);
+    console.error(`[Job ${job.job_id}] ❌ Failed:`, withoutQueries(error.message));
     await markJobFailed(job.job_id, {
       error_code: error instanceof BlankPageError ? 'BLANK_PAGE' : 'RENDER_ERROR',
-      safe_message: error.message || 'An error occurred during rendering',
+      safe_message: withoutQueries(error.message || 'An error occurred during rendering'),
       retryable: !(error instanceof BlankPageError),
     });
   } finally {

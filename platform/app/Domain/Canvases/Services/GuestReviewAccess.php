@@ -37,7 +37,8 @@ class GuestReviewAccess
 
         if ($link) {
             $canvas = Canvas::query()->find($link->canvas_id);
-            if ($canvas?->guest_access_mode === Canvas::GUEST_ACCESS_LINK) {
+            // A private ("Only me") canvas is never open to guests, whatever its stored guest mode.
+            if ($canvas !== null && ! $canvas->is_private && $canvas->guest_access_mode === Canvas::GUEST_ACCESS_LINK) {
                 return $canvas;
             }
         }
@@ -52,7 +53,7 @@ class GuestReviewAccess
 
         if ($invitation) {
             $canvas = Canvas::query()->find($invitation->canvas_id);
-            if (in_array($canvas?->guest_access_mode, [Canvas::GUEST_ACCESS_INVITED, Canvas::GUEST_ACCESS_LINK], true)) {
+            if ($canvas !== null && ! $canvas->is_private && in_array($canvas->guest_access_mode, [Canvas::GUEST_ACCESS_INVITED, Canvas::GUEST_ACCESS_LINK], true)) {
                 return $canvas;
             }
         }

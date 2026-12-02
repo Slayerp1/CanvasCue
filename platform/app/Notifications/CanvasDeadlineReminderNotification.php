@@ -6,6 +6,7 @@ use App\Domain\Notifications\Enums\EmailDeliveryMode;
 use App\Domain\Notifications\Services\ResolveEmailDeliveryPreference;
 use App\Models\CanvasReminder;
 use App\Models\User;
+use App\Support\MailText;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -50,7 +51,7 @@ class CanvasDeadlineReminderNotification extends Notification
     {
         return (new MailMessage)
             ->subject('Canvas feedback deadline reminder')
-            ->greeting('Hello '.$notifiable->name.',')
+            ->greeting('Hello '.MailText::plain($notifiable->name).',')
             ->line('A canvas feedback deadline is approaching.')
             ->action('Open canvas review', route('canvases.review', $this->reminder->canvas->public_id));
     }

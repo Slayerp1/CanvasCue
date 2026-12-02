@@ -44,6 +44,25 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('link-scan', fn (Request $request) => Limit::perHour(20)->by('link-scan:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('extension-create-canvas', fn (Request $request) => Limit::perMinute(10)->by('ext-canvas:'.$request->user()?->getAuthIdentifier()));
 
+        // Security review 2026-12-02: guessable or abusable endpoints. Guests are keyed by link token and IP.
+        $guestKey = fn (Request $request): string => hash('sha256', (string) $request->route('token')).'|'.$request->ip();
+        RateLimiter::for('guest-unlock', fn (Request $request) => [
+            Limit::perMinute(5)->by('guest-unlock:'.$guestKey($request)),
+            // Per link across all IPs, so spreading guesses over many addresses does not help.
+            Limit::perHour(50)->by('guest-unlock-link:'.hash('sha256', (string) $request->route('token'))),
+        ]);
+        RateLimiter::for('guest-identify', fn (Request $request) => Limit::perMinute(10)->by('guest-identify:'.$guestKey($request)));
+        RateLimiter::for('register', fn (Request $request) => Limit::perMinute(5)->by('register:'.$request->ip()));
+        RateLimiter::for('confirm-password', fn (Request $request) => Limit::perMinute(5)->by('confirm-password:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+        // These send email: limits stop invitation spam and mail-bombing.
+        RateLimiter::for('invitations', fn (Request $request) => [
+            Limit::perMinute(20)->by('invitations:'.$request->user()?->getAuthIdentifier()),
+            Limit::perDay(300)->by('invitations-day:'.$request->user()?->getAuthIdentifier()),
+        ]);
+        RateLimiter::for('share-links', fn (Request $request) => Limit::perMinute(30)->by('share-links:'.$request->user()?->getAuthIdentifier()));
+        RateLimiter::for('member-comments', fn (Request $request) => Limit::perMinute(60)->by('member-comments:'.$request->user()?->getAuthIdentifier()));
+        RateLimiter::for('search', fn (Request $request) => Limit::perMinute(60)->by('search:'.$request->user()?->getAuthIdentifier()));
+
         if ($this->app->environment('local') && env('CANVASCUE_RUN_REALTIME_E2E') === '1') {
             Vite::useHotFile(storage_path('framework/realtime-e2e.hot'));
         }

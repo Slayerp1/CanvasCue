@@ -20,7 +20,7 @@ php artisan canvascue:prune-storage --grace-hours=48
 
 ## What is never removed
 
-- Any file referenced by a canvas, version, canvas image, comment-thread screenshot or comment attachment. That includes **deleted canvases**: their files stay until a retention policy is chosen. Purging them is a separate decision.
+- Any file referenced by a canvas, version, canvas image, comment-thread screenshot or comment attachment. Deleted canvases keep their files while they are restorable; `canvascue:purge-deleted` (nightly at 03:00) permanently removes workspaces, projects and canvases deleted more than 30 days ago (`CANVASCUE_DELETED_RETENTION_DAYS`) and erases the text and attachments of comments deleted that long ago, after which this prune removes their files.
 - Anything newer than the grace period, at least 1 hour. This protects uploads in progress.
 - A file whose path another asset record still uses. Website thumbnails reuse one path for every refresh.
 - Anything outside the folders CanvasCue writes to:

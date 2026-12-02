@@ -21,6 +21,35 @@ return [
         'failed_jobs_window_minutes' => (int) env('CANVASCUE_HEALTH_FAILED_JOBS_WINDOW', 60),
     ],
 
+    /*
+     * Operations alerts: the owner who is emailed when production health changes or a backup fails.
+     * Unset, no alert email is sent.
+     */
+    'ops' => [
+        'alert_email' => env('OPS_ALERT_EMAIL'),
+    ],
+
+    /*
+     * Backups (scripts/ops/backup.sh, docs/BACKUP_AND_RESTORE.md). Off by default so development machines
+     * do not back up on a schedule. `path` must be outside storage/app, which the backup itself archives.
+     * `disk` names a filesystem disk (for example an encrypted S3 bucket) that receives an off-site copy.
+     */
+    /*
+     * Deleted workspaces, projects and canvases stay restorable for this many days, then
+     * canvascue:purge-deleted removes them permanently (their files follow in canvascue:prune-storage).
+     * Deleted comments keep their row for numbering but lose their text and attachments.
+     */
+    'retention' => [
+        'deleted_days' => (int) env('CANVASCUE_DELETED_RETENTION_DAYS', 30),
+    ],
+
+    'backups' => [
+        'enabled' => filter_var(env('CANVASCUE_BACKUPS_ENABLED', false), FILTER_VALIDATE_BOOL),
+        'path' => env('CANVASCUE_BACKUPS_PATH', dirname(base_path()).'/backups'),
+        'retention_days' => (int) env('CANVASCUE_BACKUPS_RETENTION_DAYS', 30),
+        'disk' => env('CANVASCUE_BACKUPS_DISK'),
+    ],
+
     'link_scanner' => [
         'auto' => filter_var(env('CANVASCUE_LINK_SCAN_AUTO', true), FILTER_VALIDATE_BOOL),
         'auto_cooldown_minutes' => (int) env('CANVASCUE_LINK_SCAN_COOLDOWN', 30),

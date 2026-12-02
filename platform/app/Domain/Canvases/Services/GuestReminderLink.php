@@ -24,6 +24,18 @@ class GuestReminderLink
         }
 
         $email = Str::lower(trim($email));
+
+        // Someone whose latest invitation was revoked must not get a working link back through a
+        // reminder or the nudge button (security review 2026-12-02).
+        $latest = CanvasInvitation::query()
+            ->where('canvas_id', $canvas->id)
+            ->whereRaw('lower(email) = ?', [$email])
+            ->latest('id')
+            ->first();
+        if ($latest?->revoked_at !== null) {
+            return null;
+        }
+
         $invitation = CanvasInvitation::query()
             ->where('canvas_id', $canvas->id)
             ->whereRaw('lower(email) = ?', [$email])

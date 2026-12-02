@@ -86,3 +86,35 @@ test('fixture validator rejects non fixture loopback and public urls', function 
     ['http://example.com:8787/static-frame-allowed', 'local_fixture_required'],
     ['http://127.0.0.1:8787@evil.example', 'credentials_not_allowed'],
 ]);
+
+test('it blocks internal addresses hidden in IPv6 forms and ranges PHP filters miss', function (string $ip) {
+    safetyWithIps(['sneaky.example' => [$ip]])->validate('https://sneaky.example/');
+})->throws(UnsafeWebsiteUrlException::class, 'blocked_ip_range')->with([
+    'ipv4-mapped loopback' => ['::ffff:127.0.0.1'],
+    'ipv4-mapped loopback, hex' => ['::ffff:7f00:1'],
+    'ipv4-mapped cloud metadata' => ['::ffff:169.254.169.254'],
+    'ipv4-compatible loopback' => ['::127.0.0.1'],
+    'nat64 cloud metadata' => ['64:ff9b::a9fe:a9fe'],
+    '6to4 loopback' => ['2002:7f00:1::'],
+    'alibaba metadata (cgnat)' => ['100.100.100.200'],
+    'carrier-grade nat' => ['100.64.0.1'],
+    'benchmarking' => ['198.18.0.1'],
+    'ietf protocol assignments' => ['192.0.0.1'],
+    'multicast v4' => ['224.0.0.1'],
+    'multicast v6' => ['ff02::1'],
+    'unique local v6' => ['fd00::1'],
+    'documentation v6' => ['2001:db8::1'],
+]);
+
+test('literal internal IPv6 hosts are blocked too', function () {
+    safetyWithIps([])->validate('http://[::ffff:169.254.169.254]/');
+})->throws(UnsafeWebsiteUrlException::class, 'blocked_ip_range');
+
+test('public addresses, including public IPv4 written as IPv6, are still allowed', function (string $ip) {
+    expect(safetyWithIps(['fine.example' => [$ip]])->validate('https://fine.example/')->normalized)->toBe('https://fine.example/');
+})->with([
+    ['8.8.8.8'],
+    ['2606:4700:4700::1111'],
+    ['::ffff:8.8.8.8'],
+    ['2002:808:808::1'],
+]);

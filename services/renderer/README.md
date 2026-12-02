@@ -37,6 +37,14 @@ Every render request must enforce:
 
 The renderer must eventually run as a separate OS user or container with restricted network egress.
 
+Within the process, `src/egress.ts` already enforces this for the browser: Chromium is launched with a
+local egress proxy as its only route out (loopback included). Every connection (the page, each redirect
+hop, frames, images, scripts, HTTPS tunnels) is refused when its host resolves to a private, loopback,
+link-local, metadata, carrier-grade NAT, reserved or otherwise non-public address (IPv4-mapped and NAT64
+forms included), and allowed connections go to the exact address that was checked, so DNS rebinding cannot
+swap it. Logs and reported errors drop URL query strings. Network-level isolation is still recommended as a
+second layer.
+
 ## Laravel Render Job Contract
 
 Laravel stores render requests in `render_jobs`. The worker must not read this table directly in production unless a future ADR explicitly approves restricted database access. The table is the application-side contract and audit trail.

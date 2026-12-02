@@ -58,9 +58,19 @@ count mismatch; rerun when the app is quiet.
 Run the drill on staging after every backup-related change and at least monthly in production, and add
 a row here each time.
 
+## Schedule and retention (decided 2026-12-02)
+
+- `php artisan canvascue:backup` runs `backup.sh`, copies the backup to the off-site disk when
+  `CANVASCUE_BACKUPS_DISK` names one (an encrypted object-storage bucket in another region), and deletes
+  backups older than `CANVASCUE_BACKUPS_RETENTION_DAYS` (30) locally and off-site.
+- It runs nightly at 02:30 and before every deploy (the deploy stops if it fails). Both do nothing unless
+  `CANVASCUE_BACKUPS_ENABLED=true`, so development machines are not backed up on a schedule.
+- `CANVASCUE_BACKUPS_PATH` must be outside `platform/storage/app` (that folder is part of the backup);
+  the default is `backups/` at the repository root.
+- A failed backup emails `OPS_ALERT_EMAIL`. Run the restore drill monthly on staging and log it above.
+
 ## Still to decide (owner needed)
 
-- Schedule and retention: how often backups run (for example nightly plus before each deploy), how
-  long they are kept, and where (encrypted object storage in another region).
-- Recovery targets: the acceptable data loss (RPO) and downtime (RTO), which set the schedule above.
-- Who is paged when a scheduled backup or drill fails.
+- The off-site bucket itself (provider, region, encryption key) once production hosting is chosen.
+- Recovery targets (RPO/RTO). Nightly backups mean up to a day of data can be lost; tighten the
+  schedule if that is too much.

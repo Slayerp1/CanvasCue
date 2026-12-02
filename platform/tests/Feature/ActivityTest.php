@@ -21,8 +21,17 @@ test('activity page lists latest current workspace activity', function () {
         'role' => WorkspaceMember::ROLE_OWNER,
         'joined_at' => now(),
     ]);
+    // The thread's canvas is in the same workspace, as in real data: the feed only shows activity about
+    // canvases the viewer can see.
+    $canvas = Canvas::factory()->create([
+        'workspace_id' => $workspace->id,
+        'project_id' => null,
+        'created_by_user_id' => $user->id,
+    ]);
     $thread = CommentThread::factory()->create([
         'workspace_id' => $workspace->id,
+        'canvas_id' => $canvas->id,
+        'project_id' => null,
         'created_by_user_id' => $user->id,
     ]);
 

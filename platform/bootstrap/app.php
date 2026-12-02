@@ -3,11 +3,14 @@
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureActiveWorkspace;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RestrictTestingRoutes;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Support\Facades\Route;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -23,9 +26,13 @@ return Application::configure(basePath: dirname(__DIR__))
         },
     )
     ->withMiddleware(function (Middleware $middleware) {
+        $middleware->web(prepend: [
+            RestrictTestingRoutes::class,
+        ]);
         $middleware->web(append: [
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
+            SecurityHeaders::class,
         ]);
         $middleware->validateCsrfTokens(except: [
             '_testing/*',
@@ -37,5 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Reports to Sentry only when SENTRY_LARAVEL_DSN is set; does nothing otherwise.
+        Integration::handles($exceptions);
         //
     })->create();
