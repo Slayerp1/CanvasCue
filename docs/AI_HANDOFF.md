@@ -2,9 +2,19 @@
 
 **Last updated:** 2026-12-02 Asia/Kolkata
 **Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
-**Branch:** `main` at `80580ef`. PRs chetan3460/CanvasCue#1 (commenting, view-only), #2 (dependency security) and #3 (homepage, auth pages, comment sidebar) are all merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
+**Branch:** `main`. Open: `feat/review-polish-and-hardening` (polish, lint, CI, health, backups, compatibility matrix; see the 2026-12-02 entry). Untracked local leftovers: `.claude/launch.json`, `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
+
+**2026-12-02: Review polish, lint, CI and production-readiness groundwork** (branch `feat/review-polish-and-hardening`).
+- Guests on a share link no longer see comment, reply or reaction controls while guest commenting is paused, past its deadline or the review is closed; the notice says why and Finish review stays (`GuestReviewAccess::guestCommentBlockReason`, payload `commentBlockReason`).
+- Phase 7 polish from a 375/768px scan of 12 pages: project-page cards always showed 0 comments (fixed); the Integrations webhook card was cut off at tablet width (fixed, plus contrast); leftover development text on the canvas details page replaced; the search palette said "No results found." when search failed (now an error, cancels stale requests, asks for 2+ characters).
+- ESLint 106 errors / 6 warnings to 0 / 0, about 430 lines of dead code removed (including an unused reminders fetch on the project page), `any` replaced by real types; CI now runs `npm run lint:check` and a `services` job (renderer build + tests, MCP, extension).
+- Phase 9: `GET /health` readiness check (database, cache, storage, queue backlog/failures; details only with `CANVASCUE_HEALTH_TOKEN`); backup/restore/restore-drill scripts in `scripts/ops/` with `docs/BACKUP_AND_RESTORE.md` (drill passed locally: 43 tables, 6,276 rows, 94 files).
+- Phase 8: `fixtures/REVIEW_SURFACE_FIXTURES.md` is now a compatibility matrix, asserted server side and in a real browser (`FixtureCompatibilityMatrixTest`, `fixture-compatibility-matrix.spec.ts`, in CI).
+- New tests: guest comment rule payload (5 states), e2e paused-commenting guest, team-only switching, card counts, search palette, responsive layout (no sideways scroll, nothing cut off, no console errors), health (7), matrix (8 + 8). `laravel-review` and `pastel-parity` honour `CANVASCUE_APP_URL`.
+- Measured, not changed: comment pins trail the page by one frame (~16.6 ms at 60 fps) during smooth scrolling, the same design as Pastel; drawing pins inside customer pages was judged not worth the risk.
+- Checks: Pest 644; Pint, Prettier, ESLint, tsc, build; Playwright fixtures 11, bridge/workspace 6, accessibility 7, realtime suites 14, laravel-review + pastel-parity 32 (3 skipped).
 
 **2026-12-02: Homepage, auth pages and comment-sidebar work committed.** The work described in the 2026-12-01 homepage entries and the 2026-11-23 single-comment sidebar entry below (plus the triage label colours, popover wrapper, compare-page preview icon and their tests) was uncommitted until now; it is on `feat/homepage-and-comment-sidebar`. Fixed while committing: the login footer text (`layouts/auth/auth-simple-layout.tsx`) failed WCAG AA contrast (3.54:1 on `#fafaf9`); it is now `#6b6661` (5.44:1). Checks on the branch: Pest 624; Pint, Prettier, tsc, ESLint on the changed files; npm audit 0; Playwright accessibility 7/7, fixtures 9/9, realtime + live-pin + view-only 9/9 (`--workers=1`), `laravel-review` + `pastel-parity` 32 passed / 3 skipped. A burst of macOS background CPU load once made the two live-delivery tests miss their 1 s budget; they passed on rerun, as did the same tests on `chore/dependency-security`. Left out on purpose: `.claude/launch.json` (local preview settings) and the stray `platform/Oops.rej` / `platform/add_reminders_logic.patch`.
 
@@ -1054,12 +1064,10 @@ State of the plans:
 - The four items that were "next" on the `docs/PASTEL_GAP_ANALYSIS.md` list are built: outgoing webhooks (`app/Domain/Webhooks`, Settings → Integrations, "Send to webhook"), per-thread activity history (`review.comment-threads/{id}/activity`), "Only me" canvases (`is_private`), and the broken-link scanner (`app/Domain/LinkScanner`, `canvases.link-scan.*`). Check that document for anything still open before choosing new Pastel work.
 
 Recommended next, in order:
-1. ~~Get PR chetan3460/CanvasCue#1 reviewed and merged~~ Merged 2026-12-02 (`2edf4bf`, merge commit; CI passed). The user's own uncommitted work (homepage, sidebar rebuild, triage label colours) was not part of it and is still uncommitted on the feature branch.
-2. ~~Public-project viewers without a guest token see a comment composer that is rejected~~ Done 2026-12-02: they get a view-only page (user's choice over a public guest-identity path).
-3. ~~A dedicated dependency-security issue for the npm audit findings~~ Done 2026-12-02 on branch `chore/dependency-security` (see Outcome).
-4. Playwright coverage for changing a thread's visibility (team-only) in the browser.
-5. Optional commenting follow-up: draw pins inside the reviewed frame so they never trail the page by a frame (see `docs/research/PASTEL_COMMENTING_PERFORMANCE_ANALYSIS.md`).
-6. ESLint reports 106 errors and 6 warnings in older files (mostly `no-explicit-any` in `projects/show.tsx`, `share-modal.tsx`, `project-settings-dialog.tsx`, `settings/workspace.tsx`, `dashboard.tsx`); none in the commenting code. Lint is not in the AGENTS.md required checks.
+1. Review and merge the `feat/review-polish-and-hardening` PR.
+2. Phase 9 items that need the user or real infrastructure (not started): a production deployment and rollback runbook (needs the production host from ADR-006), error tracking (needs a service such as Sentry and its DSN), alert routing and an on-call owner, a backup schedule with RPO/RTO and off-site storage, privacy policy / terms / subprocessor list / abuse workflow (legal), an incident response plan, a security review or penetration test, load tests against a production-like environment, support/admin tools, and purging soft-deleted workspaces, projects and canvases (needs a retention period; deleted canvases keep their files today).
+3. Phase 8 remainders: compatibility telemetry (which canvases end up direct, proxied or blocked; privacy-safe events only), a shared anchor/bridge package for the app and the extension (the extension keeps its own copy in `services/browser-extension/src/lib/anchor.js`), and running the extension's authenticated-site e2e in CI (needs a headed Chrome with the extension).
+4. Many light greys (`#8a847e`, `#a8a29e`) remain in the UI; the accessibility suite passes on its journeys, but small text in those colours fails WCAG AA contrast and should be reviewed page by page.
 
 Waiting on the user: Google sign-in is built and needs the user's Google OAuth credentials. Native Jira/Asana/ClickUp/Monday/Trello exports were skipped by decision; revisit only if a team asks for one.
 
