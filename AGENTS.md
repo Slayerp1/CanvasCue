@@ -32,11 +32,11 @@ When instructions conflict, use this order:
 
 The preferred local checkout for this repository is:
 
-`/Users/chetandhargalkar/Desktop/github/CanvasCue`
+`<repo-root>`
 
 Treat the current repository root as the authorized workspace when this repo is cloned elsewhere.
 
-Do not modify the unrelated WordPress project at `/Applications/XAMPP/xamppfiles/htdocs/cyientdlm`.
+Keep all changes scoped strictly within this repository.
 
 Preserve unrelated user changes. Inspect `git status` before editing. Never discard or overwrite changes merely to obtain a clean worktree.
 

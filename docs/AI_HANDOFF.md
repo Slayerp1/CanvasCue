@@ -1,7 +1,7 @@
 # CanvasCue AI Handoff
 
 **Last updated:** 2026-12-02 Asia/Kolkata
-**Repository:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
+**Repository:** `<repo-root>`
 **Branch:** `main` at `7eee4f5`. PRs chetan3460/CanvasCue#1–#7 are merged; no open PRs. Untracked local leftovers: `.claude/launch.json` (local preview settings), `platform/Oops.rej`, `platform/add_reminders_logic.patch`.
 
 ## Outcome
@@ -47,7 +47,7 @@
 
 **2026-12-01: Homepage layout pass.** `welcome.tsx` now uses one layout system: `Container` (max 1200px, 20/32/48px side padding), two content widths (full container, or `Narrow` at 1000px), `Section` spacing of 80/96/112px, and a shared `SectionHeading` with a 48/64px gap to content. Before this, sections used five widths and mixed padding. Header and footer align with every section; the header no longer wraps at tablet width (nav shows from 1024px). Each "Why" card has its own icon. Checked at 1440, 768 and 375px: edges line up, no sideways scroll, no console errors.
 
-**2026-12-01: Local dev runs on port 8001.** Port 8000 is used by another local project (screenroot-erp), so the local, git-ignored env files were moved to 8001: `platform/.env` has `SERVER_PORT=8001`, `CANVASCUE_PROXY_PORT=8001` and frame ancestors on 8001; `services/renderer/.env` points `LARAVEL_API_URL` at `127.0.0.1:8001`; `.claude/launch.json` uses 8001. Open the app at http://localhost:8001. Vite falls back to 5174 when 5173 is taken.
+**2026-12-01: Local dev runs on port 8001.** Port 8000 is used by another local service, so the local, git-ignored env files were moved to 8001: `platform/.env` has `SERVER_PORT=8001`, `CANVASCUE_PROXY_PORT=8001` and frame ancestors on 8001; `services/renderer/.env` points `LARAVEL_API_URL` at `127.0.0.1:8001`; `.claude/launch.json` uses 8001. Open the app at http://localhost:8001. Vite falls back to 5174 when 5173 is taken.
 
 **2026-11-23: Single-comment sidebar view rebuilt to match Pastel.**
 - Layout: grey panel, white rounded card, Back + "N of M" with left/right chevrons; number badge overlapping the author's initials avatar; time ("4:06 PM" today, "Oct 28" otherwise); replies shown inside the card with their own ⋯ (Edit / Delete).
@@ -104,7 +104,7 @@
 - **Review page:** `#/path` opens the site on that page (validated: same origin, no `//`, no backslashes or control characters), and the hash follows the page shown via `history.replaceState`. Editing the hash by hand navigates the frame.
 - **Tests:** `GuestShareLinkTest` (9). Full server suite 605 passed. Pint, Prettier, tsc and the build all pass. The migration rolls back and re-applies on scratch SQLite.
 - **Browser-checked:**
-  - Owner: `#/…hyderabad/` opened that page; clicking Home updated the address to `#/cyientdlm/`; Copy link gave `/l/XHU1sqcq20#/cyientdlm/`; opening the short link signed in redirected to the team review on the same page.
+  - Owner: `#/…hyderabad/` opened that page; clicking Home updated the address to `#/example-site/`; Copy link gave `/l/XHU1sqcq20#/example-site/`; opening the short link signed in redirected to the team review on the same page.
   - Logged-out client: same link → guest view at `/l/…` on the Hyderabad page, no Share button, name prompt. The page was kept through naming, commenting and reloading.
 - **Fixed during that check:**
   - Inertia drops the `#` after form submits and fires `finish`, not `navigate`, so the hash is restored on `router.on('finish')`.
@@ -148,7 +148,7 @@
   - `Canvas::latestThumbnailJob()` uses `ofMany` with the type filter inside the subquery, so comment-screenshot jobs can't hide it.
   - `previewFailed()` feeds a `previewFailed` flag into the dashboard, project page and project API payloads. Cards say "Preview unavailable" instead of "Preview on its way", and the dashboard stops polling for them.
 - **Fixed:** the project page and the project-canvases API loaded canvases with a reduced column list (same bug as the dashboard had), so they now load full rows.
-- **Local data:** fresh captures for staging.screenroot.com (it was a blank white image), medium.com (blocked before) and one salakhov-design.ru canvas that never had a preview. All succeeded.
+- **Local data:** fresh captures for staging.example.com (it was a blank white image), medium.com (blocked before) and one salakhov-design.ru canvas that never had a preview. All succeeded.
 - **Tests:** `PreviewStatusTest` (3), renderer vitest 14. Full server suite 596 passed.
 
 **2026-11-20: Storage clean-up job.**
@@ -343,7 +343,7 @@
   - A comment with an element anchor and a successful live screenshot.
   - Broken-link scan: 45 links, 0 broken, which an independent curl check confirmed.
   - iPhone X responsive preview.
-- **Not reachable:** cyientdlm.com timed out from this machine (curl and browser).
+- **Not reachable:** example.com timed out from this machine (curl and browser).
 
 **2026-11-19: Google sign-in** (`docs/GOOGLE_SIGN_IN.md`).
 - **Flow:** own OAuth 2.0 + PKCE in `Domain/Auth/GoogleOAuth` and `Auth/GoogleAuthController` (routes `auth.google`, `auth.google.callback`). No new package.
@@ -1068,7 +1068,7 @@ Tests:
 The fixture server serves `/live-bridge-target` (real bridge) and `/live-bridge-shell`.
 
 Running the browser suites here (all passed 2026-12-02, see Tests run and results):
-- `laravel-review.spec.ts` and `pastel-parity.spec.ts` hard-code `http://127.0.0.1:8000`, which normally belongs to another local project (screenroot-erp). Run them only while 8000 is free, with CanvasCue started there temporarily (`php artisan serve --port=8000`), and stop it afterwards. They write fixtures into the dev MySQL database.
+- `laravel-review.spec.ts` and `pastel-parity.spec.ts` hard-code `http://127.0.0.1:8000`, which normally belongs to another local service. Run them only while 8000 is free, with CanvasCue started there temporarily (`php artisan serve --port=8000`), and stop it afterwards. They write fixtures into the dev MySQL database.
 - `npm run test:e2e:realtime` needs port 8080 free (stop the dev Reverb first). Run the realtime and live-pin specs with `--workers=1`: parallel workers share one `php artisan serve` process and miss the 1 s delivery budget. The realtime build replaces `public/build`, so run `npm run build` afterwards for the dev app.
 
 State of the plans:

@@ -11,7 +11,7 @@
 **Reference product:** Pastel (`usepastel.com`)
 
 **Open-source reference:** MarkLayer (`thevrus/MarkLayer`)
-**Preferred local checkout:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`
+**Preferred local checkout:** `<repo-root>`
 
 ---
 
@@ -27,7 +27,7 @@ The product working name is **CanvasCue**. Treat it as provisional until naming 
 
 ## 2. Critical Workspace Rule
 
-This standalone CanvasCue repository is the only workspace authorized for implementation. Do not read from, copy into, or modify the unrelated WordPress project at `/Applications/XAMPP/xamppfiles/htdocs/cyientdlm`.
+This standalone CanvasCue repository is the only workspace authorized for implementation. Keep all implementation changes scoped strictly within this repository.
 
 Create the product with this intended layout:
 

@@ -2,7 +2,7 @@
 
 Date: 2026-12-01
 Scope: Website canvases, Comment mode: pin tracking while scrolling, hover highlighting, placing a pin, saving a comment.
-Method: Watched a live Pastel canvas (the `cyientdlm/our-company/our-leadership` page of the team's staging site) in a browser. Read its page state, the postMessage traffic between its frame and parent, and the public client bundles it loads. Then read the CanvasCue code on the same path.
+Method: Watched a live Pastel canvas (the `example-site/our-company/our-leadership` page of the team's staging site) in a browser. Read its page state, the postMessage traffic between its frame and parent, and the public client bundles it loads. Then read the CanvasCue code on the same path.
 
 > Provenance rule (AGENTS.md): this document describes **observed behaviour and architecture only**. No Pastel code, text, or assets may be copied into CanvasCue. Every fix below is to be implemented originally.
 

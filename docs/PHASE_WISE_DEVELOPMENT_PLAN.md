@@ -2,7 +2,7 @@
 
 **Status:** Active execution guide  
 **Last updated:** 2026-07-18  
-**Preferred local checkout:** `/Users/chetandhargalkar/Desktop/github/CanvasCue`  
+**Preferred local checkout:** `<repo-root>`  
 **Master specification:** `docs/PASTEL_PLATFORM_DEVELOPMENT_PLAN.md`
 
 CanvasCue is a self-hosted, Pastel-style website feedback and approval platform. It lets teams create a canvas from a website URL, share it with clients or guests, browse the website, pin comments directly on the page, discuss feedback, track status, and approve review rounds.
@@ -18,7 +18,7 @@ This file is the practical phase-by-phase build plan. The full product, security
 - Use Laravel policies for every tenant-owned operation.
 - Use ULIDs or UUIDs for public identifiers. Do not expose sequential internal database IDs.
 - Treat website loading and proxying as high-risk. Do not enable arbitrary proxy mode until SSRF protections and fixture tests exist.
-- Do not modify the unrelated XAMPP WordPress project at `/Applications/XAMPP/xamppfiles/htdocs/cyientdlm`.
+- Keep all changes scoped strictly within this repository.
 
 ## 2. Locked Tech Stack
 

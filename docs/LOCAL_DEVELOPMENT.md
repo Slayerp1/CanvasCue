@@ -10,7 +10,7 @@ This guide documents the local development setup chosen for the current machine.
 Keep source code in the GitHub-synced checkout:
 
 ```text
-/Users/chetandhargalkar/Desktop/github/CanvasCue
+<repo-root>
 ```
 
 Do not move CanvasCue into XAMPP `htdocs`. XAMPP is used only for MySQL during local development.
@@ -59,7 +59,7 @@ utf8mb4_unicode_ci
 Create `platform/.env` if missing:
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/platform
+cd ./platform
 cp .env.example .env
 php artisan key:generate
 ```
@@ -92,7 +92,7 @@ Use Mailpit when exercising invitation, reminder, immediate-notification, or dig
 ## Install Dependencies
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/platform
+cd ./platform
 composer install
 npm install
 ```
@@ -108,7 +108,7 @@ Do not run `npm audit fix` as a routine step. It can change dependency versions 
 ## Run Migrations
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/platform
+cd ./platform
 php artisan migrate
 ```
 
@@ -117,7 +117,7 @@ The current local database has already been verified with the initial Laravel ta
 ## Start The App
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/platform
+cd ./platform
 composer run dev
 ```
 
@@ -133,7 +133,7 @@ This starts:
 The combined development command does not start Laravel's scheduler. In a separate terminal, run:
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/platform
+cd ./platform
 php artisan schedule:work
 ```
 
@@ -187,14 +187,14 @@ opcache.validate_timestamps=1
 opcache.revalidate_freq=0
 ```
 
-Then run with `PHP_INI_SCAN_DIR=/path/to/that/dir` prefixed. To make it permanent, enable the same settings in `/Applications/XAMPP/xamppfiles/etc/php.ini`.
+Then run with `PHP_INI_SCAN_DIR=/path/to/that/dir` prefixed. To make it permanent, enable the same settings in `your system's `php.ini``.
 
 ## Quality Gate
 
 Run before committing meaningful app changes:
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/platform
+cd ./platform
 ./vendor/bin/pint --test
 php artisan test
 npm run format:check
@@ -269,7 +269,7 @@ services/renderer/README.md
 To run the Phase 2 worker locally:
 
 ```bash
-cd /Users/chetandhargalkar/Desktop/github/CanvasCue/services/renderer
+cd ./services/renderer
 npm ci
 npx playwright install chromium
 RENDERER_API_TOKEN=local-token \
