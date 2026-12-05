@@ -27,7 +27,7 @@ CanvasCue is in Phase 2: Canvas dashboard, URL safety, quotas, and renderer jobs
 
 ## Local scaffold
 
-Use XAMPP for MySQL only. Keep project files in this GitHub checkout.
+Make sure MySQL 8 and Redis 7 are running locally, then set up the platform:
 
 ```bash
 cd platform
@@ -42,3 +42,11 @@ composer run dev
 Open `http://127.0.0.1:8000`. Do not browse `http://localhost:5173` directly; that is only the Vite asset server.
 
 See the development plan before implementing features. The plan contains the phase order, security requirements, acceptance criteria, and definition of done.
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request or issue.
+
+## License
+
+CanvasCue is open-source software licensed under the [GNU Affero General Public License v3.0 (AGPL-3.0)](LICENSE).
