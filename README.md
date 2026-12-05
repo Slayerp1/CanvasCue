@@ -27,7 +27,13 @@ CanvasCue is in Phase 2: Canvas dashboard, URL safety, quotas, and renderer jobs
 
 ## Local scaffold
 
-Make sure MySQL 8 and Redis 7 are running locally, then set up the platform:
+Start MySQL 8, Redis 7, and Mailpit (local email inbox at `http://127.0.0.1:8025`) with Docker Compose:
+
+```bash
+docker compose up -d
+```
+
+Then install dependencies and start the Laravel + Vite dev servers:
 
 ```bash
 cd platform
