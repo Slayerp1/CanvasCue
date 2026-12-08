@@ -118,3 +118,29 @@ test('public addresses, including public IPv4 written as IPv6, are still allowed
     ['::ffff:8.8.8.8'],
     ['2002:808:808::1'],
 ]);
+
+test('it rejects non http schemes, with or without a host', function (string $url, string $reason) {
+    expect(fn () => safetyWithIps(['example.com' => ['93.184.216.34']])->validate($url))
+        ->toThrow(UnsafeWebsiteUrlException::class, $reason);
+})->with([
+    'file, no host' => ['file:///etc/passwd', 'invalid_url'],
+    'file, with host' => ['file://localhost/etc/passwd', 'unsupported_scheme'],
+    'javascript' => ['javascript:alert(document.cookie)', 'invalid_url'],
+    'data' => ['data:text/html,<script>alert(1)</script>', 'invalid_url'],
+    'gopher' => ['gopher://example.com/_GET', 'unsupported_scheme'],
+    'ftp' => ['ftp://example.com/file', 'unsupported_scheme'],
+]);
+
+test('it blocks IPv6 link-local addresses, resolved or literal', function (string $url, array $ips) {
+    expect(fn () => safetyWithIps($ips)->validate($url))
+        ->toThrow(UnsafeWebsiteUrlException::class, 'blocked_ip_range');
+})->with([
+    'resolved' => ['https://printer.example/', ['printer.example' => ['fe80::1']]],
+    'resolved, upper end of fe80::/10' => ['https://printer.example/', ['printer.example' => ['febf::1']]],
+    'literal' => ['http://[fe80::1]/', []],
+    'mixed with a public address' => ['https://dual.example/', ['dual.example' => ['2606:4700:4700::1111', 'fe80::1']]],
+]);
+
+test('it never accepts a literal IPv6 host with a zone id', function () {
+    safetyWithIps([])->validate('http://[fe80::1%25eth0]/');
+})->throws(UnsafeWebsiteUrlException::class);

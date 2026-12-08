@@ -137,3 +137,34 @@ test('local fixture header probe rejects redirects outside fixture ports', funct
 
     targetClientWithIps([])->probeLocalFixtureHeaders('http://127.0.0.1:8787/start');
 })->throws(UnsafeWebsiteUrlException::class, 'local_fixture_required');
+
+test('it blocks redirects to internal targets without fetching them', function (string $location, string $reason) {
+    Http::fake([
+        'https://example.com/' => Http::response('', 302, ['Location' => $location]),
+        '*' => Http::response('blocked target should not be fetched', 200),
+    ]);
+
+    expect(fn () => targetClientWithIps(['example.com' => ['93.184.216.34']])->fetch('https://example.com'))
+        ->toThrow(UnsafeWebsiteUrlException::class, $reason);
+
+    Http::assertSentCount(1);
+})->with([
+    'ipv6 loopback' => ['http://[::1]/admin', 'blocked_ip_range'],
+    'ipv6 link-local' => ['http://[fe80::1]/', 'blocked_ip_range'],
+    'protocol-relative private host' => ['//10.0.0.1/internal', 'blocked_ip_range'],
+    'ipv4-mapped metadata' => ['http://[::ffff:169.254.169.254]/latest/meta-data', 'blocked_ip_range'],
+    'file scheme' => ['file:///etc/passwd', 'invalid_url'],
+    'gopher scheme' => ['gopher://example.com/_GET', 'unsupported_scheme'],
+]);
+
+test('it blocks header probe redirects to internal targets without probing them', function () {
+    Http::fake([
+        'https://example.com/' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data']),
+        '*' => Http::response('blocked target should not be probed', 200),
+    ]);
+
+    expect(fn () => targetClientWithIps(['example.com' => ['93.184.216.34']])->probeHeaders('https://example.com'))
+        ->toThrow(UnsafeWebsiteUrlException::class, 'blocked_ip_range');
+
+    Http::assertSentCount(1);
+});
